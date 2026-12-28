@@ -1,3 +1,4 @@
+import { useMenu } from "./menu"
 import { Garage } from "./Garage"
 import { TouchPad } from "./TouchPad"
 import type { Drive } from "./input"
@@ -6,6 +7,10 @@ import { levels } from "./bot"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import {
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
   BookOpen,
   Box,
   CircleSlash,
@@ -66,6 +71,23 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
   )
 }
 function App() {
+  useMenu()
+  const [full, setFull] = useState(!!document.fullscreenElement)
+  const [fullError, setFullError] = useState(false)
+  useEffect(() => {
+    const sync = () => setFull(!!document.fullscreenElement)
+    document.addEventListener("fullscreenchange", sync)
+    return () => document.removeEventListener("fullscreenchange", sync)
+  }, [])
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      setFullError(true)
+      setTimeout(() => setFullError(false), 3200)
+    }
+  }
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<ReturnType<typeof mount> | null>(null)
   const [sim, setSim] = useState<Simulation>()
@@ -85,7 +107,7 @@ function App() {
     profiles: [defaultProfile("3 kg"), defaultProfile("3 kg")],
   })
   const [inspect, setInspect] = useState<(typeof classes)[number]>("3 kg")
-  const [modal, show] = useState<"garage" | "help" | "pad" | number | null>(null)
+  const [modal, show] = useState<"pause" | "garage" | "help" | "pad" | number | null>(null)
   const [padEditor, setPadEditor] = useState(0)
   const [draft, edit] = useState<MotorProfile>()
   const [storageError, warn] = useState(false)
@@ -110,7 +132,9 @@ function App() {
       setControls((old) => {
         const free = next.filter((p) => !old.some((c) => c.pad === p.index))
         return old.map((c) =>
-          next.some((p) => p.index === c.pad) ? c : { ...c, pad: free.shift()?.index ?? null },
+          c.keyboardOnly || next.some((p) => p.index === c.pad)
+            ? c
+            : { ...c, pad: free.shift()?.index ?? null },
         )
       })
     }
@@ -163,7 +187,12 @@ function App() {
         j !== i && patch.pad != null && c.pad === patch.pad
           ? { ...c, pad: null }
           : j === i
-            ? { ...c, ...patch, ...(patch.mode ? { binding: loadBinding(i, patch.mode) } : {}) }
+            ? {
+                ...c,
+                ...patch,
+                ...("pad" in patch ? { keyboardOnly: patch.pad === null } : {}),
+                ...(patch.mode ? { binding: loadBinding(i, patch.mode) } : {}),
+              }
             : c,
       ),
     )
@@ -186,6 +215,18 @@ function App() {
     setPadEditor(0)
     show("pad")
   }
+  const fullButton = (
+    <button
+      className="fullscreen"
+      aria-label={full ? "Keluar layar penuh" : "Layar penuh"}
+      onClick={fullscreen}
+    >
+      {full ? <Minimize /> : <Maximize />}
+    </button>
+  )
+  useEffect(() => {
+    engine.current?.pause(modal === "pause")
+  }, [modal])
   const busy = playing || phase === "round"
   return (
     <>
@@ -199,13 +240,18 @@ function App() {
             <CircleSlash />
             Tanding
           </button>
-          <button disabled={playing} onClick={garage}>
+          <button data-hint="Putar dan periksa robot dari dekat" disabled={playing} onClick={garage}>
             <Box />
             Garasi
           </button>
-          <button disabled={busy} onClick={settings}>
+          <button data-hint="Atur stik, tombol, dan profil motor" disabled={busy} onClick={settings}>
             <Gamepad2 />
-            Kendali
+            <span>Kendali</span>{" "}
+            {pads.length > 0 && (
+              <span aria-hidden="true" className="pad-count">
+                {pads.length}
+              </span>
+            )}
           </button>
         </nav>
         <button disabled={playing} onClick={() => show("help")}>
@@ -216,6 +262,32 @@ function App() {
       <main className={playing ? "in-match" : ""}>
         <section className="stage">
           <div ref={host} className="canvas" data-view={top ? "top" : "orbit"} />
+          <div className="stage-actions">
+            {playing && (
+              <button
+                className="pause"
+                data-options={
+                  !controls.some(
+                    (c, i) =>
+                      c.pad !== null &&
+                      !(setup.bot && i === 1) &&
+                      actions(c.mode).some((action) => c.binding[action] === 9),
+                  )
+                }
+                aria-label="Jeda"
+                data-hint="Jeda pertandingan · Options"
+                onClick={() => show("pause")}
+              >
+                <Pause />
+              </button>
+            )}
+            {fullButton}
+          </div>
+          {fullError && modal !== "pause" && (
+            <span className="full-error" role="status">
+              Layar penuh tidak tersedia. Coba klik langsung di browser.
+            </span>
+          )}
           <div className="hud">
             <small>{playing ? "Tanding" : result ? "Hasil tanding" : "Persiapan tanding"}</small>
             <h2>
@@ -236,12 +308,28 @@ function App() {
               </div>
             </div>
           </div>
+          {!playing && pads.length > 0 && (
+            <div className="pad-guide">
+              <Gamepad2 />
+              D-pad Pilih <span>✕ Konfirmasi</span>
+              <span>○ Kembali</span>
+              <span>Options Mulai</span>
+            </div>
+          )}
           <div className="tools">
-            <button onClick={() => setTop(false)} aria-pressed={!top}>
+            <button
+              data-hint="Seret untuk memutar · Gulir untuk zoom"
+              onClick={() => setTop(false)}
+              aria-pressed={!top}
+            >
               <Box />
               3D
             </button>
-            <button onClick={() => setTop(true)} aria-pressed={top}>
+            <button
+              data-hint="Lihat ring tegak lurus dari atas"
+              onClick={() => setTop(true)}
+              aria-pressed={top}
+            >
               <Scan />
               Atas
             </button>
@@ -268,7 +356,7 @@ function App() {
             </button>
             <button
               aria-label={locked ? "Buka kamera" : "Kunci kamera"}
-              title={locked ? "Buka kamera" : "Kunci kamera"}
+
               disabled={top}
               aria-pressed={locked}
               onClick={() => setLock(!locked)}
@@ -277,7 +365,7 @@ function App() {
             </button>
             <button
               aria-label="Atur ulang kamera"
-              title="Atur ulang kamera"
+
               disabled={locked || top}
               onClick={() => engine.current?.home()}
             >
@@ -321,129 +409,128 @@ function App() {
             </div>
           )}
         </section>
-        <aside>
-          <fieldset disabled={busy}>
-            <legend>Kelas robot</legend>
-            <button className="model" onClick={garage}>
-              {robot.name}
-            </button>
-            <div className="robot-picker">
-              {classes.map((w, i) => (
-                <button
-                  key={w}
-                  aria-pressed={w === weight}
-                  onClick={() =>
-                    w !== weight &&
-                    setSetup({
-                      ...setup,
-                      diameter: robots[w].diameter,
-                      surface: robots[w].surface,
-                      profiles: [defaultProfile(w), defaultProfile(w)],
-                    })
-                  }
-                >
-                  <img src={"/robot-" + i + ".png"} alt="" />
-                  <b>{w}</b>
-                  {w === weight && <Check />}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset disabled={busy}>
-            <legend>Lawan</legend>
-            {setup.bot && (
-              <select
-                className="level"
-                aria-label="Tingkat bot"
-                value={setup.bot}
-                onChange={(e) => setSetup({ ...setup, bot: e.target.value as Setup["bot"] })}
-              >
-                {levels.map((l) => (
-                  <option key={l}>{l}</option>
+        {!playing && (
+          <aside>
+            <fieldset disabled={busy}>
+              <legend>Kelas robot</legend>
+              <button className="model" onClick={garage}>
+                {robot.name}
+              </button>
+              <div className="robot-picker">
+                {classes.map((w, i) => (
+                  <button
+                    key={w}
+                    data-hint={robots[w].name + " · " + w + " · " + robots[w].axles * 2 + " roda"}
+                    aria-pressed={w === weight}
+                    onClick={() =>
+                      w !== weight &&
+                      setSetup({
+                        ...setup,
+                        diameter: robots[w].diameter,
+                        surface: robots[w].surface,
+                        profiles: [defaultProfile(w), defaultProfile(w)],
+                      })
+                    }
+                  >
+                    <img src={"/robot-" + i + ".png"} alt="" />
+                    <b>{w}</b>
+                    {w === weight && <Check />}
+                  </button>
                 ))}
-              </select>
-            )}
-            <div className="tabs">
-              <button
-                aria-pressed={!setup.bot}
-                onClick={() => setup.bot && setSetup({ ...setup, bot: undefined })}
-              >
-                <Users /> Pemain vs Pemain {!setup.bot && <Check />}
-              </button>
-              <button
-                aria-pressed={!!setup.bot}
-                onClick={() => !setup.bot && setSetup({ ...setup, bot: "Medium" })}
-              >
-                <Bot /> Pemain vs Bot {setup.bot && <Check />}
-              </button>
-            </div>
-          </fieldset>
-          <fieldset disabled={busy}>
-            <legend>Arena</legend>
-            <label className="preset">
-              <CircleSlash />
-              <ChevronDown />
-              <select
-                aria-label="Preset arena"
-                value={
-                  classes.find(
-                    (w) => robots[w].diameter === setup.diameter && robots[w].surface === setup.surface,
-                  ) ?? ""
-                }
-                onChange={(e) => {
-                  const arena = robots[e.target.value as typeof weight]
-                  setSetup({ ...setup, diameter: arena.diameter, surface: arena.surface })
-                }}
-              >
-                <option disabled value="">
-                  Kombinasi khusus
-                </option>
-                <option value="500 g">Technocorner UGM 2026</option>
-                <option value="1 kg">BARONAS ITS 2025</option>
-                <option value="3 kg">JRC XIV Colosseum Clash</option>
-              </select>
-            </label>
-            <div className="row">
-              <label>
-                Ø
+              </div>
+            </fieldset>
+            <fieldset disabled={busy}>
+              <legend>Lawan</legend>
+              {setup.bot && (
                 <select
-                  aria-label="Diameter"
-                  value={setup.diameter}
-                  onChange={(e) =>
-                    setSetup({ ...setup, diameter: Number(e.target.value) as Setup["diameter"] })
+                  className="level"
+                  aria-label="Tingkat bot"
+                  value={setup.bot}
+                  onChange={(e) => setSetup({ ...setup, bot: e.target.value as Setup["bot"] })}
+                >
+                  {levels.map((l) => (
+                    <option key={l}>{l}</option>
+                  ))}
+                </select>
+              )}
+              <div className="tabs">
+                <button
+                  data-hint="Duel lokal dengan keyboard atau dua stik"
+                  aria-pressed={!setup.bot}
+                  onClick={() => setup.bot && setSetup({ ...setup, bot: undefined })}
+                >
+                  <Users /> Pemain vs Pemain {!setup.bot && <Check />}
+                </button>
+                <button
+                  data-hint="Latihan melawan bot · Easy, Medium, Hard"
+                  aria-pressed={!!setup.bot}
+                  onClick={() => !setup.bot && setSetup({ ...setup, bot: "Medium" })}
+                >
+                  <Bot /> Pemain vs Bot {setup.bot && <Check />}
+                </button>
+              </div>
+            </fieldset>
+            <fieldset disabled={busy}>
+              <legend>Arena</legend>
+              <label className="preset">
+                <CircleSlash />
+                <ChevronDown />
+                <select
+                  aria-label="Preset arena"
+                  value={
+                    classes.find(
+                      (w) => robots[w].diameter === setup.diameter && robots[w].surface === setup.surface,
+                    ) ?? ""
                   }
+                  onChange={(e) => {
+                    const arena = robots[e.target.value as typeof weight]
+                    setSetup({ ...setup, diameter: arena.diameter, surface: arena.surface })
+                  }}
                 >
-                  {diameters.map((d) => (
-                    <option key={d} value={d}>
-                      {d} cm
-                    </option>
-                  ))}
+                  <option disabled value="">
+                    Kombinasi khusus
+                  </option>
+                  <option value="500 g">Technocorner UGM 2026</option>
+                  <option value="1 kg">BARONAS ITS 2025</option>
+                  <option value="3 kg">JRC XIV Colosseum Clash</option>
                 </select>
               </label>
-              <label>
-                <select
-                  aria-label="Permukaan"
-                  value={setup.surface}
-                  onChange={(e) => setSetup({ ...setup, surface: e.target.value as Surface })}
-                >
-                  {Object.entries(surfaces).map(([id, s]) => (
-                    <option key={id} value={id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </fieldset>
-          <div className="launch">
-            {playing ? (
-              <button className="cancel-match" onClick={() => sim?.reset()}>
-                <RotateCcw />
-                Batalkan laga
-              </button>
-            ) : (
+              <div className="row">
+                <label>
+                  Ø
+                  <select
+                    aria-label="Diameter"
+                    value={setup.diameter}
+                    onChange={(e) =>
+                      setSetup({ ...setup, diameter: Number(e.target.value) as Setup["diameter"] })
+                    }
+                  >
+                    {diameters.map((d) => (
+                      <option key={d} value={d}>
+                        {d} cm
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <select
+                    aria-label="Permukaan"
+                    value={setup.surface}
+                    onChange={(e) => setSetup({ ...setup, surface: e.target.value as Surface })}
+                  >
+                    {Object.entries(surfaces).map(([id, s]) => (
+                      <option key={id} value={id}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </fieldset>
+            <div className="launch">
               <button
                 className="primary"
+                data-hint="60 detik per ronde · Raih 2 poin untuk menang"
                 disabled={!sim || error || (phase === "round" && final)}
                 onClick={() => {
                   window.scrollTo(0, 0)
@@ -453,38 +540,63 @@ function App() {
                 {!sim ? "Memuat arena" : final ? "Main lagi" : result ? "Ronde berikutnya" : "Mulai tanding"}{" "}
                 <ArrowRight />
               </button>
-            )}
 
-            {result ? (
-              <button onClick={() => sim?.reset()}>
-                <RotateCcw />
-                Atur ulang
-              </button>
-            ) : (
-              !playing && (
+              {result ? (
+                <button onClick={() => sim?.reset()}>
+                  <RotateCcw />
+                  Atur ulang
+                </button>
+              ) : (
                 <button onClick={settings}>
                   <SlidersHorizontal /> Kendali &amp; motor
                 </button>
-              )
-            )}
-          </div>
-          {!playing && (
+              )}
+            </div>
             <button className="help" aria-label="Bantuan" onClick={() => show("help")}>
               ?
             </button>
-          )}
-        </aside>
-      </main>{" "}
+          </aside>
+        )}
+      </main>
+      {modal === "pause" && (
+        <Modal title="Pertandingan dijeda" close={close}>
+          <div className="row">
+            <button className="primary resume" onClick={close}>
+              <Play />
+              Lanjutkan
+            </button>
+            <button
+              onClick={() => {
+                sim?.reset()
+                close()
+              }}
+            >
+              <RotateCcw />
+              Batalkan laga
+            </button>
+          </div>
+          <button className="full-row" onClick={fullscreen}>
+            {full ? <Minimize /> : <Maximize />}
+            {full ? "Keluar layar penuh" : "Layar penuh"}
+          </button>
+          {fullError && <p role="status">Layar penuh tidak tersedia. Coba klik langsung di browser.</p>}
+        </Modal>
+      )}
       {modal === "pad" && (
         <Modal title="Kendali & motor" close={close}>
+          <p role="status">
+            {controls
+              .map(
+                (c, i) =>
+                  names[i] +
+                  " · " +
+                  (i === 1 && setup.bot ? "Otomatis" : c.pad === null ? "Keyboard" : "Stik " + (c.pad + 1)),
+              )
+              .join("　/　")}
+          </p>
           <div className="tabs">
             {players.map((_, i) => (
-              <button
-                key={i}
-
-                aria-pressed={padEditor === i}
-                onClick={() => setPadEditor(i)}
-              >
+              <button key={i} aria-pressed={padEditor === i} onClick={() => setPadEditor(i)}>
                 {names[i]}
               </button>
             ))}
@@ -650,6 +762,16 @@ function App() {
           <p>
             Easy menunggu dan memberi jeda tanpa boost. Medium sesekali menyerang dari samping. Hard
             mengantisipasi gerak, mengecoh, dan menjaga jarak dari tepi.
+          </p>
+          <h3>Menu dengan stik</h3>
+          <p>
+            Gerakkan stik kiri atau D-pad. L1 dan R1 berpindah berurutan. Tekan silang untuk memilih, lalu
+            arah untuk mengubah nilai dan silang untuk selesai. Lingkaran untuk kembali. Options memulai,
+            menjeda atau melanjutkan laga.
+          </p>
+          <p>
+            Tekan tombol pada masing-masing stik untuk menghubungkan. Di duel lokal, dua stik otomatis mengisi
+            slot pemain yang tersedia. Periksa pembagian di Kendali.
           </p>
           <h3>Layar sentuh</h3>
           <p>

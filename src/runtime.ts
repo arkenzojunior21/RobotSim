@@ -10,6 +10,7 @@ export interface Controller {
   deadzone: number
   invert: boolean
   pad: number | null
+  keyboardOnly?: boolean
 }
 export const getPads = () =>
   Array.from(navigator.getGamepads?.() ?? []).filter((p): p is Gamepad => !!p?.connected)
@@ -24,11 +25,12 @@ export function mount(
   fail: () => void,
 ) {
   const scene = createScene(host, setup)
+  let paused = false
   const keys = new Set<string>()
   const onKey = (event: KeyboardEvent) => {
     if (!keyboardLayouts.flat().some((key) => key === event.code)) return
     if (event.type === "keyup") keys.delete(event.code)
-    else if (sim?.status.phase === "running" || sim?.status.phase === "countdown") {
+    else if (!paused && (sim?.status.phase === "running" || sim?.status.phase === "countdown")) {
       event.preventDefault()
       keys.add(event.code)
     }
@@ -66,7 +68,7 @@ export function mount(
     const delta = Math.min(0.1, (now - last) / 1000)
     last = now
     if (!sim) return
-    if (sim.status.phase !== "ready" && sim.status.phase !== "finished") {
+    if (!paused && sim.status.phase !== "ready" && sim.status.phase !== "finished") {
       const pads = getPads()
       const read = (i: number): Drive => {
         if (touch[i]?.some(Boolean)) return touch[i]
@@ -101,6 +103,11 @@ export function mount(
   }
   frame = requestAnimationFrame(animate)
   return {
+    pause(value: boolean) {
+      paused = value
+      keys.clear()
+      refresh()
+    },
     view(top: boolean, locked: boolean) {
       overhead = top
       scene.controls.enabled = !top && !locked
