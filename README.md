@@ -31,3 +31,9 @@ Referensi gerak tambahan meliputi [Robotex 2016 sekitar 23 detik](https://www.yo
 ## Dorongan dan traksi
 
 Profil awal Torsi tinggi menggunakan 4, 30 dan 15 kgf·cm per motor untuk kelas 500 g, 1 kg dan 3 kg. Daya normal 80% dan waktu respons 0,09 detik. Ini setelan permainan. Pilih Acuan untuk memakai nilai awal dari kartu produk atau motor pembanding. Saat motor netral, model mengurangi hambatan gulir dan hambatan selip menyamping. Traksi tetap membatasi gaya dorong. Uji dorongan memakai arena HPL 150 cm, celah awal sekitar 1 cm dan waktu dorong 0,6 detik.
+
+### Bodi 1 kg dan traksi
+
+Di Garasi, pilih kelas 1 kg lalu P1 atau P2 untuk melihat kedua bodi. P1 memakai model putih terbuka, sedangkan P2 dan bot memakai model hitam bertali. Tali hanya detail visual. Keduanya berbagi dimensi fisika dan dua roda penggerak. Susunan elektronik dan lipatan pelat diperkirakan dari [foto putih](references/1kg-putih.png) dan [foto hitam](references/1kg-hitam.png).
+
+Saat gas dilepas, efek pengereman mereda seiring turunnya daya motor. Saat berbelok, simulasi menyisihkan sebagian traksi ban untuk menahan gerakan menyamping. Jalankan `npm test` untuk mengukur jarak luncur dan selip lateral di poros pertama dalam milimeter selama 0,5 detik setelah melaju 0,3 detik pada daya 80% di arena 150 cm. Angka ini hasil simulasi.

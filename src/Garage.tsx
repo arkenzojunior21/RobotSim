@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import * as T from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
@@ -7,6 +7,8 @@ import { robotModel } from "./robot"
 import { type MotorProfile, robots } from "./config"
 
 export function Garage({ profile }: { profile: MotorProfile }) {
+  const [variant, setVariant] = useState(0)
+  const kilo = profile.weight === "1 kg"
   const ref = useRef<HTMLDivElement>(null)
   const reset = useRef(() => {})
   const robot = robots[profile.weight]
@@ -17,7 +19,7 @@ export function Garage({ profile }: { profile: MotorProfile }) {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
     renderer.toneMapping = T.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.08
+    renderer.toneMappingExposure = kilo && !variant ? 0.82 : 1.08
     host.appendChild(renderer.domElement)
     const scene = new T.Scene()
     const generator = new T.PMREMGenerator(renderer)
@@ -27,7 +29,7 @@ export function Garage({ profile }: { profile: MotorProfile }) {
     scene.environmentIntensity = 0.68
     room.dispose()
     generator.dispose()
-    const model = robotModel(profile, 0)
+    const model = robotModel(profile, kilo ? variant : 0)
     scene.add(model.group)
     const size = robot.length
     const key = new T.DirectionalLight(0xfffaf3, 3.1)
@@ -61,7 +63,7 @@ export function Garage({ profile }: { profile: MotorProfile }) {
     orbit.enablePan = false
     orbit.maxPolarAngle = Math.PI * 0.49
     orbit.rotateSpeed = 0.7
-    orbit.target.set(0, size * (robot.axles === 2 ? 0.335 : 0.23), 0)
+    orbit.target.set(0, size * (kilo && variant ? 0.4 : robot.axles === 2 ? 0.335 : 0.23), 0)
     function draw() {
       renderer.render(scene, cam)
     }
@@ -69,9 +71,9 @@ export function Garage({ profile }: { profile: MotorProfile }) {
       cam.position
         .copy(orbit.target)
         .add(
-          new T.Vector3(-0.97, 0.235, -0.49)
+          (kilo ? new T.Vector3(-0.76, 0.81, -1) : new T.Vector3(-0.97, 0.235, -0.49))
             .normalize()
-            .multiplyScalar(size * 2.92 * Math.max(1, 1.33 / cam.aspect)),
+            .multiplyScalar(size * (kilo && variant ? 3.32 : 2.92) * Math.max(1, 1.33 / cam.aspect)),
         )
       orbit.update()
       draw()
@@ -106,9 +108,18 @@ export function Garage({ profile }: { profile: MotorProfile }) {
       renderer.forceContextLoss()
       renderer.domElement.remove()
     }
-  }, [profile, robot])
+  }, [profile, robot, variant, kilo])
   return (
     <>
+      {kilo && (
+        <div className="tabs">
+          {["P1 · Putih", "P2 · Hitam"].map((label, i) => (
+            <button key={label} aria-pressed={i === variant} onClick={() => setVariant(i)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="studio">
         <div ref={ref} className="turntable" />
         <button title="Sudut awal" aria-label="Sudut awal" onClick={() => reset.current()}>
@@ -121,7 +132,12 @@ export function Garage({ profile }: { profile: MotorProfile }) {
       <div className="specs">
         {[
           ["Kelas", profile.weight],
-          ["Tapak", robot.length * 100 + " × " + Number((robot.width * 100).toFixed(1)) + " cm"],
+          [
+            "Tapak",
+            [robot.length, robot.width]
+              .map((m) => (m * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 }))
+              .join(" × ") + " cm",
+          ],
           ["Roda", robot.axles * 2 + " × Ø" + profile.wheel + " mm"],
           ["Motor", profile.rpm + " rpm"],
         ].map(([key, value]) => (

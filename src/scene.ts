@@ -183,13 +183,18 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
     tag.textContent = i === 1 && setup.bot ? "BOT" : "P" + (i + 1)
     element.appendChild(tag)
     const robot = robots[setup.profiles[i].weight]
+    const handle = setup.profiles[i].weight === "1 kg" && i === 1
     const crown = new T.Vector3()
     const middle = new T.Vector3()
     return (cam: T.Camera) => {
       const { position, quaternion } = model.group
       middle.copy(position).project(cam)
       crown
-        .set(0, robot.axles === 2 ? 0.151 : robot.height, robot.length * 0.29)
+        .set(
+          0,
+          handle ? 0.136 : robot.axles === 2 ? 0.151 : robot.height,
+          handle ? 0.026 : robot.length * 0.29,
+        )
         .applyQuaternion(quaternion)
         .add(position)
         .project(cam)

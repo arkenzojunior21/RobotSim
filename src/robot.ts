@@ -1,3 +1,4 @@
+import { kiloBody } from "./kilo"
 import { aitumega } from "./aitumega"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
@@ -19,7 +20,7 @@ export function robotModel(profile: MotorProfile, index: number) {
   const steel = material("#9299a4", 0.8, 0.25)
   const red = material("#bb2123")
   const team = material(players[index].color)
-  const rubber = material(mini ? "#962331" : "#af4826", 0.05, 0.87)
+  const rubber = material(mini ? "#962331" : "#16171a", 0.05, 0.87)
   const add = (
     geo: T.BufferGeometry,
     m: T.Material,
@@ -62,10 +63,10 @@ export function robotModel(profile: MotorProfile, index: number) {
           Math.PI / 2)
       cylinder(r, tire, 0, rubber)
       cylinder(r * 0.79, 0.001, tire / 2, black)
-      cylinder(r * 0.62, 0.001, tire / 2 + 0.0006, silver)
+      cylinder(r * 0.62, 0.001, tire / 2 + 0.0006, mini ? silver : shell)
       cylinder(r * 0.16, 0.002, tire / 2 + 0.001, steel)
-      for (let j = 0; j < 3; j++) {
-        const a = (j * 2 * Math.PI) / 3
+      for (let j = 0; j < (mini ? 3 : 6); j++) {
+        const a = (j * 2 * Math.PI) / (mini ? 3 : 6)
         add(
           screw,
           black,
@@ -78,6 +79,10 @@ export function robotModel(profile: MotorProfile, index: number) {
       // A small alignment mark makes wheel speed visible at low throttle.
       add(new T.BoxGeometry(tire * 0.65, 0.00035, 0.0015), steel, 0, r, 0, wheel)
     }
+  }
+  if (!mini) {
+    kiloBody(group, index === 1, r * 1000, wheelZ[0] * 1000)
+    return { group, wheels }
   }
   const sheet = material("#c2c6cc", 0.78, 0.26)
   sheet.map = paint(256, 256, (ctx) => {
@@ -95,7 +100,7 @@ export function robotModel(profile: MotorProfile, index: number) {
   }
   const lip = plate(0.0024, -l * 0.5, h * 0.232, -l * 0.34, steel)
   plate(h * 0.232, -l * 0.34, h * 0.828, -l * 0.092, sheet)
-  const holes = mini ? 2 : 3
+  const holes = 2
 
   for (let i = 0; i < holes; i++)
     add(

@@ -581,6 +581,9 @@ dialog:has(.studio) {
   background: #161e34;
   color-scheme: dark;
 }
+dialog:has(.studio) header button:not(.primary) {
+  color: #161f39;
+}
 dialog:has(.studio) header {
   padding: 16px 20px;
 }
@@ -607,6 +610,9 @@ dialog .studio button:not(.primary) {
   border-color: #ffffff30;
 }
 .studio span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   position: absolute;
   left: 0;
   right: 0;
