@@ -94,6 +94,7 @@ export function mount(
         wheels.forEach((wheel) => (wheel.rotation.x = -bot.wheelAngles[side])),
       )
     })
+    scene.signals(sim)
     scene.draw(overhead)
   }
   frame = requestAnimationFrame(animate)

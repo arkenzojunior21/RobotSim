@@ -107,8 +107,12 @@ export class Simulation {
         .setTranslation(0, shape.bodyBottom + .004, .009).setMass(2)
       colliders.push(this.world.createCollider(base, body))
     }
-    const blade = RAPIER.ColliderDesc.convexHull(wedgeVertices(shape.length, shape.width, shape.bodyBottom, shape.height))
+    const blade = RAPIER.ColliderDesc.convexHull(wedgeVertices(shape.length, shape.width - 2 * shape.tire - .002, shape.bodyBottom, shape.height))
     if (blade) colliders.push(this.world.createCollider(blade.setDensity(0).setFriction(.42), body))
+    const lip = RAPIER.ColliderDesc.cuboid(shape.width / 2, .0013, shape.length * .0425)
+      .setTranslation(0, .003, -shape.length * .4575)
+      .setRotation(new Quaternion().setFromAxisAngle(new Vector3(1,0,0), -.08))
+    colliders.push(this.world.createCollider(lip.setDensity(0).setFriction(.42), body))
     for (const side of [-1, 1]) {
       for (const z of shape.wheelZ) {
         const tire = RAPIER.ColliderDesc.cylinder(shape.tire / 2, shape.radius)

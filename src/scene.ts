@@ -1,4 +1,7 @@
 import * as T from "three"
+import { venue, paint } from "./venue"
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { players, surfaces, type Surface } from "./config"
 import { layout, ringHeight, ringLine, wedgeVertices, type Setup } from "./simulation"
@@ -72,17 +75,27 @@ function robotModel(profile: Setup["profiles"][number], index: number) {
   const panel = mat(isHeavy ? "#5e6367" : "#40444a", 0.42, 0.52)
   const top = mat(isHeavy ? "#858a89" : "#6b6e70", 0.36, 0.64)
   const black = mat("#171a1c", 0.69, 0.18)
-  const bladeMat = mat("#aeb3ad", 0.33, 0.73)
+  const bladeMat = mat("#9caaad", 0.29, 0.82)
+  bladeMat.map = paint(256, 256, (ctx) => {
+    for (let y = 0; y < 256; y++) {
+      const v = 215 + Math.floor(32 * Math.abs(Math.sin(y * 413.92)))
+      ctx.fillStyle = "rgb(" + [v, v, v].join(",") + ")"
+      ctx.fillRect(0, y, 256, 1)
+    }
+  })
   const accent = mat(color, 0.48, 0.23)
   const screw = mat("#d3d3cc", 0.31, 0.7)
   const led = new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.65, roughness: 0.5 })
-  const coverY = bottom + (h - bottom) * 0.55
-  box(group, w * 0.76, h - bottom, l * 0.69, panel, 0, coverY, l * 0.14)
+  const coverY = bottom + (h - bottom) * 0.5
+  const chassis = new T.Mesh(new RoundedBoxGeometry(w * 0.74, h - bottom, l * 0.69, 3, 0.004), panel)
+  chassis.position.set(0, coverY, l * 0.14)
+  chassis.castShadow = chassis.receiveShadow = true
+  group.add(chassis)
   box(group, w * 0.73, 0.004, l * 0.61, top, 0, h + 0.003, l * 0.14)
   box(group, w * 0.72, 0.005, l * 0.17, accent, 0, h + 0.006, l * 0.35)
   box(group, w * 0.69, 0.004, l * 0.09, black, 0, h + 0.006, -l * 0.085)
   box(group, w * 0.21, 0.003, l * 0.033, led, 0, h + 0.008, -l * 0.085)
-  box(group, w * 0.18, 0.0035, l * 0.1, accent, 0, h + 0.008, l * 0.32)
+
   for (let slot = -3; slot <= 3; slot++) {
     box(group, w * 0.033, 0.002, l * 0.18, black, w * 0.068 * slot, h + 0.005, l * 0.106)
   }
@@ -91,7 +104,10 @@ function robotModel(profile: Setup["profiles"][number], index: number) {
     box(group, 0.002, h * 0.16, l * 0.32, accent, side * w * 0.401, h * 0.69, l * 0.117)
   }
   const wedge = new T.BufferGeometry()
-  wedge.setAttribute("position", new T.BufferAttribute(wedgeVertices(l, w, bottom, fullHeight), 3))
+  wedge.setAttribute(
+    "position",
+    new T.BufferAttribute(wedgeVertices(l, w - 2 * tire - 0.002, bottom, fullHeight), 3),
+  )
   wedge.setIndex([
     0, 1, 7, 0, 7, 6, 6, 7, 5, 6, 5, 4, 0, 6, 4, 0, 4, 2, 1, 3, 5, 1, 5, 7, 2, 4, 5, 2, 5, 3, 0, 2, 3, 0, 3,
     1,
@@ -104,6 +120,10 @@ function robotModel(profile: Setup["profiles"][number], index: number) {
   }
   const flatWedge = wedge.toNonIndexed()
   wedge.dispose()
+  const coords = flatWedge.getAttribute("position")
+  const uv = []
+  for (let j = 0; j < coords.count; j++) uv.push(0.5 + coords.getX(j) / w, (0.5 + coords.getZ(j) / l) * 3)
+  flatWedge.setAttribute("uv", new T.Float32BufferAttribute(uv, 2))
   flatWedge.computeVertexNormals()
   const blade = new T.Mesh(flatWedge, bladeMat)
   blade.castShadow = blade.receiveShadow = true
@@ -117,7 +137,7 @@ function robotModel(profile: Setup["profiles"][number], index: number) {
     }
   }
   const wheels: [T.Group[], T.Group[]] = [[], []]
-  const rubber = mat(isHeavy ? "#222321" : index === 0 ? "#993f1e" : "#313a40", 0.88)
+  const rubber = mat(isHeavy ? "#131518" : "#24252a", 0.84)
   const hub = mat("#969a97", 0.35, 0.65)
   const tireGeometry = new T.CylinderGeometry(radius, radius, tire, 32)
   const hubGeometry = new T.CylinderGeometry(radius * 0.54, radius * 0.54, 0.002, 24)
@@ -133,6 +153,14 @@ function robotModel(profile: Setup["profiles"][number], index: number) {
       hubMesh.rotation.z = Math.PI / 2
       hubMesh.position.x = sign * (tire / 2 + 0.0006)
       wheel.add(tyreMesh, hubMesh)
+      const rim = new T.Mesh(new T.TorusGeometry(radius * 0.61, radius * 0.065, 8, 36), accent)
+      rim.rotation.y = Math.PI / 2
+      rim.position.x = sign * (tire / 2 + 0.0004)
+      wheel.add(rim)
+      const nut = new T.Mesh(new T.CylinderGeometry(radius * 0.21, radius * 0.21, 0.003, 6), black)
+      nut.rotation.z = Math.PI / 2
+      nut.position.x = sign * (tire / 2 + 0.002)
+      wheel.add(nut)
       box(wheel, 0.001, 0.0025, radius * 0.34, screw, sign * (tire / 2 + 0.002), radius * 0.22)
       for (let tread = 0; tread < 20; tread++) {
         const angle = (tread * Math.PI) / 10
@@ -151,6 +179,51 @@ function robotModel(profile: Setup["profiles"][number], index: number) {
       wheels[side].push(wheel)
     }
   }
+  const idPlate = mat("#ffffff", 0.45, 0.15)
+  idPlate.map = paint(384, 112, (ctx) => {
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, 384, 112)
+    ctx.fillStyle = "#131820"
+    ctx.font = "italic 900 90px Arial"
+    ctx.textAlign = "center"
+    ctx.fillText("0" + (index + 1), 192, 91)
+    for (let i = 0; i < 3; i++) {
+      ctx.fillRect(12 + 26 * i, 14, 13, 84)
+      ctx.fillRect(307 + 26 * i, 14, 13, 84)
+    }
+  })
+  const plate = new T.Mesh(new T.PlaneGeometry(w * 0.59, l * 0.158), idPlate)
+  plate.rotation.x = -Math.PI / 2
+  plate.position.set(0, h + 0.009, l * 0.35)
+  group.add(plate)
+  if (isHeavy) {
+    for (const sign of [-1, 1]) {
+      box(group, 0.008, 0.009, l * 0.6, black, sign * w * 0.345, h + 0.002, l * 0.14)
+      for (let n = 0; n < 3; n++) {
+        const fastener = new T.Mesh(new T.CylinderGeometry(0.003, 0.003, 0.002, 6), screw)
+        fastener.position.set(sign * w * 0.345, h + 0.007, l * (n * 0.23 - 0.08))
+        group.add(fastener)
+      }
+      const shield = new T.Mesh(new RoundedBoxGeometry(0.006, h * 0.48, l * 0.19, 2, 0.002), panel)
+      shield.position.set(sign * w * 0.415, h * 0.48, l * 0.045)
+      group.add(shield)
+    }
+  }
+  const lip = box(group, w, 0.0026, l * 0.085, bladeMat, 0, 0.003, -l * 0.4575)
+  lip.rotation.x = -0.08
+  const leading = box(group, w, 0.0012, 0.002, screw, 0, 0.0021, -l * 0.494)
+  leading.rotation.x = -0.18
+  for (const sign of [-1, 1]) {
+    const shaft = new T.Mesh(new T.CylinderGeometry(0.003, 0.003, w * 0.88, 12), hub)
+    shaft.rotation.z = Math.PI / 2
+    shaft.position.set(0, radius, wheelZ[sign === -1 ? 0 : 1])
+    group.add(shaft)
+    for (const z of [-0.11, 0.22]) {
+      const head = new T.Mesh(new T.CylinderGeometry(0.002, 0.002, 0.0015, 6), screw)
+      head.position.set(sign * w * 0.315, h + 0.007, z * l)
+      group.add(head)
+    }
+  }
   return { group, wheels }
 }
 
@@ -161,14 +234,14 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.22
+  renderer.toneMappingExposure = 1.04
   renderer.domElement.setAttribute("aria-label", "Visualisasi arena dan kedua robot")
   element.appendChild(renderer.domElement)
 
   const scene = new T.Scene()
   scene.background = new T.Color("#0a101b")
   const radius = setup.diameter / 200
-  scene.fog = new T.FogExp2("#0a101b", 0.09 / radius)
+  scene.fog = new T.FogExp2("#0a101b", 0.06 / radius)
   const height = ringHeight[setup.diameter]
   const line = ringLine[setup.diameter]
   const surface = surfaces[setup.surface]
@@ -200,9 +273,14 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   floor.position.y = -height - 0.001
   floor.receiveShadow = true
   scene.add(floor)
-  const grid = new T.GridHelper(12, 96, "#303a4a", "#262d39")
-  grid.position.y = -height
-  scene.add(grid)
+  const signals = venue(scene, radius, height)
+  const pmrem = new T.PMREMGenerator(renderer)
+  const room = new RoomEnvironment()
+  const studio = pmrem.fromScene(room, 0.035)
+  room.dispose()
+  pmrem.dispose()
+  scene.environment = studio.texture
+  scene.environmentIntensity = 0.52
   scene.add(new T.HemisphereLight("#eef6ff", "#4a4236", 2.0))
   const light = new T.DirectionalLight("#fff2dd", 2.55)
   light.position.set(-radius * 2, radius * 3.6, radius * 2)
@@ -268,6 +346,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   restoreCamera()
 
   return {
+    signals,
     models,
     controls,
     restoreCamera,
@@ -293,7 +372,10 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       })
       geometries.forEach((geometry) => geometry.dispose())
       materials.forEach((material) => material.dispose())
-      texture.dispose()
+      studio.dispose()
+      materials.forEach((m) => {
+        if (m instanceof T.MeshStandardMaterial) m.map?.dispose()
+      })
       light.shadow.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
