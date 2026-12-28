@@ -80,6 +80,7 @@ export class Simulation {
   private resultTime = 0
   private readonly safeRadius: number
   constructor(readonly setup: Setup, private readonly onChange: (state: MatchStatus) => void) {
+    this.world.lengthUnit = .15 // Resolve the millimetre-scale gap between the blade and ring.
     this.world.timestep = stepTime
     this.world.numSolverIterations = 8
     const height = ringHeight[setup.diameter]

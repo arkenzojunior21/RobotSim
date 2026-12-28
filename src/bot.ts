@@ -11,8 +11,17 @@ export function opponent(level: Level, round: number) {
   let ticks = 0
   let last: Drive = [0, 0]
   let retreat = false
+  let attackStart: number | undefined
+  let hesitateUntil = 0
+  let nextPause = 0
+  const easy = level === "Easy"
   const hard = level === "Hard"
-  const side = round % 2 === 0 ? 1 : -1
+  let side = round % 2 === 0 ? 1 : -1
+  const temperament = Math.random()
+  let blocked = 0
+  let reverseUntil = 0
+  let flankUntil = 0
+  let previousGap = Infinity
   return (sim: Simulation): Drive => {
     if (ticks++ % cadence[level]) return last
     const [player, bot] = sim.bots
@@ -28,23 +37,64 @@ export function opponent(level: Level, round: number) {
     const power = bot.profile.power / 100
     const close = gap < size * 1.22
     const future = pos.clone().addScaledVector(bot.body.linvel(), hard ? 0.12 : 0.04)
-    if (distance < radius - size * 0.95) retreat = false
+    if (retreat && distance < radius - size * 0.95) {
+      retreat = false
+      // Settle after reversing before turning back into play.
+      hesitateUntil = time + .25
+      nextPause = time + 1
+      reverseUntil = 0
+    }
     if (
       Math.hypot(future.x, future.z) > radius - size * (hard ? 0.54 : 0.34) &&
       (!close || distance > radius - size * 0.4)
     )
       retreat = true
+    // Watch the opponent before committing. Recover from an exposed edge immediately.
+    if (!retreat && attackStart === undefined) {
+      const velocity = player.body.linvel()
+      const moving = Math.hypot(velocity.x, velocity.z) > 0.08
+      const wait = easy ? (moving ? 0.85 : 1.65) : hard ? (moving ? 0.1 : 0.35) : moving ? 0.35 : 0.8
+      if (time < wait + temperament * (easy ? 0.75 : 0.32)) return (last = [0, 0])
+      attackStart = time
+      nextPause = time + (easy ? 0.56 : 1.15) + temperament * 0.32
+      if (temperament < 0.5) side *= -1
+      if (hard || (!easy && temperament > 0.5)) flankUntil = time + (hard ? 0.63 : 0.38)
+    }
+    const pursuit = time - (attackStart ?? time)
+    const closing = previousGap - gap
+    previousGap = gap
+    const velocity = player.body.linvel()
+    const stalled = close && Math.hypot(velocity.x, velocity.z) < 0.06
+    blocked = stalled ? blocked + cadence[level] * sim.world.timestep : 0
+    if (!retreat) {
+      if (blocked > (hard ? 0.45 : easy ? 1.2 : 0.8) && distance < radius - size * 1.25) {
+        // Break a stalemate, switch shoulders and try another angle.
+        side *= -1
+        reverseUntil = time + (easy ? 0.26 : 0.16)
+        flankUntil = reverseUntil + 0.52
+        blocked = 0
+        hesitateUntil = 0
+      }
+      if (time < reverseUntil) return (last = [-power * 0.54, -power * 0.54])
+      if (time >= nextPause) {
+        const pause = easy ? 0.4 : hard ? 0.08 : 0.18
+        if (easy || (!close && closing < size * 0.2)) hesitateUntil = time + pause * (1 + Math.random())
+        nextPause = time + pause + (easy ? 0.75 : 1.1) + Math.random() * 0.8
+        if (!close && !easy && gap > size * 1.7) {
+          const crossing = velocity.x * right.x + velocity.z * right.z
+          side = Math.abs(crossing) > 0.08 ? -Math.sign(crossing) : -side
+          flankUntil = time + 0.4 + Math.random() * 0.25
+        }
+      }
+      if (time < hesitateUntil && (easy || !close)) return (last = [0, 0])
+    }
     if (retreat) {
       target.set(0, 0, 0)
       if (front.dot(pos) > distance * 0.4) return (last = [-power, -power])
     } else if (!close) {
       if (hard) target.addScaledVector(player.body.linvel(), Math.min(0.16, gap * 0.38))
       // Brief direct approach, then aim just off the opponent's shoulder.
-      const cycle = time % 2.4
-      const flank = hard
-        ? cycle > 0.06 && cycle < 0.63
-        : level === "Medium" && (round + Math.floor(time / 2.4)) % 2 === 1 && cycle < 0.38
-      if (flank && gap > size * 1.35) {
+      if (time < flankUntil && pursuit > 0.06 && gap > size * 1.35) {
         const offset = new Vector3(1, 0, 0).applyQuaternion(player.body.rotation())
         target.addScaledVector(offset, side * size * (hard ? 1.48 : 0.8))
         target.clampLength(0, radius - size * 0.7)
@@ -56,8 +106,9 @@ export function opponent(level: Level, round: number) {
     const correction = angle + bot.body.angvel().y * (hard ? 0.085 : 0.05)
     const turn = clamp(correction * 0.65, -0.56, 0.56)
     const forward = Math.max(0, 1 - Math.abs(angle) * 0.78)
-    const boost = !retreat && Math.abs(angle) < 0.24 && (close || hard)
-    const scale = (boost ? 1 : power) / Math.max(1, forward + Math.abs(turn))
+    const boost = !easy && !retreat && Math.abs(angle) < 0.24 && (close || hard)
+    const throttle = retreat ? power : easy ? power * (close ? 0.62 : 0.48) : boost ? 1 : power
+    const scale = throttle / Math.max(1, forward + Math.abs(turn))
     return (last = [(forward + turn) * scale, (forward - turn) * scale])
   }
 }
