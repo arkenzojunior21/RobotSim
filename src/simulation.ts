@@ -1,3 +1,4 @@
+import {opponent, type Level} from "./bot"
 import RAPIER from "@dimforge/rapier3d-compat"
 import { Quaternion, Vector3 } from "three"
 import { robots, surfaces, type Diameter, type MotorProfile, type Surface } from "./config"
@@ -15,6 +16,7 @@ let initialized: Promise<void> | undefined
 export const initPhysics = () => initialized ??= RAPIER.init()
 
 export interface Setup {
+  bot?: Level
   diameter: Diameter
   surface: Surface
   profiles: readonly [MotorProfile, MotorProfile]
@@ -72,6 +74,7 @@ export class Simulation {
   readonly platform: RAPIER.Collider
   readonly ground: RAPIER.Collider
   status = initialStatus()
+  private think?: ReturnType<typeof opponent>
   private remaining = maxRound
   private countdown = 0
   private resultTime = 0
@@ -140,6 +143,7 @@ export class Simulation {
     if (reset || this.status.phase === "finished") this.status = initialStatus()
     this.place()
     this.remaining = maxRound
+    this.think = this.setup.bot ? opponent(this.setup.bot,this.status.rounds) : undefined
     this.countdown = 3
     this.publish({ phase: "countdown", countdown: 3, time: maxRound, winner: null, reason: "" })
   }
@@ -179,7 +183,11 @@ export class Simulation {
         const withinRing = Math.hypot(contact.x, contact.z) <= this.safeRadius
         const surfaceY = withinRing ? 0 : -ringHeight[this.setup.diameter]
         if (upright > .25 && Math.abs(contact.y - surfaceY) < .018) {
-          const desired = clamp(duty - speed / freeSpeed) * stallForce / shape.wheelZ.length
+          // A coasting gearbox resists rolling less than a powered motor.
+          const motorForce = clamp(duty - speed / freeSpeed) * stallForce
+          const coast = -speed * shape.mass * 2
+          const engaged = Math.min(1,Math.abs(duty)*20)
+          const desired = (motorForce * engaged + coast * (1-engaged)) / shape.wheelZ.length
           const lateral = -velocity.dot(across) * shape.mass * 19 / shape.wheelZ.length
           const grip = wheelGrip * (withinRing ? 1 : .65)
           const scale = Math.min(1, grip / Math.max(.0001, Math.hypot(desired, lateral)))
@@ -211,7 +219,8 @@ export class Simulation {
       if (this.resultTime <= 0 && this.status.score.some(score => score >= 2)) this.publish({ phase: "finished" })
       return
     }
-    this.bots.forEach((bot, i) => this.drive(bot, commands[i]))
+    this.drive(this.bots[0], commands[0])
+    this.drive(this.bots[1], this.think?.(this) ?? commands[1])
     this.world.step()
     this.remaining -= stepTime
     const time = Math.max(0, Math.ceil(this.remaining))

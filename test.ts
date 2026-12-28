@@ -1,42 +1,76 @@
-import {strict as assert} from 'node:assert'
-import {Simulation,initPhysics} from './src/simulation'
-import {classes,defaultProfile,robots,diameters,surfaces,type Surface} from './src/config'
-import {padDrive, keyboardDrive} from './src/input'
+import { strict as assert } from "node:assert"
+import { Simulation, initPhysics } from "./src/simulation"
+import { classes, defaultProfile, robots, diameters, surfaces, type Surface } from "./src/config"
+import { padDrive, keyboardDrive } from "./src/input"
 await initPhysics()
-const idle = [0,0] as const
-for(const weight of classes){
- const p = defaultProfile(weight)
- const sim=new Simulation({profiles:[p,p], diameter:robots[weight].diameter,surface:robots[weight].surface},()=>{})
- for(let i=1;i<=2;i++){
- sim.start()
- for(let t=0;t<1200 && sim.status.phase!=='round';t++)sim.tick([[1,1],idle])
- assert.ok(sim.bots[1].body.translation().y < 0)
- assert.equal(sim.status.score[0],i)
- }
- for(let t=0;t<150;t++)sim.tick([idle,idle])
- assert.equal(sim.status.phase,'finished')
- sim.dispose()
-}
-const p = defaultProfile("500 g")
-for (const diameter of diameters) for (const surface of Object.keys(surfaces) as Surface[]) {
-  const sim = new Simulation({profiles:[p,p], diameter, surface},()=>{})
-  sim.start()
-  for (let frame=0;frame<800 && sim.status.phase!=="round";frame++)
-    sim.tick([[-1,-1],idle])
-  assert.equal(sim.status.winner,1)
-  sim.reset()
-  assert.deepEqual(sim.status.score,[0,0])
+const idle = [0, 0] as const
+for (const weight of classes) {
+  const p = defaultProfile(weight)
+  const sim = new Simulation(
+    { profiles: [p, p], diameter: robots[weight].diameter, surface: robots[weight].surface },
+    () => {},
+  )
+  for (let i = 1; i <= 2; i++) {
+    sim.start()
+    for (let t = 0; t < 1200 && sim.status.phase !== "round"; t++) sim.tick([[1, 1], idle])
+    assert.ok(sim.bots[1].body.translation().y < 0)
+    assert.equal(sim.status.score[0], i)
+  }
+  for (let t = 0; t < 150; t++) sim.tick([idle, idle])
+  assert.equal(sim.status.phase, "finished")
   sim.dispose()
 }
-const timeout = new Simulation({profiles:[p,p], diameter:77,surface:"hpl"},()=>{})
+const p = defaultProfile("500 g")
+for (const diameter of diameters)
+  for (const surface of Object.keys(surfaces) as Surface[]) {
+    const sim = new Simulation({ profiles: [p, p], diameter, surface }, () => {})
+    sim.start()
+    for (let frame = 0; frame < 800 && sim.status.phase !== "round"; frame++) sim.tick([[-1, -1], idle])
+    assert.equal(sim.status.winner, 1)
+    sim.reset()
+    assert.deepEqual(sim.status.score, [0, 0])
+    sim.dispose()
+  }
+const timeout = new Simulation({ profiles: [p, p], diameter: 77, surface: "hpl" }, () => {})
 timeout.start()
-for(let frame=0;frame<7600;frame++) timeout.tick([idle,idle])
-assert.equal(timeout.status.reason,"Waktu habis")
+for (let frame = 0; frame < 7600; frame++) timeout.tick([idle, idle])
+assert.equal(timeout.status.reason, "Waktu habis")
 timeout.dispose()
-const pad = {axes:[1,-1,0],buttons:Array.from({length:16},(_,i)=>({pressed:[12,0,7].includes(i)}))} as Gamepad
-assert.deepEqual(padDrive(pad,"Motor individual",.7,.1,false),[.7,-.7])
-assert.deepEqual(padDrive(pad,"Analog",.7,.1,false),[.7,.7])
-assert.deepEqual(padDrive(pad,"Tombol",.7,.1,false),[1,1])
-assert.deepEqual(padDrive(pad,"Custom",.7,.1,false),[.7,0])
-assert.deepEqual(keyboardDrive(new Set(["ArrowUp","ShiftRight"]),1,.7),[1,1])
+const pad = {
+  axes: [1, -1, 0],
+  buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: [12, 0, 7].includes(i) })),
+} as Gamepad
+assert.deepEqual(padDrive(pad, "Motor individual", 0.7, 0.1, false), [0.7, -0.7])
+assert.deepEqual(padDrive(pad, "Analog", 0.7, 0.1, false), [0.7, 0.7])
+assert.deepEqual(padDrive(pad, "Tombol", 0.7, 0.1, false), [1, 1])
+assert.deepEqual(padDrive(pad, "Custom", 0.7, 0.1, false), [0.7, 0])
+assert.deepEqual(keyboardDrive(new Set(["ArrowUp", "ShiftRight"]), 1, 0.7), [1, 1])
 console.log("Passed: 3 classes, 9 arenas, scoring, timeout and controls")
+import { levels } from "./src/bot"
+for (const bot of levels)
+  for (const weight of classes) {
+    const motor = defaultProfile(weight)
+    const sim = new Simulation(
+      { profiles: [motor, motor], diameter: robots[weight].diameter, surface: "hpl", bot },
+      () => {},
+    )
+    sim.start()
+    let drift = 0
+    for (let t = 0; t < 1800 && sim.status.phase !== "round"; t++) {
+      sim.tick([idle, idle])
+      drift = Math.max(drift, Math.abs(sim.bots[1].body.translation().z))
+    }
+    assert.equal(sim.status.winner, 1, bot + " " + weight)
+    if (bot === "Hard") assert.ok(drift > motor.wheel / 1000)
+    sim.start()
+    for (let i = 0; i < 359; i++) sim.tick([idle, idle])
+    const body = sim.bots[1].body
+    const edge = sim.setup.diameter / 200 - robots[weight].length * 0.32
+    body.setTranslation({ x: -edge, y: 0, z: 0 }, true)
+    for (let i = 0; i < 65; i++) sim.tick([idle, idle])
+    assert.ok(
+      body.translation().x > -edge + 0.025,
+      bot + weight + JSON.stringify(body.translation()) + " should reverse away from the edge",
+    )
+    sim.dispose()
+  }
