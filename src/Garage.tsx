@@ -177,7 +177,7 @@ export function Garage({ profile, exhibit = false }: { profile: MotorProfile; ex
       <img
         className="fallback-robot"
         alt={robot.name}
-        src={"/robot-" + (kilo ? 1 : robot.axles === 2 ? 2 : 0) + ".png"}
+        src={"./robot-" + (kilo ? 1 : robot.axles === 2 ? 2 : 0) + ".png"}
       />
     )
   if (exhibit)

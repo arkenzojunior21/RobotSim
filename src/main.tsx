@@ -266,7 +266,7 @@ function App() {
     <>
       <header className="nav">
         <h1>
-          <img src="/sumo.svg" alt="" />
+          <img src="./sumo.svg" alt="" />
           SUMO <em>SIM</em>
         </h1>
         <nav>
@@ -483,7 +483,7 @@ function App() {
                   {setup.profiles.map((p, i) => (
                     <div key={i}>
                       <label>
-                        <img src={"/robot-" + classes.indexOf(p.weight) + ".png"} alt="" />
+                        <img src={"./robot-" + classes.indexOf(p.weight) + ".png"} alt="" />
                         <span>{names[i]}</span>
                         <select
                           aria-label={"Kelas " + names[i]}

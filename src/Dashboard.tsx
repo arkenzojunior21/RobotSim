@@ -160,7 +160,7 @@ export function Dashboard({
               onClick={() => choose(i)}
               data-hint={"Lihat " + robots[w].name + " " + w}
             >
-              <img src={"/robot-" + i + ".png"} alt="" />
+              <img src={"./robot-" + i + ".png"} alt="" />
               <span>
                 {robots[w].name}
                 <b>{w}</b>
