@@ -3,7 +3,8 @@ import { aitumega } from "./aitumega"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 import { players, type MotorProfile } from "./config"
-import { layout, miniBlade } from "./simulation"
+import { bladeOutline } from "./blade"
+import { layout } from "./simulation"
 import { paint } from "./venue"
 
 export function robotModel(profile: MotorProfile, index: number) {
@@ -82,7 +83,7 @@ export function robotModel(profile: MotorProfile, index: number) {
     return { group, wheels }
   }
 
-  const outline = miniBlade(l, h)
+  const outline = bladeOutline("500 g")
   const [[, sole], [joint], [, top], [fold, foldY], [tip, tipY]] = outline
   const blade = new T.Shape(outline.map(([z, y]) => new T.Vector2(z, y)))
   const wedge = add(new T.ExtrudeGeometry(blade, { depth: w, bevelEnabled: false }), black, w / 2, 0, 0)
@@ -100,16 +101,24 @@ export function robotModel(profile: MotorProfile, index: number) {
   const panel = new T.Shape()
   panel.moveTo(-half, 0)
   panel.lineTo(half, 0)
-  panel.lineTo(half, ramp + 0.004)
-  panel.lineTo(half - 0.002, ramp + 0.006)
-  panel.lineTo(half - 0.008, ramp + 0.006)
-  panel.lineTo(half - 0.01, ramp)
-  panel.lineTo(-half + 0.01, ramp)
-  panel.lineTo(-half + 0.008, ramp + 0.006)
-  panel.lineTo(-half + 0.002, ramp + 0.006)
-  panel.lineTo(-half, ramp + 0.004)
+  panel.lineTo(half, ramp)
+  panel.lineTo(-half, ramp)
   panel.closePath()
   plate(panel, fold, foldY, Math.atan2(joint - fold, top - foldY), alloy)
+  const rampReturn = h * 0.83 - top
+  const flange = new T.Shape()
+  flange.moveTo(-half, 0)
+  flange.lineTo(half, 0)
+  flange.lineTo(half, rampReturn + 0.004)
+  flange.lineTo(half - 0.002, rampReturn + 0.006)
+  flange.lineTo(half - 0.008, rampReturn + 0.006)
+  flange.lineTo(half - 0.01, rampReturn)
+  flange.lineTo(-half + 0.01, rampReturn)
+  flange.lineTo(-half + 0.008, rampReturn + 0.006)
+  flange.lineTo(-half + 0.002, rampReturn + 0.006)
+  flange.lineTo(-half, rampReturn + 0.004)
+  flange.closePath()
+  plate(flange, joint, top, 0, alloy)
   const depth = Math.hypot(foldY - tipY, fold - tip)
   const lip = new T.Shape()
   lip.moveTo(-half, 0)
@@ -133,7 +142,7 @@ export function robotModel(profile: MotorProfile, index: number) {
   crease.rotation.z = Math.PI / 2
 
   const rear = wheelZ[0] - r - 0.001
-  const deck = Math.max(top, 2 * r + 0.003)
+  const deck = Math.max(h * 0.83, 2 * r + 0.003)
   block(
     0,
     (deck + sole) / 2 - 0.001,

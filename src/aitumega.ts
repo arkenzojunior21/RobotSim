@@ -1,3 +1,4 @@
+import { faceSlope, lipSlope } from "./blade"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 import { players, type MotorProfile } from "./config"
@@ -111,7 +112,7 @@ export function aitumega(profile: MotorProfile, index: number) {
     for (const y of [64, 82]) mesh(boltHead, nickel, s * 80, y, 86.3).rotation.x = Math.PI / 2
   }
   // Folded leading shoe, inclined front and vertical return flange.
-  const incline = Math.atan2(59, 46),
+  const incline = Math.atan(faceSlope),
     depth = Math.hypot(59, 46)
   const face = new T.Shape()
   face.moveTo(-88, 0)
@@ -146,7 +147,7 @@ export function aitumega(profile: MotorProfile, index: number) {
     ).rotation.x = -incline
   }
   mesh(sheet(face, 1.25), aluminium, 0, 6, -56).rotation.x = Math.PI / 2 - incline
-  box(0, 3.95, -73, 179, 1.1, 34.7, aluminium).rotation.x = -Math.atan2(4.2, 34)
+  box(0, 3.95, -73, 179, 1.1, 34.7, aluminium).rotation.x = -Math.atan(lipSlope)
   box(0, 75, -10.4, 176, 21, 1.2, rim)
   for (const [y, z] of [
     [6, -56],

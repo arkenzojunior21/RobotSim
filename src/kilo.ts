@@ -1,3 +1,4 @@
+import { bladeOutline } from "./blade"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 import { paint } from "./venue"
@@ -65,28 +66,27 @@ export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: 
     if (vents)
       for (const x of [-47, 0, 47]) {
         plate.holes.push(rect(x - 17, 4, 34, 16))
-        box(x, 14, -39, 45, 27, 3, dark).rotation.x = 0.53
+        box(x, y + 8, z + 11, 45, 20, 1.5, dark).rotation.x = Math.atan2(endZ - z, endY - y)
       }
     panel(plate, 1.7, 0, y, z).rotation.x = Math.atan2(endZ - z, endY - y)
   }
-  if (black) {
-    face(1.8, -74, 7, -54)
-    face(7, -54, 75, -14, true)
-  } else {
-    face(1.8, -74, 9, -60)
-    face(9, -60, 31, -38)
-    face(31, -38, 75, -14)
-  }
-  box(0, 10, 18, 94, 7, 108, inner, 1)
+  const [, , [joint, top], [fold, foldY], [tip, tipY]] = bladeOutline("1 kg").map(([z, y]) => [
+    z * 1000,
+    y * 1000,
+  ])
+  face(tipY, tip, foldY, fold)
+  face(foldY, fold, top, joint, black)
+  face(top, joint, 75, joint)
+  box(0, 10, 22, 94, 7, 100, inner, 1)
   box(0, 32, 69, 94, 52, 5, skin, 2)
   box(0, 50, 59, 93, 12, 16, inner, 1)
   if (black) box(0, 62, 63, 94, 14, 6, dark, 1)
   box(0, 65, 70, 146, 17, 5, skin, 2)
   for (const sign of [-1, 1]) {
     const wall = new T.Shape()
-    wall.moveTo(-54, 7)
-    if (!black) wall.lineTo(-38, 31)
-    wall.lineTo(-14, 74)
+    wall.moveTo(fold, foldY)
+    wall.lineTo(joint, top)
+    wall.lineTo(joint, 74)
     wall.lineTo(68, 74)
     wall.quadraticCurveTo(72, 74, 72, 70)
     const clearance = Math.min(71, radius * 2 + 2)
@@ -100,7 +100,7 @@ export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: 
   }
 
   // Motor drivers, radio board and power wiring are visible through the top.
-  box(0, 51, 24, 90, 4, 77, dark, 2)
+  box(0, 51, 26, 90, 4, 73, dark, 2)
   box(-23, 56, 25, 39, 2, 60, green)
   box(21, 59, 26, 32, 2, 52, inner)
   box(21, 62, 20, 20, 4, 23, silver, 1)

@@ -1,7 +1,14 @@
+import { bladeOutline } from "./src/blade"
 import { strict as assert } from "node:assert"
 import { Simulation, initPhysics } from "./src/simulation"
 import { classes, defaultProfile, robots, diameters, surfaces, type Surface } from "./src/config"
 import { padDrive, keyboardDrive } from "./src/input"
+for (const weight of ["500 g", "1 kg"] as const) {
+  const [toe, base, shoulder, fold, edge] = bladeOutline(weight)
+  assert.equal(toe[1], base[1])
+  assert.ok(Math.abs((shoulder[1] - fold[1]) / (shoulder[0] - fold[0]) - 59 / 46) < 1e-8)
+  assert.ok(Math.abs((fold[1] - edge[1]) / (fold[0] - edge[0]) - 4.2 / 34) < 1e-8)
+}
 await initPhysics()
 const idle = [0, 0] as const
 for (const weight of classes) {

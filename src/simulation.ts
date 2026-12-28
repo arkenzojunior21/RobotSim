@@ -1,3 +1,4 @@
+import { bladeOutline, lipSlope } from "./blade"
 import { opponent, type Level } from "./bot"
 import RAPIER from "@dimforge/rapier3d-compat"
 import { Quaternion, Vector3 } from "three"
@@ -57,57 +58,6 @@ export function layout(profile: MotorProfile) {
         : [-0.002, Math.min(0.067, 0.089 - radius)],
     bodyBottom: Math.max(0.006, radius * 0.58),
   }
-}
-
-// The 500 g blade is a closed wedge. Use the same Z/Y outline for rendering and contact.
-export function miniBlade(length: number, height: number) {
-  const joint = -0.18 * length
-  const sole = 0.001
-  return [
-    [-length / 2, sole],
-    [joint, sole],
-    [joint, height * 0.83],
-    [-length * 0.365, height * 0.205],
-    [-length / 2, sole + 0.0015], // Flat contact face for opposing blades.
-  ] as const
-}
-
-export function wedgeVertices(length: number, width: number, bodyBottom: number, height: number) {
-  const tip = -length / 2
-  const back = -0.092 * length
-  const edge = width / 2
-  return new Float32Array([
-    -edge,
-    0.0015,
-    tip,
-    edge,
-    0.0015,
-    tip,
-    -edge,
-    bodyBottom,
-    back,
-    edge,
-    bodyBottom,
-    back,
-    -edge,
-    height * 0.828,
-    back,
-    edge,
-    height * 0.828,
-    back,
-    -edge,
-    0.003,
-    tip,
-    edge,
-    0.003,
-    tip,
-    -edge,
-    height * 0.232,
-    -length * 0.34,
-    edge,
-    height * 0.232,
-    -length * 0.34,
-  ])
 }
 
 interface Bot {
@@ -175,9 +125,14 @@ export class Simulation {
       .setMass(mass * 0.68)
     colliders.push(this.world.createCollider(base, body))
     // Two convex pieces follow the fold without filling in the bend.
-    const mini = profile.weight === "500 g"
-    if (mini) {
-      const [toe, base, shoulder, fold, edge] = miniBlade(l, h)
+    if (profile.weight !== "3 kg") {
+      const [toe, base, shoulder, fold, edge] = bladeOutline(profile.weight)
+      const deck = profile.weight === "500 g" ? h * 0.83 : h
+      const flange = RAPIER.ColliderDesc.cuboid(w / 2, (deck - shoulder[1]) / 2, 0.0006)
+        .setTranslation(0, (deck + shoulder[1]) / 2, shoulder[0] + 0.0006)
+        .setDensity(0)
+        .setFriction(0.4)
+      colliders.push(this.world.createCollider(flange, body))
       const foot = [fold[0], toe[1]] as const
       for (const section of [
         [toe, foot, fold, edge],
@@ -189,27 +144,23 @@ export class Simulation {
         const part = RAPIER.ColliderDesc.convexHull(vertices)
         if (part) colliders.push(this.world.createCollider(part.setDensity(0).setFriction(0.4), body))
       }
-    }
-    const blade = mini
-      ? null
-      : RAPIER.ColliderDesc.convexHull(
-          heavy
-            ? new Float32Array(
-                [-1, 1].flatMap((s) => [
-                  s * 0.088,
-                  0.006,
-                  -0.056,
-                  s * 0.088,
-                  0.065,
-                  -0.01,
-                  s * 0.088,
-                  0.006,
-                  -0.01,
-                ]),
-              )
-            : wedgeVertices(l, w, b, h),
-        )
-    if (heavy) {
+    } else {
+      const blade = RAPIER.ColliderDesc.convexHull(
+        new Float32Array(
+          [-1, 1].flatMap((s) => [
+            s * 0.088,
+            0.006,
+            -0.056,
+            s * 0.088,
+            0.065,
+            -0.01,
+            s * 0.088,
+            0.006,
+            -0.01,
+          ]),
+        ),
+      )
+
       const panel = (x: number, y: number, z: number, dx: number, dy: number, dz: number, angle = 0) => {
         const part = RAPIER.ColliderDesc.cuboid(dx / 2, dy / 2, dz / 2)
           .setTranslation(x, y, z)
@@ -218,15 +169,15 @@ export class Simulation {
           .setFriction(0.38)
         colliders.push(this.world.createCollider(part, body))
       }
-      panel(0, 0.00395, -0.073, 0.179, 0.0011, 0.0347, -Math.atan2(0.0042, 0.034))
+      panel(0, 0.00395, -0.073, 0.179, 0.0011, 0.0347, -Math.atan(lipSlope))
       panel(0, 0.075, -0.0104, 0.176, 0.021, 0.0012)
       panel(0, 0.046, 0.088, 0.176, 0.08, 0.0022)
       for (const side of [-1, 1]) {
         panel(side * 0.08, 0.113, 0.088, 0.016, 0.065, 0.0022)
         panel(side * 0.0875, 0.0355, 0.0385, 0.002, 0.059, 0.097)
       }
+      if (blade) colliders.push(this.world.createCollider(blade.setDensity(0).setFriction(0.4), body))
     }
-    if (blade) colliders.push(this.world.createCollider(blade.setDensity(0).setFriction(0.4), body))
     if (!heavy) {
       const skid = RAPIER.ColliderDesc.cuboid(w * 0.38, 0.002, l * 0.024)
         .setTranslation(0, 0.002, -l * 0.315)
