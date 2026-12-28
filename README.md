@@ -12,7 +12,7 @@ Buka alamat localhost dari Vite. Jalankan `npm test` untuk menguji fisika, bot d
 ## Bermain
 
 - P1 memakai W/S untuk maju/mundur, A/D untuk berputar dan Shift kiri untuk boost. P2 memakai tombol panah dan Shift kanan.
-- Tekan tombol gamepad agar browser mengenalinya, lalu pilih perangkat dan mode di panel pemain. Pemetaan mengasumsikan Gamepad API standar. Dukungan DualShock 3 bergantung pada driver.
+- Tekan tombol gamepad agar browser mengenalinya, lalu pilih perangkat dan mode di panel pemain. Tahan L1 untuk pelan (30% daya normal) atau R1 untuk boost. Dalam mode Tombol, gunakan D-pad kiri/kanan untuk berputar. Menu Gamepad menyimpan pemetaan tombol, sumbu dan daya pelan per pemain dan mode. Pemetaan mengasumsikan Gamepad API standar. Dukungan DualShock 3 bergantung pada driver.
 - Pilih kelas untuk memuat preset awal. Diameter dan permukaan dapat diganti secara terpisah. Ikon setelan di kanan profil membuka editor motor. Profil tersimpan di browser pada alamat dan port yang sama.
 - Gunakan mode bot untuk berlatih. Easy memperbarui arah setiap 300 ms, Medium setiap 125 ms dan Hard setiap 50 ms. Hard memperkirakan arah lawan dan mengganti sisi pendekatan antar-ronde. Ketiganya memakai penggerak yang sama dengan pemain.
 - Sentuhan lantai luar mengakhiri ronde. Pertandingan selesai saat salah satu pihak meraih dua poin.

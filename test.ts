@@ -42,7 +42,7 @@ const pad = {
 } as Gamepad
 assert.deepEqual(padDrive(pad, "Motor individual", 0.7, 0.1, false), [0.7, -0.7])
 assert.deepEqual(padDrive(pad, "Analog", 0.7, 0.1, false), [0.7, 0.7])
-assert.deepEqual(padDrive(pad, "Tombol", 0.7, 0.1, false), [1, 1])
+assert.deepEqual(padDrive(pad, "Tombol", 0.7, 0.1, false), [0.7, 0.7])
 assert.deepEqual(padDrive(pad, "Custom", 0.7, 0.1, false), [0.7, 0])
 assert.deepEqual(keyboardDrive(new Set(["ArrowUp", "ShiftRight"]), 1, 0.7), [1, 1])
 console.log("Passed: 3 classes, 9 arenas, scoring, timeout and controls")
@@ -91,18 +91,31 @@ console.log("Passed: bot pursuit and recovery, surface traction and custom RPM")
 import { Quaternion, Vector3 } from "three"
 for (const surface of Object.keys(surfaces) as Surface[]) {
   const heavy = defaultProfile("3 kg")
-  const sim = new Simulation({profiles:[heavy, heavy], diameter:150, surface},()=>{})
+  const sim = new Simulation({ profiles: [heavy, heavy], diameter: 150, surface }, () => {})
   sim.start()
-  while (sim.status.phase === "countdown") sim.tick([idle,idle])
+  while (sim.status.phase === "countdown") sim.tick([idle, idle])
   const bot = sim.bots[0]
-  assert.equal(bot.shape.wheelZ.length,2)
+  assert.equal(bot.shape.wheelZ.length, 2)
   let peak = 0
-  for(let i=0; i<48; i++) {
-    sim.tick([[1,1],idle])
-    const blade = new Vector3(0,.0015,-.09).applyQuaternion(new Quaternion().copy(bot.body.rotation())).add(bot.body.translation())
-    peak=Math.max(peak,blade.y)
+  for (let i = 0; i < 48; i++) {
+    sim.tick([[1, 1], idle])
+    const blade = new Vector3(0, 0.0015, -0.09)
+      .applyQuaternion(new Quaternion().copy(bot.body.rotation()))
+      .add(bot.body.translation())
+    peak = Math.max(peak, blade.y)
   }
-  console.log(surface,"peak blade height in mm",peak*1000)
-  assert.ok(peak < .003)
+  console.log(surface, "peak blade height in mm", peak * 1000)
+  assert.ok(peak < 0.003)
   sim.dispose()
+}
+import { bind, forMode } from "./src/bindings"
+for (const mode of ["Analog", "Motor individual", "Tombol", "Custom"] as const) {
+  const gamepad = {
+    axes: [1, 0, 1],
+    buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: [4, 12, 0, 15].includes(i) })),
+  } as Gamepad
+  assert.deepEqual(padDrive(gamepad, mode, 0.7, 0.1, false), [0.21, -0.21])
+  const map = bind(mode, forMode(mode), "boost", 4)
+  assert.equal(map.slow, 5)
+  assert.deepEqual(padDrive(gamepad, mode, 0.7, 0.1, false, map), [1, -1])
 }

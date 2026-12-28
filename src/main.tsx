@@ -1,3 +1,4 @@
+import { actions, bind, buttons, choices, forMode, labels, loadBinding, type Binding } from "./bindings"
 import { levels } from "./bot"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
@@ -71,12 +72,19 @@ function App() {
     surface: "hpl",
     profiles: [defaultProfile("500 g"), defaultProfile("500 g")],
   })
-  const [modal, show] = useState<"help" | number | null>(null)
+  const [modal, show] = useState<"help" | "pad" | number | null>(null)
+  const [padEditor, setPadEditor] = useState(0)
   const [draft, edit] = useState<MotorProfile>()
   const [storageError, warn] = useState(false)
   const [pads, setPads] = useState(getPads)
   const [controls, setControls] = useState<Controller[]>(() =>
-    players.map((_, i) => ({ mode: "Analog", deadzone: 0.12, invert: false, pad: pads[i]?.index ?? null })),
+    players.map((_, i) => ({
+      mode: "Analog",
+      binding: loadBinding(i, "Analog"),
+      deadzone: 0.12,
+      invert: false,
+      pad: pads[i]?.index ?? null,
+    })),
   )
   const current = useRef(controls)
   useEffect(() => {
@@ -135,7 +143,25 @@ function App() {
     warn(false)
   }
   const update = (i: number, patch: Partial<Controller>) =>
-    setControls(controls.map((c, j) => (j === i ? { ...c, ...patch } : c)))
+    setControls((old) =>
+      old.map((c, j) =>
+        j !== i && patch.pad != null && c.pad === patch.pad
+          ? { ...c, pad: null }
+          : j === i
+            ? { ...c, ...patch, ...(patch.mode ? { binding: loadBinding(i, patch.mode) } : {}) }
+            : c,
+      ),
+    )
+  const active = controls[padEditor]
+  function changeBinding(binding: Binding) {
+    update(padEditor, { binding })
+    try {
+      localStorage.setItem("sumo-pad-" + padEditor + "-" + active.mode, JSON.stringify(binding))
+      warn(false)
+    } catch {
+      warn(true)
+    }
+  }
   return (
     <>
       <header className="nav">
@@ -146,6 +172,17 @@ function App() {
           SUMO <em>SIM</em>
         </h1>
         <span className="badge">1 VS 1 &nbsp; / &nbsp; LOKAL</span>
+        <button
+          className="pad-link"
+          disabled={playing}
+          onClick={() => {
+            setPadEditor(0)
+            show("pad")
+          }}
+        >
+          <Gamepad2 />
+          Gamepad
+        </button>
         <button onClick={() => show("help")} disabled={playing}>
           <BookOpen /> Panduan
         </button>
@@ -484,6 +521,91 @@ function App() {
           )}
         </aside>
       </main>
+      {modal === "pad" && (
+        <Modal title="Pengaturan gamepad" close={close}>
+          <div className="tabs">
+            {players.map((p, i) => (
+              <button
+                key={i}
+                disabled={!!setup.bot && i === 1}
+                aria-pressed={padEditor === i}
+                onClick={() => setPadEditor(i)}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+          <label>
+            Perangkat
+            <select
+              value={active.pad ?? ""}
+              onChange={(e) => update(padEditor, { pad: e.target.value === "" ? null : +e.target.value })}
+            >
+              <option value="">Keyboard</option>
+              {pads.map((p) => (
+                <option
+                  key={p.index}
+                  value={p.index}
+                  disabled={controls[1 - padEditor].pad === p.index && !setup.bot}
+                >
+                  {p.index + 1} · {p.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!pads.length && <p>Hubungkan stik, lalu tekan salah satu tombolnya.</p>}
+          <label>
+            Mode stik
+            <select
+              value={active.mode}
+              onChange={(e) => update(padEditor, { mode: e.target.value as Controller["mode"] })}
+            >
+              {modes.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+          <div className="fields">
+            {actions(active.mode).map((k) => (
+              <label key={k}>
+                {labels[k]}
+                <select
+                  value={active.binding[k]}
+                  onChange={(e) => changeBinding(bind(active.mode, active.binding, k, +e.target.value))}
+                >
+                  {choices(k).map((name, j) => (
+                    <option key={j} value={j}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          <label>
+            Daya pelan · {active.binding.percent}% dari daya normal
+            <input
+              type="range"
+              min="5"
+              max="90"
+              step="5"
+              value={active.binding.percent}
+              onChange={(e) => changeBinding({ ...active.binding, percent: +e.target.value })}
+            />
+          </label>
+          <p>
+            Tahan {buttons[active.binding.slow]} untuk bergerak pelan, termasuk saat berbelok. Lepas untuk
+            kembali normal. Tombol yang sama akan bertukar fungsi.
+          </p>
+          {storageError && <p>Setelan hanya berlaku sampai halaman dimuat ulang.</p>}
+          <div className="row">
+            <button onClick={() => changeBinding(forMode(active.mode))}>Pulihkan bawaan</button>
+            <button className="primary" onClick={close}>
+              Selesai
+            </button>
+          </div>
+        </Modal>
+      )}
       {modal === "help" && (
         <Modal title="Panduan tanding" close={close}>
           <p>
@@ -500,8 +622,11 @@ function App() {
             W/S atau ↑/↓ untuk maju dan mundur. A/D atau ←/→ untuk berputar. Tahan Shift kiri (P1) atau kanan
             (P2) untuk daya penuh.
           </p>
-          <h3>Stik PS4 / PS3</h3>
-          <p>Gunakan pemetaan standar browser. Stik PS3 mungkin perlu driver. Keyboard tetap aktif.</p>
+          <h3>Stik PS4 / PS3 · Setelan awal</h3>
+          <p>
+            Setelan awal memakai L1 untuk pelan dan R1 untuk boost. Ubah tombol di menu Gamepad. Stik PS3
+            mungkin perlu driver. Keyboard tetap aktif.
+          </p>
           {modes.map((m) => (
             <p key={m}>
               <strong>{m}</strong> — {modesHelp[m]}

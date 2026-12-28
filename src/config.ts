@@ -7,7 +7,7 @@ export type Mode = (typeof modes)[number]
 export const modesHelp: Record<Mode, string> = {
   Analog: "Stik kiri untuk maju dan mundur. Stik kanan untuk putar. R1 untuk boost.",
   "Motor individual": "D-pad atas dan bawah mengatur motor kiri. Segitiga dan silang mengatur motor kanan. R1 untuk boost.",
-  Tombol: "R2 dan L2 untuk maju dan mundur. R1 dan L1 untuk putar. Silang untuk boost.",
+  Tombol: "R2 dan L2 untuk maju dan mundur. D-pad kiri dan kanan untuk putar. R1 untuk boost.",
   Custom: "Stik kiri mengatur gas dan belok secara proporsional. R1 untuk boost.",
 }
 

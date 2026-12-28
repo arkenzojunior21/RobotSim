@@ -1,9 +1,11 @@
+import type { Binding } from "./bindings"
 import { createScene } from "./scene"
 import { keyboardDrive, keyboardLayouts, padDrive, type Drive } from "./input"
 import { initPhysics, Simulation, stepTime, type Setup, type MatchStatus } from "./simulation"
 import type { Mode } from "./config"
 
 export interface Controller {
+  binding: Binding
   mode: Mode
   deadzone: number
   invert: boolean
@@ -70,7 +72,9 @@ export function mount(
         const keyboard = keyboardDrive(keys, i, power)
         const c = controllers.current[i]
         const pad = pads.find((p) => p.index === c.pad)
-        return pad && !keyboard.some(Boolean) ? padDrive(pad, c.mode, power, c.deadzone, c.invert) : keyboard
+        return pad && !keyboard.some(Boolean)
+          ? padDrive(pad, c.mode, power, c.deadzone, c.invert, c.binding)
+          : keyboard
       }
       const input = [read(0), read(1)] as const
       elapsed += delta
