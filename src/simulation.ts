@@ -67,6 +67,7 @@ export function miniBlade(length: number, height: number) {
     [-length / 2, sole],
     [joint, sole],
     [joint, height * 0.83],
+    [-length * 0.365, height * 0.205],
     [-length / 2, sole + 0.0015], // Flat contact face for opposing blades.
   ] as const
 }
@@ -173,25 +174,41 @@ export class Simulation {
       .setTranslation(0, b + 0.003, l * (heavy ? 0.05 : 0.095))
       .setMass(mass * 0.68)
     colliders.push(this.world.createCollider(base, body))
-    const blade = RAPIER.ColliderDesc.convexHull(
-      heavy
-        ? new Float32Array(
-            [-1, 1].flatMap((s) => [
-              s * 0.088,
-              0.006,
-              -0.056,
-              s * 0.088,
-              0.065,
-              -0.01,
-              s * 0.088,
-              0.006,
-              -0.01,
-            ]),
-          )
-        : profile.weight === "500 g"
-          ? new Float32Array([-w / 2, w / 2].flatMap((x) => miniBlade(l, h).flatMap(([z, y]) => [x, y, z])))
-          : wedgeVertices(l, w, b, h),
-    )
+    // Two convex pieces follow the fold without filling in the bend.
+    const mini = profile.weight === "500 g"
+    if (mini) {
+      const [toe, base, shoulder, fold, edge] = miniBlade(l, h)
+      const foot = [fold[0], toe[1]] as const
+      for (const section of [
+        [toe, foot, fold, edge],
+        [foot, base, shoulder, fold],
+      ]) {
+        const vertices = new Float32Array(
+          [-w / 2, w / 2].flatMap((x) => section.flatMap(([z, y]) => [x, y, z])),
+        )
+        const part = RAPIER.ColliderDesc.convexHull(vertices)
+        if (part) colliders.push(this.world.createCollider(part.setDensity(0).setFriction(0.4), body))
+      }
+    }
+    const blade = mini
+      ? null
+      : RAPIER.ColliderDesc.convexHull(
+          heavy
+            ? new Float32Array(
+                [-1, 1].flatMap((s) => [
+                  s * 0.088,
+                  0.006,
+                  -0.056,
+                  s * 0.088,
+                  0.065,
+                  -0.01,
+                  s * 0.088,
+                  0.006,
+                  -0.01,
+                ]),
+              )
+            : wedgeVertices(l, w, b, h),
+        )
     if (heavy) {
       const panel = (x: number, y: number, z: number, dx: number, dy: number, dz: number, angle = 0) => {
         const part = RAPIER.ColliderDesc.cuboid(dx / 2, dy / 2, dz / 2)
