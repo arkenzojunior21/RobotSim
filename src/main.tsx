@@ -7,6 +7,7 @@ import { levels } from "./bot"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import {
+  Check,
   Maximize,
   Minimize,
   Pause,
@@ -14,7 +15,6 @@ import {
   BookOpen,
   Box,
   CircleSlash,
-  Check,
   Minus,
   Plus,
   RotateCw,
@@ -161,18 +161,19 @@ function App() {
     engine.current?.view(top, locked)
   }, [top, locked, setup])
   const names = ["Pemain 1", setup.bot ? "Bot" : "Pemain 2"]
-  const weight = setup.profiles[0].weight
+  const weight = setup.profiles[padEditor].weight
   const robot = robots[weight]
   const { phase, score, time, winner, reason, rounds } = status
   const playing = phase === "countdown" || phase === "running"
   const result = phase === "round" || phase === "finished"
   const final = score.includes(2)
   const changeProfile = (i: number, p: MotorProfile) => {
+    const shared = !["default", "reference"].includes(p.id)
     setSetup({
       ...setup,
       profiles: [
-        i === 0 || setup.profiles[0].id === p.id ? p : setup.profiles[0],
-        i === 1 || setup.profiles[1].id === p.id ? p : setup.profiles[1],
+        i === 0 || (shared && setup.profiles[0].id === p.id) ? p : setup.profiles[0],
+        i === 1 || (shared && setup.profiles[1].id === p.id) ? p : setup.profiles[1],
       ],
     })
   }
@@ -185,7 +186,7 @@ function App() {
     setControls((old) =>
       old.map((c, j) =>
         j !== i && patch.pad != null && c.pad === patch.pad
-          ? { ...c, pad: null }
+          ? { ...c, pad: old[i].pad, keyboardOnly: old[i].keyboardOnly }
           : j === i
             ? {
                 ...c,
@@ -208,7 +209,7 @@ function App() {
   }
   const motor = setup.profiles[padEditor]
   const garage = () => {
-    setInspect(weight)
+    setInspect(setup.profiles[0].weight)
     show("garage")
   }
   const settings = () => {
@@ -227,7 +228,20 @@ function App() {
   useEffect(() => {
     engine.current?.pause(modal === "pause")
   }, [modal])
-  const busy = playing || phase === "round"
+  const busy = playing || result
+  function deviceName(i: number) {
+    if (i === 1 && setup.bot) return "Bot"
+    const pad = controls[i].pad
+    if (pad !== null) return "Stik " + (pad + 1)
+    return setup.bot || controls[1 - i].pad !== null
+      ? "Keyboard · WASD / ↑↓"
+      : i === 0
+        ? "Keyboard · WASD"
+        : "Keyboard · ↑↓"
+  }
+  useEffect(() => {
+    if (result) document.querySelector<HTMLButtonElement>(".verdict .primary")?.focus()
+  }, [result, phase])
   return (
     <>
       <header className="nav">
@@ -259,7 +273,7 @@ function App() {
           Panduan
         </button>
       </header>
-      <main className={playing ? "in-match" : ""}>
+      <main className={busy ? "in-match" : ""}>
         <section className="stage">
           <div ref={host} className="canvas" data-view={top ? "top" : "orbit"} />
           <div className="stage-actions">
@@ -308,7 +322,7 @@ function App() {
               </div>
             </div>
           </div>
-          {!playing && pads.length > 0 && (
+          {!busy && pads.length > 0 && (
             <div className="pad-guide">
               <Gamepad2 />
               D-pad Pilih <span>✕ Konfirmasi</span>
@@ -394,7 +408,7 @@ function App() {
             </div>
           )}
           {result && (
-            <div className="overlay" role="status">
+            <div className="overlay verdict" role="status">
               <small>{final ? "HASIL PERTANDINGAN" : "HASIL RONDE " + rounds}</small>
               <h2 className={"p" + winner}>
                 {winner !== null ? (
@@ -405,37 +419,49 @@ function App() {
                   "Seri"
                 )}
               </h2>
-              {reason}
+              <p>
+                {reason} · {score.join(" – ")}
+              </p>
+              <button className="primary" disabled={final && phase === "round"} onClick={() => sim?.start()}>
+                {final ? "Main lagi" : "Mulai ronde selanjutnya"} <ArrowRight />
+              </button>
+              <button onClick={() => sim?.reset()}>Kembali ke persiapan</button>
             </div>
           )}
         </section>
-        {!playing && (
+        {!busy && (
           <aside>
             <fieldset disabled={busy}>
               <legend>Kelas robot</legend>
               <button className="model" onClick={garage}>
-                {robot.name}
+                Lihat 3D <Box />
               </button>
-              <div className="robot-picker">
-                {classes.map((w, i) => (
-                  <button
-                    key={w}
-                    data-hint={robots[w].name + " · " + w + " · " + robots[w].axles * 2 + " roda"}
-                    aria-pressed={w === weight}
-                    onClick={() =>
-                      w !== weight &&
-                      setSetup({
-                        ...setup,
-                        diameter: robots[w].diameter,
-                        surface: robots[w].surface,
-                        profiles: [defaultProfile(w), defaultProfile(w)],
-                      })
-                    }
-                  >
-                    <img src={"/robot-" + i + ".png"} alt="" />
-                    <b>{w}</b>
-                    {w === weight && <Check />}
-                  </button>
+              <div className="match-picks">
+                {setup.profiles.map((p, i) => (
+                  <div key={i}>
+                    <label>
+                      <img src={"/robot-" + classes.indexOf(p.weight) + ".png"} alt="" />
+                      <span>{names[i]}</span>
+                      <select
+                        aria-label={"Kelas " + names[i]}
+                        value={p.weight}
+                        onChange={(e) => changeProfile(i, defaultProfile(e.target.value as typeof weight))}
+                      >
+                        {classes.map((w) => (
+                          <option key={w}>{w}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      onClick={() => {
+                        setPadEditor(i)
+                        show("pad")
+                      }}
+                    >
+                      <Settings2 />
+                      {deviceName(i)}
+                    </button>
+                  </div>
                 ))}
               </div>
             </fieldset>
@@ -531,26 +557,18 @@ function App() {
               <button
                 className="primary"
                 data-hint="60 detik per ronde · Raih 2 poin untuk menang"
-                disabled={!sim || error || (phase === "round" && final)}
+                disabled={!sim || error}
                 onClick={() => {
                   window.scrollTo(0, 0)
                   sim?.start()
                 }}
               >
-                {!sim ? "Memuat arena" : final ? "Main lagi" : result ? "Ronde berikutnya" : "Mulai tanding"}{" "}
+                {!sim ? "Memuat arena" : "Mulai tanding"}
                 <ArrowRight />
               </button>
-
-              {result ? (
-                <button onClick={() => sim?.reset()}>
-                  <RotateCcw />
-                  Atur ulang
-                </button>
-              ) : (
-                <button onClick={settings}>
-                  <SlidersHorizontal /> Kendali &amp; motor
-                </button>
-              )}
+              <button onClick={settings}>
+                <SlidersHorizontal /> Kendali &amp; motor
+              </button>
             </div>
             <button className="help" aria-label="Bantuan" onClick={() => show("help")}>
               ?
@@ -601,7 +619,7 @@ function App() {
               </button>
             ))}
           </div>
-          <h3>Profil motor</h3>
+          <h3>Profil motor · {weight}</h3>
           <div className="motor">
             <select
               aria-label={"Profil motor " + names[padEditor]}
@@ -643,7 +661,11 @@ function App() {
             </button>
           ) : (
             <>
-              <p>{players[padEditor].keys}</p>
+              <p>
+                {active.pad === null
+                  ? deviceName(padEditor) + " · Shift untuk boost"
+                  : "Stik aktif. Keyboard tersedia untuk pemain lain."}
+              </p>
               <label>
                 Perangkat
                 <select
@@ -652,12 +674,9 @@ function App() {
                 >
                   <option value="">Keyboard</option>
                   {pads.map((p) => (
-                    <option
-                      key={p.index}
-                      value={p.index}
-                      disabled={controls[1 - padEditor].pad === p.index && !setup.bot}
-                    >
-                      {p.index + 1} · {p.id}
+                    <option key={p.index} value={p.index}>
+                      Stik {p.index + 1} · {p.id}{" "}
+                      {controls[1 - padEditor].pad === p.index ? "(pindahkan)" : ""}
                     </option>
                   ))}
                 </select>
@@ -749,7 +768,7 @@ function App() {
               </button>
             ))}
           </div>
-          <Garage profile={inspect === weight ? setup.profiles[0] : defaultProfile(inspect)} />
+          <Garage profile={setup.profiles.find((p) => p.weight === inspect) ?? defaultProfile(inspect)} />
         </Modal>
       )}
       {modal === "help" && (
@@ -786,7 +805,8 @@ function App() {
           <h3>Stik PS4 / PS3 · Setelan awal</h3>
           <p>
             Setelan awal memakai L1 untuk pelan dan R1 untuk boost. Ubah tombol di menu Kendali. Stik PS3
-            mungkin perlu driver. Keyboard tetap aktif.
+            mungkin perlu driver. Jika satu pemain memakai stik, pemain keyboard bisa memakai WASD atau tombol
+            panah.
           </p>
           {modes.map((m) => (
             <p key={m}>

@@ -124,7 +124,7 @@ export function useMenu() {
         root.querySelectorAll<HTMLElement>("button:enabled,select:enabled,input:enabled,a[href]"),
       ).filter((el) => el.getClientRects().length)
       const active = document.activeElement as HTMLElement
-      const primary = root.querySelector<HTMLElement>(".launch .primary:enabled")
+      const primary = root.querySelector<HTMLElement>(".launch .primary:enabled,.verdict .primary:enabled")
       document.body.classList.add("pad-mode")
       if (editing && editing !== active) clear()
       if (editing) {
@@ -187,7 +187,7 @@ export function useMenu() {
         if (!changed && (now < last.repeat || !key || ["ok", "back", "start"].includes(key))) continue
         previous.set(pad.index, { key, repeat: now + (changed ? 430 : 160) })
         if (!key || !document.hasFocus() || !last) continue
-        const playing = !!document.querySelector(".in-match")
+        const playing = !!document.querySelector(".in-match .pause")
         if (playing && key === "start") {
           const action =
             document.querySelector<HTMLButtonElement>(".resume") ??

@@ -1213,3 +1213,100 @@ dialog .studio button:not(.primary) {
     display: none;
   }
 }
+.verdict {
+  pointer-events: auto;
+  left: 50%;
+  width: min(410px, 92vw);
+  border: 1px solid #94acdf55;
+  padding: 28px;
+  z-index: 3;
+  box-shadow: 0 20px 80px #08102c66;
+}
+.verdict small {
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  color: #bfcdff;
+}
+.verdict h2 {
+  font-size: clamp(23px, 3vw, 34px);
+}
+.verdict p {
+  color: #dae2ff;
+}
+.verdict button {
+  width: 100%;
+  height: 44px;
+}
+.verdict button:last-child {
+  margin-top: 6px;
+  color: #d8e2ff;
+}
+.verdict button:last-child:hover {
+  background: #ffffff18;
+}
+.match-picks {
+  clear: both;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.match-picks > div {
+  border: 1px solid var(--line);
+  background: #fafbff;
+  min-width: 0;
+}
+.match-picks label {
+  padding: 7px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 44% 56%;
+  cursor: pointer;
+}
+.match-picks img {
+  grid-row: span 2;
+  width: 100%;
+  height: 56px;
+  object-fit: contain;
+}
+.match-picks label span {
+  font-size: 11px;
+  color: #536084;
+  padding-left: 4px;
+  font-weight: 600;
+}
+.match-picks select {
+  width: 100%;
+  border: none;
+  font-size: 15px;
+  font-weight: 700;
+  background: none;
+  color: var(--blue);
+}
+.match-picks button {
+  width: 100%;
+  font-size: 11px;
+  border-top: 1px solid var(--line);
+  min-height: 32px;
+  gap: 5px;
+}
+.match-picks button:hover {
+  background: #e5ecff;
+}
+.match-picks button svg {
+  width: 13px;
+}
+.model {
+  display: flex;
+}
+@media (max-width: 1070px) {
+  .match-picks label {
+    grid-template-columns: 39% 61%;
+    padding: 3px;
+  }
+  .match-picks button {
+    font-size: 10px;
+  }
+  .match-picks select {
+    font-size: 13px;
+  }
+}

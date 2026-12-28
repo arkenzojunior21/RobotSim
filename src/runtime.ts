@@ -73,12 +73,14 @@ export function mount(
       const read = (i: number): Drive => {
         if (touch[i]?.some(Boolean)) return touch[i]
         const power = setup.profiles[i].power / 100
-        const keyboard = keyboardDrive(keys, i, power)
         const c = controllers.current[i]
-        const pad = pads.find((p) => p.index === c.pad)
-        return pad && !keyboard.some(Boolean)
-          ? padDrive(pad, c.mode, power, c.deadzone, c.invert, c.binding)
-          : keyboard
+        if (c.pad !== null) {
+          const pad = pads.find((p) => p.index === c.pad)
+          return pad ? padDrive(pad, c.mode, power, c.deadzone, c.invert, c.binding) : [0, 0]
+        }
+        const keyboard = keyboardDrive(keys, i, power)
+        const soloKeyboard = setup.bot || controllers.current[1 - i].pad !== null
+        return soloKeyboard && !keyboard.some(Boolean) ? keyboardDrive(keys, 1 - i, power) : keyboard
       }
       const input = [read(0), read(1)] as const
       elapsed += delta
