@@ -1,0 +1,95 @@
+# Sumo Sim
+
+## Tujuan produk
+
+Sumo Sim adalah simulator robot sumo berbasis web untuk duel dan latihan. Pengguna bisa memainkan pertandingan secara lokal, mencoba strategi melawan bot, dan membandingkan setelan motor sebelum mengujinya pada robot nyata. Target simulasi adalah skala geometris 1:1 dan respons gerak yang dikalibrasi dari pengukuran.
+
+Dokumen ini menetapkan kebutuhan versi pertama. Status implementasi dan hasil pengujian dicatat saat perubahan dirilis.
+
+## Alur bermain
+
+1. Pilih **Pemain vs Pemain** atau **Pemain vs Bot**. Untuk lawan bot, pilih Easy, Medium, atau Hard.
+2. Pilih kelas robot dan setelan penggerak. Pada duel lokal, masing-masing pemain memakai input dan setelannya sendiri.
+3. Pilih diameter dan permukaan arena. Kombinasi bisa diubah sebelum pertandingan dimulai.
+4. Pilih kamera, mulai hitung mundur, lalu mainkan ronde. Setelah ronde, tampilkan hasil, alasan ronde selesai, dan skor sebelum ronde berikutnya dimulai.
+
+Satu ronde berlangsung hingga 60 detik. Robot mendapat poin ketika lawannya menyentuh lantai di luar ring. Ronde seri jika kedua robot keluar pada langkah fisika yang sama atau waktu habis tanpa pemenang. Pemain yang lebih dulu mendapat dua poin memenangkan pertandingan.
+
+## Robot dan arena
+
+| Kelas | Acuan visual | Dimensi model awal | Preset arena |
+|---|---|---|---|
+| 500 g | Ichibot Sumo 500g | 10 × 9,7 × 5 cm | Technocorner UGM 2026 · 77 cm · HPL hitam |
+| 1 kg | Ichibot Sumo 1kg | 14,8 × 15 × 7,5 cm | BARONAS ITS 2025 · 120 cm · akrilik |
+| 3 kg | Aitumega | Tapak 18 × 18 cm | JRC XIV Colosseum Clash · 150 cm · melamin kayu |
+
+Satuan dimensi Ichibot diasumsikan sentimeter berdasarkan kartu produk. Tinggi Aitumega dan geometri roda tiap model adalah estimasi sampai ada hasil ukur. Model 3 kg memakai bentuk bodi Aitumega dengan kedua tiang pegangan belakang dihilangkan. Roda kiri dan kanan adalah objek bergerak yang putarannya mengikuti simulasi.
+
+Pengaturan diameter dan permukaan berdiri sendiri, sehingga ada sembilan kombinasi. Diameter menentukan ruang gerak dan letak tepi. Permukaan memengaruhi traksi, selip, dan daya dorong yang dapat disalurkan ban. Tiga preset lomba menyediakan kombinasi awal.
+
+## Kontrol
+
+Duel lokal mendukung dua pemain melalui keyboard atau gamepad. Target gamepad adalah DualShock 4 dan DualShock 3 melalui Gamepad API. Pengujian harus mencakup pilihan perangkat per pemain, pemetaan tombol dan stik, serta putus sambung kontroler. Perintah motor harus kembali netral saat input perangkat hilang.
+
+| Mode | Perilaku |
+|---|---|
+| Analog | Stik kiri mengatur maju dan mundur. Stik kanan memutar robot. |
+| Motor individual | D-pad atas dan bawah mengatur motor kiri. Segitiga dan silang mengatur motor kanan. |
+| Tombol | R2 dan L2 mengatur maju dan mundur. R1 dan L1 memutar robot. |
+| Custom | Gas dan belok proporsional, dengan setelan respons stik yang bisa diubah. |
+
+Tiga preset mengikuti logika firmware PS4 yang diberikan untuk proyek ini, termasuk prioritas input belok dan fungsi boost sesuai mode. Keyboard tetap menyediakan kendali dasar maju, mundur, belok, dan boost.
+
+## Lawan bot
+
+Bot mengendalikan robot kedua melalui perintah motor yang sama dengan pemain. Profil motor, traksi, benturan, dan aturan ring-out berlaku untuk kedua pihak.
+
+| Tingkat | Taktik |
+|---|---|
+| Easy | Mendekat dari depan, mengoreksi arah lebih lambat, dan menekan setelah sejajar. |
+| Medium | Mengombinasikan dorongan lurus dengan pendekatan menyudut. Bot bisa mundur dan mengarah kembali ke tengah saat dekat tepi. |
+| Hard | Membaca arah gerak lawan, melakukan tipuan dari posisi berhadapan, memotong ke kiri atau kanan, lalu memilih momen untuk mendorong dari samping. Bot memprioritaskan pemulihan saat berisiko keluar. |
+
+Kesulitan berasal dari kecepatan mengambil keputusan, pilihan jalur, dan timing. Bot tetap tunduk pada RPM, torsi, dan traksi profilnya.
+
+## Setelan motor dan kalibrasi
+
+| Kelas | RPM awal | Torsi stall per motor | Diameter roda awal | Dasar |
+|---|---:|---:|---:|---|
+| 500 g | 500 | 2 kgf·cm | 28 mm | Kartu produk Ichibot. Diameter roda diperkirakan. |
+| 1 kg | 500 | 30 kgf·cm | 36 mm | Kartu produk Ichibot. Diameter roda diperkirakan. |
+| 3 kg | 500 | 7,4 kgf·cm | 40 mm | Pololu 25D HP 20,4:1 sebagai motor pembanding. Diameter roda diperkirakan. |
+
+RPM awal diperlakukan sebagai RPM keluaran gearbox tanpa beban dalam model. Nilai 3 kg adalah estimasi dan perlu dikalibrasi untuk Aitumega. Setelan tambahan meliputi diameter roda, rasio reduksi setelah gearbox, pengali traksi, waktu respons motor, dan daya normal.
+
+Pengguna dapat membuat setelan bernama per kelas dengan menyalin nilai awal, lalu menyimpan, mengedit, dan memilihnya lagi setelah memuat ulang browser. Setelan standar tetap tersedia. Setelan terpilih harus mengubah perilaku robot di arena.
+
+Simulasi menggunakan satuan SI dan langkah waktu tetap. Perkiraan gaya penggerak berasal dari kurva RPM dan torsi, dengan batas traksi ban pada permukaan. Tiga skenario awal adalah dorongan lurus, kontak menyudut, dan kehilangan pijakan di tepi. Untuk memvalidasi kesetaraan dengan robot nyata, ukur kecepatan lurus, akselerasi, waktu putar, jarak berhenti, dan gaya dorong sebelum selip pada permukaan yang sama. Video lomba memberi referensi arah gerak dan durasi perkiraan. Torsi dan gesekan membutuhkan pengukuran terpisah.
+
+## Tampilan dan kamera
+
+- **3D** dengan sudut putar dan zoom yang dapat diatur. Kunci kamera menahan sudut dan zoom saat bermain. Pemain dapat membuka kunci untuk mengatur kembali sudutnya.
+- **Tampak atas** dengan kamera ortografis tetap. Pergantian kamera mempertahankan posisi robot, skor, dan waktu ronde.
+- Arena menjadi fokus layar. HUD menampilkan skor, waktu, keadaan ronde, dan kontrol kamera. Material ring, logam bodi, serta ban mudah dibedakan dengan pencahayaan dan bayangan.
+- Transisi digunakan saat masuk ronde, berpindah mode kamera, dan menampilkan hasil. Kontrol robot tetap responsif selama pertandingan. Hormati preferensi pengurangan gerak perangkat dan sediakan indikator fokus yang terlihat.
+
+## Kriteria penerimaan versi pertama
+
+- Dua pemain dapat menyelesaikan duel lokal dari pemilihan arena sampai hasil dan rematch. Masukan kedua pemain tidak saling memengaruhi.
+- Bot bergerak, mendorong, dapat keluar ring, dan menampilkan perbedaan perilaku yang terlihat antara Easy, Medium, dan Hard.
+- Kesembilan kombinasi arena dapat dipilih. Perubahan material memengaruhi traksi. Dorongan lurus, kontak menyudut, dan ring-out dapat diperagakan.
+- Pengguna dapat menyimpan setelan motor, memilihnya, memuat ulang halaman, dan menggunakannya kembali. Setelan standar tetap tersedia untuk ketiga kelas.
+- Kamera 3D dapat dikunci dan dibuka selama duel. Tampak atas stabil. Roda berputar sesuai gerak masing-masing sisi.
+- Build produksi lulus. Uji browser mencakup duel keyboard, kedua mode pertandingan, setelan motor, dan kamera. Status uji DualShock 3 dan DualShock 4 pada perangkat fisik dicatat terpisah.
+
+## Cakupan rilis
+
+Versi pertama berjalan secara lokal di browser dengan TypeScript, React, Vite, Three.js, dan Rapier 3D. Duel melalui internet, akun pengguna, dan sinkronisasi setelan antarperangkat berada di luar versi pertama.
+
+## Referensi
+
+- [Aitumega Robot Sumo 3 kg](https://www.tokopedia.com/aitumegabot/robot-sumo-3kg-aitumega-sewa-stick-ps-75a87)
+- [Ichibot Sumo 1 kg](https://robotics.ichibot.id/produk/sumo-1kg) dan [Ichibot Sumo 500 g](https://robotics.ichibot.id/produk/sumo-500g)
+- [Motor pembanding Pololu 25D HP 20,4:1](https://www.pololu.com/product/3203)
+- [Panduan Technocorner UGM 2026](https://drive.google.com/file/d/1pOryJATt_KN2CzsNrEdwie28dFrn4tIW/view), [panduan BARONAS ITS 2025](https://id.scribd.com/document/846563105/GUIDEBOOK-SUMO-docx), dan [panduan JRC XIV](https://drive.google.com/file/d/1WOPTvLWW1MCFt1cAV5vNsR5leVR9AjMX/view)
+- Cuplikan JRC XIV yang ditinjau [50:05](https://www.youtube.com/watch?v=o1cloDU0iBA&t=3005s), [3:50:13](https://www.youtube.com/watch?v=o1cloDU0iBA&t=13813s), dan [4:20:03](https://www.youtube.com/watch?v=o1cloDU0iBA&t=15603s).
