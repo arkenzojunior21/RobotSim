@@ -273,8 +273,7 @@ export class Simulation {
     const freeSpeed = freeOmega * shape.radius
     const stallForce = (profile.torque * kgfCmToNm * profile.gearing) / shape.radius
     const driving = Math.max(Math.abs(command[0]), Math.abs(command[1]))
-    // Short electrical braking after release. A stationary, unpowered opponent
-    // has no residual throttle and only offers passive rolling resistance.
+    // Residual motor braking decays after the driver releases the throttle.
     const braking = driving === 0 ? Math.min(1, Math.max(...bot.input.map(Math.abs)) * 18) : 0
     const steering = Math.abs(command[0] - command[1]) * 0.5
     const lateralSpeed = across.dot(body.linvel())
@@ -294,13 +293,15 @@ export class Simulation {
         const withinRing = Math.hypot(contact.x, contact.z) <= this.safeRadius
         const surfaceY = withinRing ? 0 : -ringHeight[this.setup.diameter]
         if (upright > 0.25 && Math.abs(contact.y - surfaceY) < 0.018) {
-          // A coasting gearbox resists rolling less than a powered motor.
+          // Dampen small impacts even at zero throttle. Cap passive resistance per
+          // side so continuous thrust can still overcome rolling and lateral drag.
           const motorForce = clamp(duty - speed / freeSpeed) * stallForce
-          const coast = -speed * shape.mass * (0.55 + braking * 14)
+          const rolling = clamp(speed * 18, -1.05, 1.05)
+          const coast = -shape.mass * (rolling + speed * braking * 14)
           const engaged = Math.min(1, Math.abs(duty) * 10, Math.abs(command[side]) * 10)
           const desired = (motorForce * engaged + coast * (1 - engaged)) / shape.wheelZ.length
           const sideSpeed = velocity.dot(across)
-          const passive = clamp(lateralSpeed * 2.1, -1.15, 1.15)
+          const passive = clamp(lateralSpeed * 18, -1.2, 1.2)
           const cornering = shape.axles === 1 ? 44 : 19
           const scrub =
             (sideSpeed - lateralSpeed) * cornering +
