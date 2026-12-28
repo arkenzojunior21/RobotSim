@@ -598,3 +598,373 @@ dialog input[type="range"] {
     margin-right: 4px;
   }
 }
+
+/* The arena stays in place while the match controls change. */
+.touch-controls,
+.jump {
+  display: none;
+}
+.match-summary {
+  color: #a6b2c1;
+  font-size: 12px;
+  margin: 7px 0 15px;
+}
+.nav {
+  background: #101318;
+  border-bottom-color: #262c34;
+}
+.nav button {
+  background: transparent;
+  border-color: transparent;
+  font-weight: 550;
+}
+.nav .pad-link {
+  color: #e2e7ee;
+}
+.score {
+  background: #14181f;
+}
+.team b {
+  background: none;
+  font-size: 42px;
+}
+.team {
+  gap: 10px;
+}
+.clock {
+  border-inline: 1px solid #353b43;
+}
+aside {
+  background: #161a20;
+  border-color: #2a3039;
+}
+aside h2 {
+  font-size: 17px;
+  font-weight: 620;
+}
+aside h2 svg {
+  color: #aeb8c7;
+}
+fieldset > .tabs:first-of-type {
+  margin-top: 8px;
+}
+article h3 {
+  font:
+    650 15px "Inter Variable",
+    sans-serif;
+  text-transform: none;
+  letter-spacing: -0.25px;
+}
+article h3:before {
+  width: 8px;
+  height: 8px;
+  transform: none;
+  border-radius: 50%;
+}
+select,
+input,
+.motor button {
+  background: #20252d;
+  border-color: #333b46;
+}
+aside .tabs {
+  border-color: #262e38;
+  background: #0e1116;
+}
+aside .tabs button[aria-pressed="true"] {
+  background: #303844;
+  box-shadow: 0 1px 3px #0004;
+}
+.primary {
+  box-shadow: none;
+  color: #1d120c;
+  background: #ff784c;
+}
+.cancel-match {
+  background: transparent;
+  color: #d2d7dd;
+}
+footer {
+  background: #13171d;
+}
+@media (max-width: 850px), (pointer: coarse) {
+  .jump {
+    display: flex;
+  }
+  .jump.back {
+    width: 100%;
+    margin-top: 18px;
+  }
+  main {
+    display: block;
+    min-height: 0;
+    height: auto;
+  }
+  .arena {
+    height: calc(100dvh - 68px);
+    min-height: 0;
+    grid-template-rows: 70px minmax(0, 1fr) 72px;
+  }
+  aside {
+    overflow: visible;
+    padding: 20px 22px 40px;
+    min-height: 100dvh;
+  }
+  body:has(.in-match) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body:has(.in-match) .nav,
+  .in-match aside {
+    display: none;
+  }
+  .in-match .arena {
+    height: 100dvh;
+    grid-template-rows: 64px minmax(0, 1fr) 52px;
+  }
+  .in-match .canvas {
+    bottom: 145px;
+  }
+  .touch-controls {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    bottom: 0;
+    width: 100%;
+    padding: 12px 5vw;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    background: linear-gradient(0deg, #101319, transparent);
+  }
+  .touch-pad {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    touch-action: none;
+  }
+  .solo .touch-pad {
+    width: 100%;
+  }
+  .stick {
+    width: 120px;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    position: relative;
+    border: 1px solid #ffffff36;
+    border-radius: 50%;
+    background: radial-gradient(circle, #181c24aa 30%, #14171dcf 65%, #363c46);
+    touch-action: none;
+    box-shadow: inset 0 1px 12px #0006;
+  }
+  .stick:before,
+  .stick:after {
+    content: "";
+    position: absolute;
+    background: #ffffff30;
+    width: 88%;
+    height: 1px;
+  }
+  .stick:after {
+    transform: rotate(90deg);
+  }
+  .stick div {
+    width: 45%;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: linear-gradient(#404957, #252b35);
+    color: var(--team);
+    font-weight: 800;
+    border: 2px solid var(--team);
+    box-shadow: 0 6px 10px #0007;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .throttle {
+    display: flex;
+    gap: 10px;
+  }
+  .throttle button {
+    border-radius: 50%;
+    height: 68px;
+    width: 68px;
+    flex-direction: column;
+    gap: 3px;
+    background: #212833ec;
+    font-size: 12px;
+    touch-action: none;
+  }
+  .throttle button:last-child {
+    border-color: var(--team);
+    color: var(--team);
+  }
+  .throttle button:active {
+    background: var(--team);
+    color: #111;
+  }
+  .duo .throttle {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .duo .throttle button {
+    width: 52px;
+    height: 52px;
+    font-size: 10px;
+  }
+  .duo .p1 {
+    flex-direction: row-reverse;
+  }
+  .duo .stick {
+    width: min(24vw, 112px);
+  }
+  .duo .touch-pad {
+    gap: 4px;
+  }
+  .duo {
+    padding-inline: 2vw;
+  }
+  footer {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+  }
+  footer span {
+    display: none;
+  }
+  footer .primary {
+    min-width: 0;
+    padding: 0 17px;
+    font-size: 14px;
+  }
+  footer .jump {
+    min-height: 48px;
+  }
+  .in-match .tools {
+    top: 8px;
+    left: 8px;
+  }
+  .in-match .count {
+    top: 40%;
+  }
+  .tools button {
+    padding: 0 9px;
+  }
+  .match-summary {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 850px) {
+  .arena {
+    height: calc(100dvh - 58px);
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .nav {
+    height: 44px;
+  }
+  .arena {
+    height: calc(100dvh - 44px);
+    grid-template-rows: 50px minmax(0, 1fr) 54px;
+  }
+  .in-match .arena {
+    grid-template-rows: 50px minmax(0, 1fr) 0;
+  }
+  .in-match .canvas {
+    bottom: 0;
+  }
+  .in-match footer {
+    position: absolute;
+    top: 6px;
+    right: 10px;
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+  .cancel-match {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  .touch-controls {
+    pointer-events: none;
+    background: none;
+    padding: 8px 2vw;
+  }
+  .touch-controls .stick,
+  .throttle button,
+  .tools {
+    pointer-events: auto;
+  }
+  .stick,
+  .duo .stick {
+    width: min(23vw, 104px);
+  }
+  .throttle {
+    flex-direction: column;
+  }
+  .throttle button {
+    height: 58px;
+    width: 58px;
+  }
+  .in-match .count {
+    top: 50%;
+  }
+  .tools {
+    flex-wrap: wrap;
+    max-width: 150px;
+  }
+  .clock b,
+  .team b {
+    font-size: 24px;
+  }
+  .clock {
+    width: 80px;
+  }
+  .team {
+    gap: 3px;
+  }
+  .team strong {
+    font-size: 15px;
+  }
+}
+@media (max-height: 550px) and (max-width: 660px) {
+  .in-match .score {
+    padding-right: 100px;
+  }
+  .duo .stick {
+    width: 80px;
+  }
+}
+@media (max-width: 370px) {
+  footer .primary,
+  footer .jump {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .nav button {
+    padding: 0 4px;
+  }
+  .nav {
+    gap: 2px;
+  }
+}
+@media (max-width: 850px), (pointer: coarse) {
+  aside .back {
+    position: sticky;
+    bottom: 8px;
+    z-index: 1;
+    min-height: 44px;
+    background: #303944;
+  }
+  .touch-controls {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .in-match .touch-controls button:active {
+    background: var(--team);
+    color: #111;
+  }
+}

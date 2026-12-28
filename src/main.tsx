@@ -1,3 +1,5 @@
+import { TouchPad } from "./TouchPad"
+import type { Drive } from "./input"
 import { actions, bind, buttons, choices, forMode, labels, loadBinding, type Binding } from "./bindings"
 import { levels } from "./bot"
 import { useEffect, useRef, useState, type ReactNode } from "react"
@@ -64,10 +66,15 @@ function App() {
   const [sim, setSim] = useState<Simulation>()
   const [status, publish] = useState(initialStatus)
   const [error, setError] = useState(false)
+  const touch = useRef<Drive[]>([
+    [0, 0],
+    [0, 0],
+  ])
   const [top, setTop] = useState(false)
   const [locked, setLock] = useState(false)
   const [profiles, setProfiles] = useState(loadProfiles)
   const [setup, setSetup] = useState<Setup>({
+    bot: matchMedia("(pointer: coarse)").matches ? "Easy" : undefined,
     diameter: 77,
     surface: "hpl",
     profiles: [defaultProfile("500 g"), defaultProfile("500 g")],
@@ -112,7 +119,9 @@ function App() {
     setSim(undefined)
     publish(initialStatus())
     try {
-      engine.current = mount(host.current!, setup, current, publish, setSim, () => setError(true))
+      engine.current = mount(host.current!, setup, current, touch.current, publish, setSim, () =>
+        setError(true),
+      )
       return () => engine.current?.dispose()
     } catch {
       setError(true)
@@ -187,7 +196,7 @@ function App() {
           <BookOpen /> Panduan
         </button>
       </header>
-      <main>
+      <main className={playing ? "in-match" : ""}>
         <section className="arena">
           <div className="score">
             {players.map((_, i) => (
@@ -235,6 +244,21 @@ function App() {
                 </>
               )}
             </div>
+            {playing && (
+              <div className={"touch-controls " + (setup.bot ? "solo" : "duo")}>
+                {setup.profiles.map((profile, i) =>
+                  i === 1 && setup.bot ? null : (
+                    <TouchPad
+                      key={i}
+                      player={i}
+                      output={touch.current}
+                      power={profile.power / 100}
+                      slow={controls[i].binding.percent / 100}
+                    />
+                  ),
+                )}
+              </div>
+            )}
             {error && <div className="overlay">Arena gagal dimuat. Periksa WebGL 2 lalu muat ulang.</div>}
             {phase === "countdown" && (
               <div key={status.countdown} className="count">
@@ -258,11 +282,20 @@ function App() {
             )}
           </div>
           <footer>
+            {!playing && (
+              <button
+                className="jump"
+                onClick={() => document.querySelector("aside")?.scrollIntoView({ block: "start" })}
+              >
+                <SlidersHorizontal />
+                Pengaturan
+              </button>
+            )}
             <span>
               <CircleDot /> Ø {setup.diameter} cm · {surfaces[setup.surface].label}
             </span>
             {playing ? (
-              <button className="primary" onClick={() => sim?.reset()}>
+              <button className="cancel-match" onClick={() => sim?.reset()}>
                 <RotateCcw />
                 Batalkan laga
               </button>
@@ -270,7 +303,10 @@ function App() {
               <button
                 className="primary"
                 disabled={!sim || error || (phase === "round" && final)}
-                onClick={() => sim?.start()}
+                onClick={() => {
+                  window.scrollTo(0, 0)
+                  sim?.start()
+                }}
               >
                 <Play fill="currentColor" />
                 {!sim ? "Memuat arena" : final ? "Main lagi" : result ? "Ronde berikutnya" : "Mulai tanding"}
@@ -290,10 +326,12 @@ function App() {
         </section>
         <aside>
           <h2>
-            <SlidersHorizontal /> Pengaturan
+            <SlidersHorizontal /> Atur pertandingan
           </h2>
           <fieldset disabled={playing || phase === "round"}>
-            <label>Mode pertandingan</label>
+            <div className="match-summary">
+              {weight} · Ø {setup.diameter} cm · {surfaces[setup.surface].label}
+            </div>
             <div className="tabs">
               <button
                 aria-pressed={!setup.bot}
@@ -390,7 +428,7 @@ function App() {
                   <h3>
                     {names[i]}
                     {i === 1 && setup.bot ? (
-                      <span>CPU</span>
+                      <span>{setup.bot}</span>
                     ) : (
                       <span>
                         <Keyboard />
@@ -519,6 +557,9 @@ function App() {
               {pads.length ? pads.length + " gamepad terhubung" : "Tekan tombol stik untuk menghubungkan"}
             </p>
           )}
+          <button className="jump back" onClick={() => window.scrollTo(0, 0)}>
+            Kembali ke arena
+          </button>
         </aside>
       </main>
       {modal === "pad" && (
@@ -616,6 +657,11 @@ function App() {
           <p>
             Easy mengejar lurus. Medium sesekali menyerang dari samping. Hard mengantisipasi gerak, mengecoh,
             dan menjaga jarak dari tepi.
+          </p>
+          <h3>Layar sentuh</h3>
+          <p>
+            Geser stik untuk maju, mundur, atau berbelok. Tahan Pelan atau Boost dengan jari kedua. Dalam duel
+            lokal, tiap pemain punya stik sendiri.
           </p>
           <h3>Keyboard</h3>
           <p>

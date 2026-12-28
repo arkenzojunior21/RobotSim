@@ -18,6 +18,7 @@ export function mount(
   host: HTMLDivElement,
   setup: Setup,
   controllers: { current: Controller[] },
+  touch: Drive[],
   publish: (s: MatchStatus) => void,
   ready: (s: Simulation) => void,
   fail: () => void,
@@ -68,6 +69,7 @@ export function mount(
     if (sim.status.phase !== "ready" && sim.status.phase !== "finished") {
       const pads = getPads()
       const read = (i: number): Drive => {
+        if (touch[i]?.some(Boolean)) return touch[i]
         const power = setup.profiles[i].power / 100
         const keyboard = keyboardDrive(keys, i, power)
         const c = controllers.current[i]
