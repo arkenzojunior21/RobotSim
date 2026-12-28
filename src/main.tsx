@@ -121,8 +121,11 @@ function App() {
     surface: "melamine",
     profiles: [defaultProfile("3 kg"), defaultProfile("3 kg")],
   })
-  const [inspect, setInspect] = useState<(typeof classes)[number]>("3 kg")
-  const [modal, show] = useState<"pause" | "garage" | "help" | "pad" | number | null>(null)
+  const [preview, setPreview] = useState(() => setup.profiles[0])
+  const inspect = preview.weight
+  const setInspect = (w: typeof inspect) =>
+    setPreview(setup.profiles.find((p) => p.weight === w) ?? defaultProfile(w))
+  const [modal, show] = useState<"pause" | "garage" | "tune" | "help" | "pad" | number | null>(null)
   const [padEditor, setPadEditor] = useState(0)
   const [draft, edit] = useState<MotorProfile>()
   const [storageError, warn] = useState(false)
@@ -181,7 +184,7 @@ function App() {
     engine.current?.view(top, locked)
   }, [top, locked, setup, home])
   const names = ["Pemain 1", setup.bot ? "Bot" : "Pemain 2"]
-  const weight = setup.profiles[padEditor].weight
+  const weight = modal === "tune" && draft ? draft.weight : setup.profiles[padEditor].weight
   const robot = robots[weight]
   const { phase, score, time, winner, reason, rounds } = status
   const playing = phase === "countdown" || phase === "running"
@@ -228,6 +231,11 @@ function App() {
     }
   }
   const motor = setup.profiles[padEditor]
+  const garageOptions = [
+    defaultProfile(inspect),
+    referenceProfile(inspect),
+    ...profiles.filter((p) => p.weight === inspect),
+  ]
   const garage = () => {
     setInspect(setup.profiles[0].weight)
     show("garage")
@@ -812,7 +820,42 @@ function App() {
               </button>
             ))}
           </div>
-          <Garage profile={setup.profiles.find((p) => p.weight === inspect) ?? defaultProfile(inspect)} />
+          <Garage profile={preview} />
+          <h3>Profil motor</h3>
+          <div className="motor">
+            <select
+              aria-label="Profil motor garasi"
+              value={preview.id}
+              onChange={(e) => setPreview(garageOptions[e.target.selectedIndex])}
+            >
+              {garageOptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {p.torque} kgf·cm
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={() => {
+                edit(preview)
+                show("tune")
+              }}
+            >
+              <Settings2 /> Atur motor
+            </button>
+          </div>
+          <p>Profil tersimpan di browser ini. Pilih pemain untuk memakai robot dan profilnya.</p>
+          <div className="row">
+            {names.map((name, i) => {
+              const p = setup.profiles[i]
+              const selected = p.weight === inspect && p.id === preview.id
+              return (
+                <button key={name} onClick={() => changeProfile(i, preview)} aria-pressed={selected}>
+                  {selected ? "Aktif · " : "Pakai · "}
+                  {name}
+                </button>
+              )
+            })}
+          </div>
         </Modal>
       )}
       {modal === "help" && (
@@ -864,8 +907,14 @@ function App() {
           </p>
         </Modal>
       )}
-      {typeof modal === "number" && draft && (
-        <Modal title={"Motor · " + names[modal]} close={close}>
+      {(typeof modal === "number" || modal === "tune") && draft && (
+        <Modal
+          title={"Motor · " + (modal === "tune" ? weight : names[modal])}
+          close={() => {
+            close()
+            if (modal === "tune") show("garage")
+          }}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -886,8 +935,13 @@ function App() {
                 return
               }
               setProfiles(saved)
-              changeProfile(modal, p)
               close()
+              if (modal === "tune") {
+                setPreview(p)
+                show("garage")
+                const player = setup.profiles.findIndex((m) => m.id === p.id)
+                if (player >= 0) changeProfile(player, p)
+              } else changeProfile(modal, p)
             }}
           >
             <p>
