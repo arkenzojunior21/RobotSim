@@ -273,7 +273,10 @@ export class Simulation {
     const freeSpeed = freeOmega * shape.radius
     const stallForce = (profile.torque * kgfCmToNm * profile.gearing) / shape.radius
     const driving = Math.max(Math.abs(command[0]), Math.abs(command[1]))
-    // Preserve yaw damping on a coast, but let an unpowered chassis slide under a side impact.
+    // Short electrical braking after release. A stationary, unpowered opponent
+    // has no residual throttle and only offers passive rolling resistance.
+    const braking = driving === 0 ? Math.min(1, Math.max(...bot.input.map(Math.abs)) * 18) : 0
+    const steering = Math.abs(command[0] - command[1]) * 0.5
     const lateralSpeed = across.dot(body.linvel())
     const wheelGrip =
       (surfaces[this.setup.surface].grip * profile.grip * shape.mass * gravity) / (2 * shape.wheelZ.length)
@@ -293,23 +296,29 @@ export class Simulation {
         if (upright > 0.25 && Math.abs(contact.y - surfaceY) < 0.018) {
           // A coasting gearbox resists rolling less than a powered motor.
           const motorForce = clamp(duty - speed / freeSpeed) * stallForce
-          const coast = -speed * shape.mass * 0.55
+          const coast = -speed * shape.mass * (0.55 + braking * 14)
           const engaged = Math.min(1, Math.abs(duty) * 10, Math.abs(command[side]) * 10)
           const desired = (motorForce * engaged + coast * (1 - engaged)) / shape.wheelZ.length
           const sideSpeed = velocity.dot(across)
           const passive = clamp(lateralSpeed * 2.1, -1.15, 1.15)
+          const cornering = shape.axles === 1 ? 44 : 19
           const scrub =
-            (sideSpeed - lateralSpeed) * 19 +
+            (sideSpeed - lateralSpeed) * cornering +
             passive +
-            Math.min(1, driving * 6) * (lateralSpeed * 19 - passive)
+            Math.min(1, driving * 6 + braking) * (lateralSpeed * cornering - passive)
           const lateral = (-scrub * shape.mass) / shape.wheelZ.length
           const grip = wheelGrip * (withinRing ? 1 : 0.65)
-          const scale = Math.min(1, grip / Math.max(0.0001, Math.hypot(desired, lateral)))
+          // Reserve part of the friction circle for cornering even at motor stall.
+          const reserve = grip * (shape.axles === 1 ? 0.85 : 0.65)
+          const sideForce = clamp(lateral, -reserve, reserve) * steering
+          const driveLimit = Math.sqrt(Math.max(0, grip * grip - sideForce * sideForce))
+          const scale = Math.min(1, driveLimit / Math.max(0.0001, Math.abs(desired)))
+          const scrubLimit = Math.sqrt(Math.max(0, grip * grip - (desired * scale) ** 2))
           body.addForceAtPoint(
             forward
               .clone()
               .multiplyScalar(desired * scale)
-              .addScaledVector(across, lateral * scale),
+              .addScaledVector(across, clamp(lateral, -scrubLimit, scrubLimit)),
             contact,
             true,
           )
