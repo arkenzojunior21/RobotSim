@@ -87,3 +87,22 @@ function sprint(surface: Surface, rpm: number, frames: number) {
 assert.ok(sprint("hpl", 1500, 8) > sprint("acrylic", 1500, 8))
 assert.ok(sprint("hpl", 500, 48) > sprint("hpl", 200, 48))
 console.log("Passed: bot pursuit and recovery, surface traction and custom RPM")
+
+import { Quaternion, Vector3 } from "three"
+for (const surface of Object.keys(surfaces) as Surface[]) {
+  const heavy = defaultProfile("3 kg")
+  const sim = new Simulation({profiles:[heavy, heavy], diameter:150, surface},()=>{})
+  sim.start()
+  while (sim.status.phase === "countdown") sim.tick([idle,idle])
+  const bot = sim.bots[0]
+  assert.equal(bot.shape.wheelZ.length,2)
+  let peak = 0
+  for(let i=0; i<48; i++) {
+    sim.tick([[1,1],idle])
+    const blade = new Vector3(0,.0015,-.09).applyQuaternion(new Quaternion().copy(bot.body.rotation())).add(bot.body.translation())
+    peak=Math.max(peak,blade.y)
+  }
+  console.log(surface,"peak blade height in mm",peak*1000)
+  assert.ok(peak < .003)
+  sim.dispose()
+}

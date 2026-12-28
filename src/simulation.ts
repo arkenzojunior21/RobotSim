@@ -39,10 +39,10 @@ export const initialStatus = (): MatchStatus => ({
 export function layout(profile: MotorProfile) {
   const robot = robots[profile.weight]
   const radius = profile.wheel / 2000
-  const tire = Math.min(.019, robot.width * .16)
+  const tire = robot.mass === 3 ? .023 : Math.min(.019, robot.width * .16)
   return {
     ...robot, radius, tire, axleX: (robot.width - tire) / 2,
-    wheelZ: robot.axles === 1 ? [.024] : [-robot.length * .24, robot.length * .29],
+    wheelZ: [-robot.length * .24, robot.length * .31],
     bodyBottom: Math.max(.006, radius * .58),
   }
 }
@@ -99,8 +99,14 @@ export class Simulation {
     const boxHeight = Math.max(.01, shape.height - shape.bodyBottom)
     const hull = RAPIER.ColliderDesc.cuboid(shape.width * .37, boxHeight / 2, shape.length * .35)
       .setTranslation(0, shape.bodyBottom + boxHeight / 2, shape.length * .12)
-      .setMass(shape.mass).setFriction(.43).setRestitution(.015)
+      .setMass(shape.mass === 3 ? 1 : shape.mass).setFriction(.43).setRestitution(.015)
     const colliders = [this.world.createCollider(hull, body)]
+    // Low central battery and base plate keep the heavy chassis planted under acceleration.
+    if (shape.mass === 3) {
+      const base = RAPIER.ColliderDesc.cuboid(.06, .004, .055)
+        .setTranslation(0, shape.bodyBottom + .004, .009).setMass(2)
+      colliders.push(this.world.createCollider(base, body))
+    }
     const blade = RAPIER.ColliderDesc.convexHull(wedgeVertices(shape.length, shape.width, shape.bodyBottom, shape.height))
     if (blade) colliders.push(this.world.createCollider(blade.setDensity(0).setFriction(.42), body))
     for (const side of [-1, 1]) {
@@ -110,10 +116,6 @@ export class Simulation {
         colliders.push(this.world.createCollider(tire.setDensity(0).setFriction(0)
           .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min), body))
       }
-    }
-    if (shape.wheelZ.length === 1) {
-      const skid = RAPIER.ColliderDesc.ball(.005).setTranslation(0, .006, -shape.length * .25)
-      colliders.push(this.world.createCollider(skid.setDensity(0).setFriction(.25), body))
     }
     return { body, shape, profile, colliders, input: [0, 0], wheelAngles: [0, 0] }
   }
