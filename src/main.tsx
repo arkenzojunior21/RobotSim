@@ -1,3 +1,4 @@
+import { Garage } from "./Garage"
 import { TouchPad } from "./TouchPad"
 import type { Drive } from "./input"
 import { actions, bind, buttons, choices, forMode, labels, loadBinding, type Binding } from "./bindings"
@@ -79,7 +80,8 @@ function App() {
     surface: "hpl",
     profiles: [defaultProfile("500 g"), defaultProfile("500 g")],
   })
-  const [modal, show] = useState<"help" | "pad" | number | null>(null)
+  const [inspect, setInspect] = useState<(typeof classes)[number]>("3 kg")
+  const [modal, show] = useState<"garage" | "help" | "pad" | number | null>(null)
   const [padEditor, setPadEditor] = useState(0)
   const [draft, edit] = useState<MotorProfile>()
   const [storageError, warn] = useState(false)
@@ -180,7 +182,16 @@ function App() {
           </svg>
           SUMO <em>SIM</em>
         </h1>
-        <span className="badge">1 VS 1 &nbsp; / &nbsp; LOKAL</span>
+        <button
+          className="garage-link"
+          disabled={playing}
+          onClick={() => {
+            setInspect("3 kg")
+            show("garage")
+          }}
+        >
+          <Box /> Garasi
+        </button>
         <button
           className="pad-link"
           disabled={playing}
@@ -645,6 +656,18 @@ function App() {
               Selesai
             </button>
           </div>
+        </Modal>
+      )}
+      {modal === "garage" && (
+        <Modal title={robots[inspect].name + " · " + inspect} close={close}>
+          <div className="tabs">
+            {classes.map((c) => (
+              <button key={c} aria-pressed={inspect === c} onClick={() => setInspect(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+          <Garage profile={inspect === weight ? setup.profiles[0] : defaultProfile(inspect)} />
         </Modal>
       )}
       {modal === "help" && (

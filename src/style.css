@@ -968,3 +968,68 @@ footer {
     color: #111;
   }
 }
+dialog:has(.studio) {
+  width: min(850px, 96vw);
+  padding: 0;
+  background: #101318;
+  border-radius: 14px;
+}
+dialog:has(.studio) header {
+  padding: 16px 20px;
+}
+dialog:has(.studio) .tabs {
+  margin: 0 20px 15px;
+}
+.studio {
+  position: relative;
+  background: radial-gradient(ellipse at 40% 68%, #2499e8, #0266b5 72%, #004b91);
+  height: min(56dvh, 510px);
+}
+.turntable {
+  position: absolute;
+  inset: 0;
+}
+.studio button {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  background: #0e1d32aa;
+  border-color: #ffffff30;
+}
+.studio span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  justify-content: center;
+  color: white;
+  font-size: 12px;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #143657;
+}
+.specs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 20px;
+  gap: 12px;
+}
+.specs small {
+  display: block;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+}
+.specs b {
+  font-weight: 600;
+  color: white;
+}
+@media (max-width: 540px) {
+  .specs {
+    grid-template-columns: 1fr 1fr;
+  }
+  .studio {
+    height: min(48dvh, 96vw);
+  }
+  .nav button svg {
+    display: none;
+  }
+}

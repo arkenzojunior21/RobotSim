@@ -50,11 +50,11 @@ export function layout(profile: MotorProfile) {
     ...robot,
     radius,
     tire,
-    axleX: (robot.width - tire) / 2,
+    axleX: (robot.width - tire) / 2 - (robot.axles === 2 ? 0.005 : 0),
     wheelZ:
       robot.axles === 1
         ? [Math.min(robot.length * 0.293, robot.length * 0.49 - radius)]
-        : [-robot.length * 0.115, robot.length * 0.31],
+        : [-0.002, Math.min(0.067, 0.089 - radius)],
     bodyBottom: Math.max(0.006, radius * 0.58),
   }
 }
@@ -161,7 +161,40 @@ export class Simulation {
       .setTranslation(0, b + 0.003, l * (heavy ? 0.05 : 0.095))
       .setMass(mass * 0.68)
     colliders.push(this.world.createCollider(base, body))
-    const blade = RAPIER.ColliderDesc.convexHull(wedgeVertices(l, w, b, h))
+    const blade = RAPIER.ColliderDesc.convexHull(
+      heavy
+        ? new Float32Array(
+            [-1, 1].flatMap((s) => [
+              s * 0.088,
+              0.006,
+              -0.056,
+              s * 0.088,
+              0.065,
+              -0.01,
+              s * 0.088,
+              0.006,
+              -0.01,
+            ]),
+          )
+        : wedgeVertices(l, w, b, h),
+    )
+    if (heavy) {
+      const panel = (x: number, y: number, z: number, dx: number, dy: number, dz: number, angle = 0) => {
+        const part = RAPIER.ColliderDesc.cuboid(dx / 2, dy / 2, dz / 2)
+          .setTranslation(x, y, z)
+          .setRotation(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), angle))
+          .setDensity(0)
+          .setFriction(0.38)
+        colliders.push(this.world.createCollider(part, body))
+      }
+      panel(0, 0.00395, -0.073, 0.179, 0.0011, 0.0347, -Math.atan2(0.0042, 0.034))
+      panel(0, 0.075, -0.0104, 0.176, 0.021, 0.0012)
+      panel(0, 0.046, 0.088, 0.176, 0.08, 0.0022)
+      for (const side of [-1, 1]) {
+        panel(side * 0.08, 0.113, 0.088, 0.016, 0.065, 0.0022)
+        panel(side * 0.0875, 0.0355, 0.0385, 0.002, 0.059, 0.097)
+      }
+    }
     if (blade) colliders.push(this.world.createCollider(blade.setDensity(0).setFriction(0.4), body))
     if (!heavy) {
       const skid = RAPIER.ColliderDesc.cuboid(w * 0.38, 0.002, l * 0.024)

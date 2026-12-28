@@ -1,5 +1,5 @@
 import * as T from "three"
-import {robotModel} from "./robot"
+import { robotModel } from "./robot"
 import { venue } from "./venue"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 
@@ -195,6 +195,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       const geometries = new Set<T.BufferGeometry>()
       const materials = new Set<T.Material>()
       scene.traverse((object) => {
+        if (object instanceof T.InstancedMesh) object.dispose()
         if (object instanceof T.Mesh || object instanceof T.LineSegments) {
           geometries.add(object.geometry)
           for (const material of Array.isArray(object.material) ? object.material : [object.material])

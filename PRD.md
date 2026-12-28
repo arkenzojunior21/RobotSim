@@ -23,7 +23,7 @@ Satu ronde berlangsung hingga 60 detik. Robot mendapat poin ketika lawannya meny
 | 1 kg | Ichibot Sumo 1kg | 14,8 × 15 × 7,5 cm | BARONAS ITS 2025 · 120 cm · akrilik |
 | 3 kg | Aitumega | Tapak 18 × 18 cm | JRC XIV Colosseum Clash · 150 cm · melamin kayu |
 
-Satuan dimensi Ichibot diasumsikan sentimeter berdasarkan kartu produk. Tinggi Aitumega dan geometri roda tiap model adalah estimasi sampai ada hasil ukur. Model 3 kg memakai bentuk bodi Aitumega dengan kedua tiang pegangan belakang dihilangkan. Roda kiri dan kanan adalah objek bergerak yang putarannya mengikuti simulasi.
+Satuan dimensi Ichibot diasumsikan sentimeter berdasarkan kartu produk. Tinggi Aitumega dan geometri roda tiap model adalah estimasi sampai ada hasil ukur. Model 3 kg memakai bentuk bodi Aitumega dengan kedua tiang pegangan belakang sesuai foto terbaru. Roda kiri dan kanan adalah objek bergerak yang putarannya mengikuti simulasi.
 
 Pengaturan diameter dan permukaan berdiri sendiri, sehingga ada sembilan kombinasi. Diameter menentukan ruang gerak dan letak tepi. Permukaan memengaruhi traksi, selip, dan daya dorong yang dapat disalurkan ban. Tiga preset lomba menyediakan kombinasi awal.
 

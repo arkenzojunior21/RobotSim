@@ -1,0 +1,136 @@
+import { useEffect, useRef } from "react"
+import * as T from "three"
+import { OrbitControls } from "three/addons/controls/OrbitControls.js"
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
+import { RotateCcw, Rotate3D } from "lucide-react"
+import { robotModel } from "./robot"
+import { type MotorProfile, robots } from "./config"
+
+export function Garage({ profile }: { profile: MotorProfile }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reset = useRef(() => {})
+  const robot = robots[profile.weight]
+  useEffect(() => {
+    const host = ref.current!
+    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = T.PCFShadowMap
+    renderer.toneMapping = T.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.08
+    host.appendChild(renderer.domElement)
+    const scene = new T.Scene()
+    const generator = new T.PMREMGenerator(renderer)
+    const room = new RoomEnvironment()
+    const studio = generator.fromScene(room, 0.025)
+    scene.environment = studio.texture
+    scene.environmentIntensity = 0.68
+    room.dispose()
+    generator.dispose()
+    const model = robotModel(profile, 0)
+    scene.add(model.group)
+    const size = robot.length
+    const key = new T.DirectionalLight(0xfffaf3, 3.1)
+    key.position.set(-size * 1.7, size * 3, -size * 2)
+    key.castShadow = true
+    key.shadow.mapSize.set(1024, 1024)
+    Object.assign(key.shadow.camera, {
+      near: 0.01,
+      far: size * 9,
+      left: -size,
+      right: size,
+      top: size,
+      bottom: -size,
+    })
+    key.shadow.normalBias = 0.0004
+    const edge = new T.DirectionalLight(0xb4dcff, 2.1)
+    edge.position.set(1, 1, 1)
+    scene.add(key, edge, new T.HemisphereLight(0xffffff, 0x778899, 1.35))
+    const plane = new T.Mesh(
+      new T.PlaneGeometry(size * 12, size * 12),
+      new T.ShadowMaterial({ opacity: 0.36 }),
+    )
+    plane.receiveShadow = true
+    plane.rotation.x = -Math.PI / 2
+    plane.position.y = -0.0006
+    scene.add(plane)
+    const cam = new T.PerspectiveCamera(29, 1, 0.003, 5)
+    const orbit = new OrbitControls(cam, renderer.domElement)
+    orbit.minDistance = size * 0.88
+    orbit.maxDistance = size * 7
+    orbit.enablePan = false
+    orbit.maxPolarAngle = Math.PI * 0.49
+    orbit.rotateSpeed = 0.7
+    orbit.target.set(0, size * (robot.axles === 2 ? 0.335 : 0.23), 0)
+    function draw() {
+      renderer.render(scene, cam)
+    }
+    reset.current = () => {
+      cam.position
+        .copy(orbit.target)
+        .add(
+          new T.Vector3(-0.97, 0.235, -0.49)
+            .normalize()
+            .multiplyScalar(size * 2.92 * Math.max(1, 1.33 / cam.aspect)),
+        )
+      orbit.update()
+      draw()
+    }
+    orbit.addEventListener("change", draw)
+    const resize = new ResizeObserver(() => {
+      if (!host.clientWidth || !host.clientHeight) return
+      renderer.setSize(host.clientWidth, host.clientHeight, false)
+      cam.aspect = host.clientWidth / host.clientHeight
+      cam.updateProjectionMatrix()
+      reset.current()
+    })
+    resize.observe(host)
+    return () => {
+      resize.disconnect()
+      orbit.dispose()
+      const materials = new Set<T.Material>()
+      scene.traverse((o) => {
+        if (o instanceof T.InstancedMesh) o.dispose()
+        if (o instanceof T.Mesh) {
+          o.geometry.dispose()
+          materials.add(o.material)
+        }
+      })
+      materials.forEach((m) => {
+        if (m instanceof T.MeshStandardMaterial) m.map?.dispose()
+        m.dispose()
+      })
+      key.shadow.dispose()
+      studio.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+      renderer.domElement.remove()
+    }
+  }, [profile, robot])
+  return (
+    <>
+      <div className="studio">
+        <div ref={ref} className="turntable" />
+        <button title="Sudut awal" aria-label="Sudut awal" onClick={() => reset.current()}>
+          <RotateCcw />
+        </button>
+        <span>
+          <Rotate3D /> Seret untuk memutar · Cubit atau gulir untuk zoom
+        </span>
+      </div>
+      <div className="specs">
+        {[
+          ["Kelas", profile.weight],
+          ["Tapak", robot.length * 100 + " × " + Number((robot.width * 100).toFixed(1)) + " cm"],
+          ["Roda", robot.axles * 2 + " × Ø" + profile.wheel + " mm"],
+          ["Motor", profile.rpm + " rpm"],
+        ].map(([key, value]) => (
+          <div key={key}>
+            <small>{key}</small>
+            <b>{value}</b>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
