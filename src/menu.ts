@@ -124,7 +124,9 @@ export function useMenu() {
         root.querySelectorAll<HTMLElement>("button:enabled,select:enabled,input:enabled,a[href]"),
       ).filter((el) => el.getClientRects().length)
       const active = document.activeElement as HTMLElement
-      const primary = root.querySelector<HTMLElement>(".launch .primary:enabled,.verdict .primary:enabled")
+      const primary = root.querySelector<HTMLElement>(
+        ".launch .primary:enabled,.verdict .primary:enabled,.enter",
+      )
       document.body.classList.add("pad-mode")
       if (editing && editing !== active) clear()
       if (editing) {

@@ -18,7 +18,7 @@ export const getPads = () =>
 export function mount(
   host: HTMLDivElement,
   setup: Setup,
-  controllers: { current: Controller[] },
+  controllers: { current: Controller[] } | null,
   touch: Drive[],
   publish: (s: MatchStatus) => void,
   ready: (s: Simulation) => void,
@@ -36,9 +36,11 @@ export function mount(
     }
   }
   const blur = () => keys.clear()
-  window.addEventListener("keydown", onKey)
-  window.addEventListener("keyup", onKey)
-  window.addEventListener("blur", blur)
+  if (controllers) {
+    window.addEventListener("keydown", onKey)
+    window.addEventListener("keyup", onKey)
+    window.addEventListener("blur", blur)
+  }
   let sim: Simulation | undefined
   let closed = false
   let overhead = false
@@ -68,10 +70,11 @@ export function mount(
     const delta = Math.min(0.1, (now - last) / 1000)
     last = now
     if (!sim) return
-    if (!paused && sim.status.phase !== "ready" && sim.status.phase !== "finished") {
-      const pads = getPads()
+    const demoEnded = !controllers && sim.status.phase === "round"
+    if (!paused && !demoEnded && sim.status.phase !== "ready" && sim.status.phase !== "finished") {
+      const pads = controllers ? getPads() : []
       const read = (i: number): Drive => {
-        if (touch[i]?.some(Boolean)) return touch[i]
+        if (!controllers || touch[i]?.some(Boolean)) return touch[i]
         const power = setup.profiles[i].power / 100
         const c = controllers.current[i]
         if (c.pad !== null) {

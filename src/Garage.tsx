@@ -1,20 +1,37 @@
+import { podium } from "./podium"
 import { useEffect, useRef, useState } from "react"
 import * as T from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
-import { RotateCcw, Rotate3D } from "lucide-react"
+import { RotateCcw, Rotate3D, Plus, Minus, Play, Pause } from "lucide-react"
 import { robotModel } from "./robot"
 import { type MotorProfile, robots } from "./config"
 
-export function Garage({ profile }: { profile: MotorProfile }) {
+export function Garage({ profile, exhibit = false }: { profile: MotorProfile; exhibit?: boolean }) {
+  const [spinning, setSpin] = useState(false)
+  const spin = useRef(false)
+  const zoom = useRef((factor: number) => {})
+  const [failed, setFailed] = useState(false)
+  function toggle(value: boolean) {
+    spin.current = value
+    setSpin(value)
+  }
   const [variant, setVariant] = useState(0)
   const kilo = profile.weight === "1 kg"
   const ref = useRef<HTMLDivElement>(null)
   const reset = useRef(() => {})
   const robot = robots[profile.weight]
   useEffect(() => {
-    const host = ref.current!
-    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
+    const host = ref.current
+    if (!host) return
+    let renderer: T.WebGLRenderer
+    try {
+      renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
+    } catch {
+      setFailed(true)
+      return
+    }
+
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
@@ -55,15 +72,29 @@ export function Garage({ profile }: { profile: MotorProfile }) {
     plane.receiveShadow = true
     plane.rotation.x = -Math.PI / 2
     plane.position.y = -0.0006
-    scene.add(plane)
+    if (exhibit) {
+      podium(scene, size)
+      plane.geometry.dispose()
+      plane.material.dispose()
+    } else scene.add(plane)
     const cam = new T.PerspectiveCamera(29, 1, 0.003, 5)
     const orbit = new OrbitControls(cam, renderer.domElement)
     orbit.minDistance = size * 0.88
     orbit.maxDistance = size * 7
+    if (exhibit) {
+      orbit.enableZoom = false
+      orbit.minDistance = size * 1.7
+      orbit.autoRotateSpeed = 1.5
+    }
     orbit.enablePan = false
     orbit.maxPolarAngle = Math.PI * 0.49
     orbit.rotateSpeed = 0.7
     orbit.target.set(0, size * (kilo && variant ? 0.4 : robot.axles === 2 ? 0.335 : 0.23), 0)
+    if (exhibit) orbit.target.y = size * (robot.axles === 2 ? 0.22 : 0.18)
+    zoom.current = (factor) => {
+      cam.position.sub(orbit.target).multiplyScalar(factor).add(orbit.target)
+      orbit.update()
+    }
     function draw() {
       renderer.render(scene, cam)
     }
@@ -71,15 +102,42 @@ export function Garage({ profile }: { profile: MotorProfile }) {
       cam.position
         .copy(orbit.target)
         .add(
-          (kilo || profile.weight === "500 g"
-            ? new T.Vector3(-0.76, 0.81, -1)
-            : new T.Vector3(-0.97, 0.235, -0.49)
+          (exhibit
+            ? new T.Vector3(-0.87, 0.52, -1)
+            : kilo || profile.weight === "500 g"
+              ? new T.Vector3(-0.76, 0.81, -1)
+              : new T.Vector3(-0.97, 0.235, -0.49)
           )
             .normalize()
-            .multiplyScalar(size * (kilo && variant ? 3.32 : 2.92) * Math.max(1, 1.33 / cam.aspect)),
+            .multiplyScalar(
+              size *
+                (exhibit
+                  ? 3.5 * Math.max(1, 1.23 / cam.aspect)
+                  : (kilo && variant ? 3.32 : 2.92) * Math.max(1, 1.33 / cam.aspect)),
+            ),
         )
       orbit.update()
       draw()
+    }
+    let frame = 0
+    let visible = true
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+    })
+    if (exhibit) {
+      observer.observe(host)
+      orbit.addEventListener("start", () => toggle(false))
+      let last = performance.now()
+      const tick = (time: number) => {
+        frame = requestAnimationFrame(tick)
+        if (visible && spin.current) {
+          orbit.autoRotate = true
+          orbit.update(Math.min((time - last) / 1000, 0.05))
+          orbit.autoRotate = false
+        }
+        last = time
+      }
+      frame = requestAnimationFrame(tick)
     }
     orbit.addEventListener("change", draw)
     const resize = new ResizeObserver(() => {
@@ -91,6 +149,8 @@ export function Garage({ profile }: { profile: MotorProfile }) {
     })
     resize.observe(host)
     return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
       resize.disconnect()
       orbit.dispose()
       const materials = new Set<T.Material>()
@@ -111,7 +171,49 @@ export function Garage({ profile }: { profile: MotorProfile }) {
       renderer.forceContextLoss()
       renderer.domElement.remove()
     }
-  }, [profile, robot, variant, kilo])
+  }, [profile, robot, variant, kilo, exhibit])
+  if (failed)
+    return (
+      <img
+        className="fallback-robot"
+        alt={robot.name}
+        src={"/robot-" + (kilo ? 1 : robot.axles === 2 ? 2 : 0) + ".png"}
+      />
+    )
+  if (exhibit)
+    return (
+      <div className="showroom">
+        <div className="turntable" ref={ref} aria-label={"Model interaktif " + robot.name} />
+        <div className="orbit-bar">
+          <span>
+            <Rotate3D />
+            Seret untuk memutar
+          </span>
+          <button
+            aria-label={spinning ? "Hentikan putaran" : "Putar otomatis"}
+            aria-pressed={spinning}
+            onClick={() => toggle(!spinning)}
+          >
+            {spinning ? <Pause /> : <Play />}
+          </button>
+          <button aria-label="Perkecil model" onClick={() => zoom.current(1.12)}>
+            <Minus />
+          </button>
+          <button aria-label="Perbesar model" onClick={() => zoom.current(0.89)}>
+            <Plus />
+          </button>
+          <button
+            aria-label="Sudut awal"
+            onClick={() => {
+              toggle(false)
+              reset.current()
+            }}
+          >
+            <RotateCcw />
+          </button>
+        </div>
+      </div>
+    )
   return (
     <>
       {kilo && (

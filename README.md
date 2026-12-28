@@ -11,6 +11,10 @@ Buka alamat localhost dari Vite. Jalankan `npm test` untuk menguji fisika, bot d
 
 ## Bermain
 
+Buka Beranda untuk memutar model 3D dan menjalankan demo dorongan. Pilih **Masuk simulator** atau buka langsung `/#tanding`. Kelas robot bisa dipilih terpisah untuk setiap pemain, termasuk bot. Setelah satu ronde, pilih **Mulai ronde selanjutnya** untuk tetap di arena.
+
+Untuk bermain dengan satu stik dan satu keyboard, buka **Kendali**, pilih pemain lalu tetapkan stik di **Perangkat**. Pemain lain dapat menggunakan WASD atau tombol panah. Jika keduanya memakai keyboard, gunakan pembagian berikut.
+
 - Di HP, mode awal adalah melawan bot Easy. Saat hitung mundur, geser stik dan tahan Pelan atau Boost dengan jari lain. Duel lokal menyediakan dua stik. Gunakan posisi mendatar agar lebih leluasa.
 - P1 memakai W/S untuk maju/mundur, A/D untuk berputar dan Shift kiri untuk boost. P2 memakai tombol panah dan Shift kanan.
 - Tekan tombol gamepad agar browser mengenalinya, lalu pilih perangkat dan mode di panel pemain. Tahan L1 untuk pelan (30% daya normal) atau R1 untuk boost. Dalam mode Tombol, gunakan D-pad kiri/kanan untuk berputar. Menu Gamepad menyimpan pemetaan tombol, sumbu dan daya pelan per pemain dan mode. Pemetaan mengasumsikan Gamepad API standar. Dukungan DualShock 3 bergantung pada driver.

@@ -1,3 +1,4 @@
+import { Dashboard } from "./Dashboard"
 import { useMenu } from "./menu"
 import { Garage } from "./Garage"
 import { TouchPad } from "./TouchPad"
@@ -72,6 +73,20 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
 }
 function App() {
   useMenu()
+  const [home, setHome] = useState(location.hash !== "#tanding")
+  const enter = () => {
+    location.hash = "tanding"
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    const route = () => {
+      setHome(location.hash !== "#tanding")
+      show(null)
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener("hashchange", route)
+    return () => window.removeEventListener("hashchange", route)
+  }, [])
   const [full, setFull] = useState(!!document.fullscreenElement)
   const [fullError, setFullError] = useState(false)
   useEffect(() => {
@@ -147,19 +162,24 @@ function App() {
   }, [])
   useEffect(() => {
     setSim(undefined)
+    setError(false)
     publish(initialStatus())
+    if (home) return
     try {
       engine.current = mount(host.current!, setup, current, touch.current, publish, setSim, () =>
         setError(true),
       )
-      return () => engine.current?.dispose()
+      return () => {
+        engine.current?.dispose()
+        engine.current = null
+      }
     } catch {
       setError(true)
     }
-  }, [setup])
+  }, [setup, home])
   useEffect(() => {
     engine.current?.view(top, locked)
-  }, [top, locked, setup])
+  }, [top, locked, setup, home])
   const names = ["Pemain 1", setup.bot ? "Bot" : "Pemain 2"]
   const weight = setup.profiles[padEditor].weight
   const robot = robots[weight]
@@ -250,7 +270,16 @@ function App() {
           SUMO <em>SIM</em>
         </h1>
         <nav>
-          <button aria-current="page" onClick={() => window.scrollTo(0, 0)}>
+          <button
+            aria-current={home ? "page" : undefined}
+            onClick={() => {
+              location.hash = "beranda"
+              window.scrollTo(0, 0)
+            }}
+          >
+            Beranda
+          </button>
+          <button aria-current={!home ? "page" : undefined} onClick={enter}>
             <CircleSlash />
             Tanding
           </button>
@@ -273,309 +302,324 @@ function App() {
           Panduan
         </button>
       </header>
-      <main className={busy ? "in-match" : ""}>
-        <section className="stage">
-          <div ref={host} className="canvas" data-view={top ? "top" : "orbit"} />
-          <div className="stage-actions">
-            {playing && (
-              <button
-                className="pause"
-                data-options={
-                  !controls.some(
-                    (c, i) =>
-                      c.pad !== null &&
-                      !(setup.bot && i === 1) &&
-                      actions(c.mode).some((action) => c.binding[action] === 9),
-                  )
-                }
-                aria-label="Jeda"
-                data-hint="Jeda pertandingan · Options"
-                onClick={() => show("pause")}
-              >
-                <Pause />
-              </button>
-            )}
-            {fullButton}
-          </div>
-          {fullError && modal !== "pause" && (
-            <span className="full-error" role="status">
-              Layar penuh tidak tersedia. Coba klik langsung di browser.
-            </span>
-          )}
-          <div className="hud">
-            <small>{playing ? "Tanding" : result ? "Hasil tanding" : "Persiapan tanding"}</small>
-            <h2>
-              Duel
-              <br />
-              {setup.bot ? "bot" : "lokal"}
-            </h2>
-            <div className="score">
-              {names.map((name, i) => (
-                <div className={"team p" + i} key={i}>
-                  <strong>{name}</strong>
-                  <b>{score[i]}</b>
-                </div>
-              ))}
-              <div className="clock">
-                <small>RONDE {rounds + (result ? 0 : 1)}</small>
-                <b>{time === 60 ? "01:00" : "00:" + String(time).padStart(2, "0")}</b>
-              </div>
-            </div>
-          </div>
-          {!busy && pads.length > 0 && (
-            <div className="pad-guide">
-              <Gamepad2 />
-              D-pad Pilih <span>✕ Konfirmasi</span>
-              <span>○ Kembali</span>
-              <span>Options Mulai</span>
-            </div>
-          )}
-          <div className="tools">
-            <button
-              data-hint="Seret untuk memutar · Gulir untuk zoom"
-              onClick={() => setTop(false)}
-              aria-pressed={!top}
-            >
-              <Box />
-              3D
-            </button>
-            <button
-              data-hint="Lihat ring tegak lurus dari atas"
-              onClick={() => setTop(true)}
-              aria-pressed={top}
-            >
-              <Scan />
-              Atas
-            </button>
-            <button
-              disabled={locked || top}
-              aria-label="Perkecil"
-              onClick={() => engine.current?.adjust(1.15, 0)}
-            >
-              <Minus />
-            </button>
-            <button
-              disabled={locked || top}
-              aria-label="Perbesar"
-              onClick={() => engine.current?.adjust(1 / 1.15, 0)}
-            >
-              <Plus />
-            </button>
-            <button
-              disabled={locked || top}
-              aria-label="Putar kamera"
-              onClick={() => engine.current?.adjust(1, Math.PI / 8)}
-            >
-              <RotateCw />
-            </button>
-            <button
-              aria-label={locked ? "Buka kamera" : "Kunci kamera"}
-
-              disabled={top}
-              aria-pressed={locked}
-              onClick={() => setLock(!locked)}
-            >
-              {locked ? <Lock /> : <LockOpen />}
-            </button>
-            <button
-              aria-label="Atur ulang kamera"
-
-              disabled={locked || top}
-              onClick={() => engine.current?.home()}
-            >
-              <RotateCcw />
-            </button>
-          </div>
-          {playing && (
-            <div className={"touch-controls " + (setup.bot ? "solo" : "duo")}>
-              {setup.profiles.map((profile, i) =>
-                i === 1 && setup.bot ? null : (
-                  <TouchPad
-                    key={i}
-                    player={i}
-                    output={touch.current}
-                    power={profile.power / 100}
-                    slow={controls[i].binding.percent / 100}
-                  />
-                ),
+      {home ? (
+        <Dashboard
+          enter={enter}
+          garage={(w) => {
+            setInspect(w)
+            show("garage")
+          }}
+          help={() => show("help")}
+        />
+      ) : (
+        <main className={busy ? "in-match" : ""}>
+          <section className="stage">
+            <div ref={host} className="canvas" data-view={top ? "top" : "orbit"} />
+            <div className="stage-actions">
+              {playing && (
+                <button
+                  className="pause"
+                  data-options={
+                    !controls.some(
+                      (c, i) =>
+                        c.pad !== null &&
+                        !(setup.bot && i === 1) &&
+                        actions(c.mode).some((action) => c.binding[action] === 9),
+                    )
+                  }
+                  aria-label="Jeda"
+                  data-hint="Jeda pertandingan · Options"
+                  onClick={() => show("pause")}
+                >
+                  <Pause />
+                </button>
               )}
+              {fullButton}
             </div>
-          )}
-          {error && <div className="overlay">Arena gagal dimuat. Periksa WebGL 2 lalu muat ulang.</div>}
-          {phase === "countdown" && (
-            <div key={status.countdown} className="count">
-              {status.countdown}
-            </div>
-          )}
-          {result && (
-            <div className="overlay verdict" role="status">
-              <small>{final ? "HASIL PERTANDINGAN" : "HASIL RONDE " + rounds}</small>
-              <h2 className={"p" + winner}>
-                {winner !== null ? (
-                  <>
-                    <Trophy /> {names[winner]} menang
-                  </>
-                ) : (
-                  "Seri"
-                )}
+            {fullError && modal !== "pause" && (
+              <span className="full-error" role="status">
+                Layar penuh tidak tersedia. Coba klik langsung di browser.
+              </span>
+            )}
+            <div className="hud">
+              <small>{playing ? "Tanding" : result ? "Hasil tanding" : "Persiapan tanding"}</small>
+              <h2>
+                Duel
+                <br />
+                {setup.bot ? "bot" : "lokal"}
               </h2>
-              <p>
-                {reason} · {score.join(" – ")}
-              </p>
-              <button className="primary" disabled={final && phase === "round"} onClick={() => sim?.start()}>
-                {final ? "Main lagi" : "Mulai ronde selanjutnya"} <ArrowRight />
-              </button>
-              <button onClick={() => sim?.reset()}>Kembali ke persiapan</button>
-            </div>
-          )}
-        </section>
-        {!busy && (
-          <aside>
-            <fieldset disabled={busy}>
-              <legend>Kelas robot</legend>
-              <button className="model" onClick={garage}>
-                Lihat 3D <Box />
-              </button>
-              <div className="match-picks">
-                {setup.profiles.map((p, i) => (
-                  <div key={i}>
-                    <label>
-                      <img src={"/robot-" + classes.indexOf(p.weight) + ".png"} alt="" />
-                      <span>{names[i]}</span>
-                      <select
-                        aria-label={"Kelas " + names[i]}
-                        value={p.weight}
-                        onChange={(e) => changeProfile(i, defaultProfile(e.target.value as typeof weight))}
-                      >
-                        {classes.map((w) => (
-                          <option key={w}>{w}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      onClick={() => {
-                        setPadEditor(i)
-                        show("pad")
-                      }}
-                    >
-                      <Settings2 />
-                      {deviceName(i)}
-                    </button>
+              <div className="score">
+                {names.map((name, i) => (
+                  <div className={"team p" + i} key={i}>
+                    <strong>{name}</strong>
+                    <b>{score[i]}</b>
                   </div>
                 ))}
+                <div className="clock">
+                  <small>RONDE {rounds + (result ? 0 : 1)}</small>
+                  <b>{time === 60 ? "01:00" : "00:" + String(time).padStart(2, "0")}</b>
+                </div>
               </div>
-            </fieldset>
-            <fieldset disabled={busy}>
-              <legend>Lawan</legend>
-              {setup.bot && (
-                <select
-                  className="level"
-                  aria-label="Tingkat bot"
-                  value={setup.bot}
-                  onChange={(e) => setSetup({ ...setup, bot: e.target.value as Setup["bot"] })}
-                >
-                  {levels.map((l) => (
-                    <option key={l}>{l}</option>
-                  ))}
-                </select>
-              )}
-              <div className="tabs">
-                <button
-                  data-hint="Duel lokal dengan keyboard atau dua stik"
-                  aria-pressed={!setup.bot}
-                  onClick={() => setup.bot && setSetup({ ...setup, bot: undefined })}
-                >
-                  <Users /> Pemain vs Pemain {!setup.bot && <Check />}
-                </button>
-                <button
-                  data-hint="Latihan melawan bot · Easy, Medium, Hard"
-                  aria-pressed={!!setup.bot}
-                  onClick={() => !setup.bot && setSetup({ ...setup, bot: "Medium" })}
-                >
-                  <Bot /> Pemain vs Bot {setup.bot && <Check />}
-                </button>
+            </div>
+            {!busy && pads.length > 0 && (
+              <div className="pad-guide">
+                <Gamepad2 />
+                D-pad Pilih <span>✕ Konfirmasi</span>
+                <span>○ Kembali</span>
+                <span>Options Mulai</span>
               </div>
-            </fieldset>
-            <fieldset disabled={busy}>
-              <legend>Arena</legend>
-              <label className="preset">
-                <CircleSlash />
-                <ChevronDown />
-                <select
-                  aria-label="Preset arena"
-                  value={
-                    classes.find(
-                      (w) => robots[w].diameter === setup.diameter && robots[w].surface === setup.surface,
-                    ) ?? ""
-                  }
-                  onChange={(e) => {
-                    const arena = robots[e.target.value as typeof weight]
-                    setSetup({ ...setup, diameter: arena.diameter, surface: arena.surface })
-                  }}
-                >
-                  <option disabled value="">
-                    Kombinasi khusus
-                  </option>
-                  <option value="500 g">Technocorner UGM 2026</option>
-                  <option value="1 kg">BARONAS ITS 2025</option>
-                  <option value="3 kg">JRC XIV Colosseum Clash</option>
-                </select>
-              </label>
-              <div className="row">
-                <label>
-                  Ø
-                  <select
-                    aria-label="Diameter"
-                    value={setup.diameter}
-                    onChange={(e) =>
-                      setSetup({ ...setup, diameter: Number(e.target.value) as Setup["diameter"] })
-                    }
-                  >
-                    {diameters.map((d) => (
-                      <option key={d} value={d}>
-                        {d} cm
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <select
-                    aria-label="Permukaan"
-                    value={setup.surface}
-                    onChange={(e) => setSetup({ ...setup, surface: e.target.value as Surface })}
-                  >
-                    {Object.entries(surfaces).map(([id, s]) => (
-                      <option key={id} value={id}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            </fieldset>
-            <div className="launch">
+            )}
+            <div className="tools">
               <button
-                className="primary"
-                data-hint="60 detik per ronde · Raih 2 poin untuk menang"
-                disabled={!sim || error}
-                onClick={() => {
-                  window.scrollTo(0, 0)
-                  sim?.start()
-                }}
+                data-hint="Seret untuk memutar · Gulir untuk zoom"
+                onClick={() => setTop(false)}
+                aria-pressed={!top}
               >
-                {!sim ? "Memuat arena" : "Mulai tanding"}
-                <ArrowRight />
+                <Box />
+                3D
               </button>
-              <button onClick={settings}>
-                <SlidersHorizontal /> Kendali &amp; motor
+              <button
+                data-hint="Lihat ring tegak lurus dari atas"
+                onClick={() => setTop(true)}
+                aria-pressed={top}
+              >
+                <Scan />
+                Atas
+              </button>
+              <button
+                disabled={locked || top}
+                aria-label="Perkecil"
+                onClick={() => engine.current?.adjust(1.15, 0)}
+              >
+                <Minus />
+              </button>
+              <button
+                disabled={locked || top}
+                aria-label="Perbesar"
+                onClick={() => engine.current?.adjust(1 / 1.15, 0)}
+              >
+                <Plus />
+              </button>
+              <button
+                disabled={locked || top}
+                aria-label="Putar kamera"
+                onClick={() => engine.current?.adjust(1, Math.PI / 8)}
+              >
+                <RotateCw />
+              </button>
+              <button
+                aria-label={locked ? "Buka kamera" : "Kunci kamera"}
+
+                disabled={top}
+                aria-pressed={locked}
+                onClick={() => setLock(!locked)}
+              >
+                {locked ? <Lock /> : <LockOpen />}
+              </button>
+              <button
+                aria-label="Atur ulang kamera"
+
+                disabled={locked || top}
+                onClick={() => engine.current?.home()}
+              >
+                <RotateCcw />
               </button>
             </div>
-            <button className="help" aria-label="Bantuan" onClick={() => show("help")}>
-              ?
-            </button>
-          </aside>
-        )}
-      </main>
+            {playing && (
+              <div className={"touch-controls " + (setup.bot ? "solo" : "duo")}>
+                {setup.profiles.map((profile, i) =>
+                  i === 1 && setup.bot ? null : (
+                    <TouchPad
+                      key={i}
+                      player={i}
+                      output={touch.current}
+                      power={profile.power / 100}
+                      slow={controls[i].binding.percent / 100}
+                    />
+                  ),
+                )}
+              </div>
+            )}
+            {error && <div className="overlay">Arena gagal dimuat. Periksa WebGL 2 lalu muat ulang.</div>}
+            {phase === "countdown" && (
+              <div key={status.countdown} className="count">
+                {status.countdown}
+              </div>
+            )}
+            {result && (
+              <div className="overlay verdict" role="status">
+                <small>{final ? "HASIL PERTANDINGAN" : "HASIL RONDE " + rounds}</small>
+                <h2 className={"p" + winner}>
+                  {winner !== null ? (
+                    <>
+                      <Trophy /> {names[winner]} menang
+                    </>
+                  ) : (
+                    "Seri"
+                  )}
+                </h2>
+                <p>
+                  {reason} · {score.join(" – ")}
+                </p>
+                <button
+                  className="primary"
+                  disabled={final && phase === "round"}
+                  onClick={() => sim?.start()}
+                >
+                  {final ? "Main lagi" : "Mulai ronde selanjutnya"} <ArrowRight />
+                </button>
+                <button onClick={() => sim?.reset()}>Kembali ke persiapan</button>
+              </div>
+            )}
+          </section>
+          {!busy && (
+            <aside>
+              <fieldset disabled={busy}>
+                <legend>Kelas robot</legend>
+                <button className="model" onClick={garage}>
+                  Lihat 3D <Box />
+                </button>
+                <div className="match-picks">
+                  {setup.profiles.map((p, i) => (
+                    <div key={i}>
+                      <label>
+                        <img src={"/robot-" + classes.indexOf(p.weight) + ".png"} alt="" />
+                        <span>{names[i]}</span>
+                        <select
+                          aria-label={"Kelas " + names[i]}
+                          value={p.weight}
+                          onChange={(e) => changeProfile(i, defaultProfile(e.target.value as typeof weight))}
+                        >
+                          {classes.map((w) => (
+                            <option key={w}>{w}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        onClick={() => {
+                          setPadEditor(i)
+                          show("pad")
+                        }}
+                      >
+                        <Settings2 />
+                        {deviceName(i)}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset disabled={busy}>
+                <legend>Lawan</legend>
+                {setup.bot && (
+                  <select
+                    className="level"
+                    aria-label="Tingkat bot"
+                    value={setup.bot}
+                    onChange={(e) => setSetup({ ...setup, bot: e.target.value as Setup["bot"] })}
+                  >
+                    {levels.map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </select>
+                )}
+                <div className="tabs">
+                  <button
+                    data-hint="Duel lokal dengan keyboard atau dua stik"
+                    aria-pressed={!setup.bot}
+                    onClick={() => setup.bot && setSetup({ ...setup, bot: undefined })}
+                  >
+                    <Users /> Pemain vs Pemain {!setup.bot && <Check />}
+                  </button>
+                  <button
+                    data-hint="Latihan melawan bot · Easy, Medium, Hard"
+                    aria-pressed={!!setup.bot}
+                    onClick={() => !setup.bot && setSetup({ ...setup, bot: "Medium" })}
+                  >
+                    <Bot /> Pemain vs Bot {setup.bot && <Check />}
+                  </button>
+                </div>
+              </fieldset>
+              <fieldset disabled={busy}>
+                <legend>Arena</legend>
+                <label className="preset">
+                  <CircleSlash />
+                  <ChevronDown />
+                  <select
+                    aria-label="Preset arena"
+                    value={
+                      classes.find(
+                        (w) => robots[w].diameter === setup.diameter && robots[w].surface === setup.surface,
+                      ) ?? ""
+                    }
+                    onChange={(e) => {
+                      const arena = robots[e.target.value as typeof weight]
+                      setSetup({ ...setup, diameter: arena.diameter, surface: arena.surface })
+                    }}
+                  >
+                    <option disabled value="">
+                      Kombinasi khusus
+                    </option>
+                    <option value="500 g">Technocorner UGM 2026</option>
+                    <option value="1 kg">BARONAS ITS 2025</option>
+                    <option value="3 kg">JRC XIV Colosseum Clash</option>
+                  </select>
+                </label>
+                <div className="row">
+                  <label>
+                    Ø
+                    <select
+                      aria-label="Diameter"
+                      value={setup.diameter}
+                      onChange={(e) =>
+                        setSetup({ ...setup, diameter: Number(e.target.value) as Setup["diameter"] })
+                      }
+                    >
+                      {diameters.map((d) => (
+                        <option key={d} value={d}>
+                          {d} cm
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <select
+                      aria-label="Permukaan"
+                      value={setup.surface}
+                      onChange={(e) => setSetup({ ...setup, surface: e.target.value as Surface })}
+                    >
+                      {Object.entries(surfaces).map(([id, s]) => (
+                        <option key={id} value={id}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
+              <div className="launch">
+                <button
+                  className="primary"
+                  data-hint="60 detik per ronde · Raih 2 poin untuk menang"
+                  disabled={!sim || error}
+                  onClick={() => {
+                    window.scrollTo(0, 0)
+                    sim?.start()
+                  }}
+                >
+                  {!sim ? "Memuat arena" : "Mulai tanding"}
+                  <ArrowRight />
+                </button>
+                <button onClick={settings}>
+                  <SlidersHorizontal /> Kendali &amp; motor
+                </button>
+              </div>
+              <button className="help" aria-label="Bantuan" onClick={() => show("help")}>
+                ?
+              </button>
+            </aside>
+          )}
+        </main>
+      )}
       {modal === "pause" && (
         <Modal title="Pertandingan dijeda" close={close}>
           <div className="row">
