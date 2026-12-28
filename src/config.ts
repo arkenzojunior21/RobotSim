@@ -1,0 +1,69 @@
+export const classes = ["500 g", "1 kg", "3 kg"] as const
+export type WeightClass = (typeof classes)[number]
+export const diameters = [77, 120, 150] as const
+export type Diameter = (typeof diameters)[number]
+export const modes = ["Analog", "Motor individual", "Tombol", "Custom"] as const
+export type Mode = (typeof modes)[number]
+export const modesHelp: Record<Mode, string> = {
+  Analog: "Stik kiri untuk maju dan mundur. Stik kanan untuk putar. R1 untuk boost.",
+  "Motor individual": "D-pad atas dan bawah mengatur motor kiri. Segitiga dan silang mengatur motor kanan. R1 untuk boost.",
+  Tombol: "R2 dan L2 untuk maju dan mundur. R1 dan L1 untuk putar. Silang untuk boost.",
+  Custom: "Stik kiri mengatur gas dan belok secara proporsional. R1 untuk boost.",
+}
+
+export const surfaces = {
+  hpl: { label: "HPL hitam", color: "#282b2b", edge: "#e6e3db", roughness: .68, grip: .80 },
+  acrylic: { label: "Akrilik", color: "#525458", edge: "#eae8e0", roughness: .24, grip: .67 },
+  melamine: { label: "Melamin", color: "#d7d5cf", edge: "#171a18", roughness: .45, grip: .74 },
+} as const
+export type Surface = keyof typeof surfaces
+
+export interface MotorProfile {
+  id: string
+  name: string
+  weight: WeightClass
+  rpm: number
+  torque: number
+  wheel: number
+  gearing: number
+  grip: number
+  response: number
+  power: number
+}
+
+export const robots = {
+  "500 g": { name: "Ichibot Sumo", mass: .5, width: .097, length: .10, height: .05, axles: 2, radius: 28, torque: 2, diameter: 77, surface: "hpl", source: "https://robotics.ichibot.id/produk/sumo-500g" },
+  "1 kg": { name: "Ichibot Sumo", mass: 1, width: .15, length: .148, height: .075, axles: 2, radius: 36, torque: 30, diameter: 120, surface: "acrylic", source: "https://robotics.ichibot.id/produk/sumo-1kg" },
+  "3 kg": { name: "Aitumega", mass: 3, width: .18, length: .18, height: .07, axles: 1, radius: 40, torque: 7.4, diameter: 150, surface: "melamine", source: "https://www.pololu.com/product/3203" },
+} as const
+
+export function defaultProfile(weight: WeightClass): MotorProfile {
+  const robot = robots[weight]
+  return { id: "default", name: "Setelan standar", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70 }
+}
+
+export const profileFields = [
+  { key: "rpm", label: "RPM tanpa beban", unit: "rpm", min: 50, max: 3000, step: 1 },
+  { key: "torque", label: "Torsi stall per motor", unit: "kgf·cm", min: .1, max: 100, step: .1 },
+  { key: "wheel", label: "Diameter roda", unit: "mm", min: 12, max: 70, step: 1 },
+  { key: "gearing", label: "Rasio reduksi tambahan", unit: ":1", min: .5, max: 10, step: .1 },
+  { key: "grip", label: "Pengali traksi ban", unit: "×", min: .2, max: 2, step: .05 },
+  { key: "response", label: "Respons motor", unit: "s", min: .02, max: 1, step: .01 },
+  { key: "power", label: "Daya normal", unit: "%", min: 10, max: 100, step: 1 },
+] as const satisfies ReadonlyArray<{key: keyof MotorProfile; label: string; unit: string; min: number; max: number; step: number}>
+
+export function loadProfiles(): MotorProfile[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem("sumo-sim-motors") ?? "[]")
+    if (!Array.isArray(saved)) return []
+    return saved.filter((p): p is MotorProfile =>
+      p && typeof p.id === "string" && typeof p.name === "string" && classes.includes(p.weight) &&
+      profileFields.every(({key, min, max}) => typeof p[key] === "number" && p[key] >= min && p[key] <= max),
+    )
+  } catch { return [] }
+}
+
+export const players = [
+  { name: "Pemain 1", color: "#f16239", keys: "W A S D · Shift kiri" },
+  { name: "Pemain 2", color: "#52b9d1", keys: "Tombol panah · Shift kanan" },
+] as const

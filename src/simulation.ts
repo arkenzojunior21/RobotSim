@@ -1,0 +1,244 @@
+import RAPIER from "@dimforge/rapier3d-compat"
+import { Quaternion, Vector3 } from "three"
+import { robots, surfaces, type Diameter, type MotorProfile, type Surface } from "./config"
+import { clamp, type Drive } from "./input"
+
+export const stepTime = 1 / 120
+export const ringHeight = { 77: .025, 120: .038, 150: .05 }
+export const ringLine = { 77: .025, 120: .05, 150: .05 }
+const gravity = 9.81
+const kgfCmToNm = .0980665
+const maxRound = 60
+const up = new Vector3(0, 1, 0)
+const wheelRotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
+let initialized: Promise<void> | undefined
+export const initPhysics = () => initialized ??= RAPIER.init()
+
+export interface Setup {
+  diameter: Diameter
+  surface: Surface
+  profiles: readonly [MotorProfile, MotorProfile]
+}
+
+export interface MatchStatus {
+  phase: "ready" | "countdown" | "running" | "round" | "finished"
+  time: number
+  countdown: number
+  score: [number, number]
+  rounds: number
+  winner: number | null
+  reason: string
+}
+
+export const initialStatus = (): MatchStatus => ({
+  phase: "ready", time: maxRound, countdown: 0, score: [0, 0], rounds: 0, winner: null, reason: "",
+})
+
+export function layout(profile: MotorProfile) {
+  const robot = robots[profile.weight]
+  const radius = profile.wheel / 2000
+  const tire = Math.min(.019, robot.width * .16)
+  return {
+    ...robot, radius, tire, axleX: (robot.width - tire) / 2,
+    wheelZ: robot.axles === 1 ? [.024] : [-robot.length * .24, robot.length * .29],
+    bodyBottom: Math.max(.006, radius * .58),
+  }
+}
+
+export function wedgeVertices(length: number, width: number, bodyBottom: number, height: number) {
+  const tip = -length / 2
+  const back = tip + length * .32
+  const edge = width / 2
+  return new Float32Array([
+    -edge, .0015, tip, edge, .0015, tip,
+    -edge, bodyBottom, back, edge, bodyBottom, back,
+    -edge, height * .67, back, edge, height * .67, back,
+    -edge, .004, tip, edge, .004, tip,
+  ])
+}
+
+interface Bot {
+  body: RAPIER.RigidBody
+  shape: ReturnType<typeof layout>
+  profile: MotorProfile
+  colliders: RAPIER.Collider[]
+  input: [number, number]
+  wheelAngles: [number, number]
+}
+
+export class Simulation {
+  readonly world = new RAPIER.World({ x: 0, y: -gravity, z: 0 })
+  readonly bots: [Bot, Bot]
+  readonly platform: RAPIER.Collider
+  readonly ground: RAPIER.Collider
+  status = initialStatus()
+  private remaining = maxRound
+  private countdown = 0
+  private resultTime = 0
+  private readonly safeRadius: number
+  constructor(readonly setup: Setup, private readonly onChange: (state: MatchStatus) => void) {
+    this.world.timestep = stepTime
+    this.world.numSolverIterations = 8
+    const height = ringHeight[setup.diameter]
+    this.safeRadius = setup.diameter / 200
+    this.platform = this.world.createCollider(RAPIER.ColliderDesc.cylinder(height / 2, this.safeRadius)
+      .setTranslation(0, -height / 2, 0).setFriction(.58).setRestitution(.015))
+    this.ground = this.world.createCollider(RAPIER.ColliderDesc.cuboid(6, .08, 6)
+      .setTranslation(0, -height - .08, 0).setFriction(.45))
+    this.bots = [this.makeBot(setup.profiles[0]), this.makeBot(setup.profiles[1])]
+    this.place()
+  }
+
+  private makeBot(profile: MotorProfile): Bot {
+    const shape = layout(profile)
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+      .setLinearDamping(.22).setAngularDamping(.75).setCanSleep(false).setCcdEnabled(true))
+    const boxHeight = Math.max(.01, shape.height - shape.bodyBottom)
+    const hull = RAPIER.ColliderDesc.cuboid(shape.width * .37, boxHeight / 2, shape.length * .35)
+      .setTranslation(0, shape.bodyBottom + boxHeight / 2, shape.length * .12)
+      .setMass(shape.mass).setFriction(.43).setRestitution(.015)
+    const colliders = [this.world.createCollider(hull, body)]
+    const blade = RAPIER.ColliderDesc.convexHull(wedgeVertices(shape.length, shape.width, shape.bodyBottom, shape.height))
+    if (blade) colliders.push(this.world.createCollider(blade.setDensity(0).setFriction(.42), body))
+    for (const side of [-1, 1]) {
+      for (const z of shape.wheelZ) {
+        const tire = RAPIER.ColliderDesc.cylinder(shape.tire / 2, shape.radius)
+          .setRotation(wheelRotation).setTranslation(side * shape.axleX, shape.radius, z)
+        colliders.push(this.world.createCollider(tire.setDensity(0).setFriction(0)
+          .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min), body))
+      }
+    }
+    if (shape.wheelZ.length === 1) {
+      const skid = RAPIER.ColliderDesc.ball(.005).setTranslation(0, .006, -shape.length * .25)
+      colliders.push(this.world.createCollider(skid.setDensity(0).setFriction(.25), body))
+    }
+    return { body, shape, profile, colliders, input: [0, 0], wheelAngles: [0, 0] }
+  }
+
+  private place() {
+    const gap = this.safeRadius * .34
+    this.bots.forEach((bot, i) => {
+      const yaw = i === 0 ? -Math.PI / 2 : Math.PI / 2
+      bot.body.setTranslation({ x: i === 0 ? -gap : gap, y: .002, z: 0 }, true)
+      bot.body.setRotation(new Quaternion().setFromAxisAngle(up, yaw), true)
+      bot.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      bot.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+      bot.body.resetForces(true)
+      bot.body.resetTorques(true)
+      bot.input = [0, 0]
+      bot.wheelAngles = [0, 0]
+    })
+  }
+
+  private publish(change: Partial<MatchStatus>) {
+    this.status = { ...this.status, ...change }
+    this.onChange(this.status)
+  }
+
+  start(reset = false) {
+    if (this.status.phase === "running" || this.status.phase === "countdown") return
+    if (reset || this.status.phase === "finished") this.status = initialStatus()
+    this.place()
+    this.remaining = maxRound
+    this.countdown = 3
+    this.publish({ phase: "countdown", countdown: 3, time: maxRound, winner: null, reason: "" })
+  }
+
+  reset() {
+    this.place()
+    this.status = initialStatus()
+    this.onChange(this.status)
+  }
+
+  private drive(bot: Bot, command: Drive) {
+    const { body, shape, profile } = bot
+    body.resetForces(true)
+    body.resetTorques(true)
+    const q = new Quaternion().copy(body.rotation())
+    const origin = new Vector3().copy(body.translation())
+    const forward = new Vector3(0, 0, -1).applyQuaternion(q)
+    const across = new Vector3(1, 0, 0).applyQuaternion(q)
+    forward.y = 0
+    across.y = 0
+    forward.normalize()
+    across.normalize()
+    const upright = new Vector3(0, 1, 0).applyQuaternion(q).y
+    const freeOmega = profile.rpm * Math.PI / (30 * profile.gearing)
+    const freeSpeed = freeOmega * shape.radius
+    const stallForce = profile.torque * kgfCmToNm * profile.gearing / shape.radius
+    const wheelGrip = surfaces[this.setup.surface].grip * profile.grip * shape.mass * gravity / (2 * shape.wheelZ.length)
+    for (let side = 0; side < 2; side++) {
+      bot.input[side] += (command[side] - bot.input[side]) * (1 - Math.exp(-stepTime / profile.response))
+      const duty = bot.input[side]
+      let speedSum = 0
+      for (const z of shape.wheelZ) {
+        const contact = new Vector3((side === 0 ? -1 : 1) * shape.axleX, .002, z).applyQuaternion(q).add(origin)
+        const velocity = new Vector3().copy(body.velocityAtPoint(contact))
+        const speed = velocity.dot(forward)
+        let visualSpeed = duty * freeSpeed
+        const withinRing = Math.hypot(contact.x, contact.z) <= this.safeRadius
+        const surfaceY = withinRing ? 0 : -ringHeight[this.setup.diameter]
+        if (upright > .25 && Math.abs(contact.y - surfaceY) < .018) {
+          const desired = clamp(duty - speed / freeSpeed) * stallForce / shape.wheelZ.length
+          const lateral = -velocity.dot(across) * shape.mass * 19 / shape.wheelZ.length
+          const grip = wheelGrip * (withinRing ? 1 : .65)
+          const scale = Math.min(1, grip / Math.max(.0001, Math.hypot(desired, lateral)))
+          body.addForceAtPoint(forward.clone().multiplyScalar(desired * scale)
+            .addScaledVector(across, lateral * scale), contact, true)
+          visualSpeed = speed + (1 - scale) * (visualSpeed - speed)
+        }
+        speedSum += visualSpeed
+      }
+      bot.wheelAngles[side] += speedSum / shape.wheelZ.length / shape.radius * stepTime
+    }
+  }
+
+  tick(commands: readonly [Drive, Drive]) {
+    const phase = this.status.phase
+    if (phase === "ready" || phase === "finished") return
+    if (phase === "countdown") {
+      this.countdown -= stepTime
+      const count = Math.ceil(this.countdown)
+      if (count <= 0) this.publish({ phase: "running", countdown: 0 })
+      else if (this.status.countdown !== count) this.publish({ countdown: count })
+      this.world.step()
+      return
+    }
+    if (phase === "round") {
+      this.resultTime -= stepTime
+      this.bots.forEach(bot => this.drive(bot, [0, 0]))
+      this.world.step()
+      if (this.resultTime <= 0 && this.status.score.some(score => score >= 2)) this.publish({ phase: "finished" })
+      return
+    }
+    this.bots.forEach((bot, i) => this.drive(bot, commands[i]))
+    this.world.step()
+    this.remaining -= stepTime
+    const time = Math.max(0, Math.ceil(this.remaining))
+    const out = this.bots.map(bot => {
+      let groundedOutside = false
+      // Check actual contact with the floor below the platform.
+      const position = bot.body.translation()
+      if (Math.hypot(position.x, position.z) > this.safeRadius - bot.shape.length / 2 || position.y < -.01) {
+        for (const collider of bot.colliders) {
+          this.world.contactPair(collider, this.ground, manifold => {
+            for (let i = 0; i < manifold.numContacts(); i++) {
+              groundedOutside ||= manifold.contactDist(i) <= .001
+            }
+          })
+        }
+      }
+      return groundedOutside || position.y < -.09
+    })
+    if (out.some(Boolean) || time === 0) {
+      const winner = out[0] === out[1] ? null : out[0] ? 1 : 0
+      const score: [number, number] = [...this.status.score]
+      if (winner !== null) score[winner]++
+      this.resultTime = 1.05
+      this.publish({ phase: "round", score, winner, time, rounds: this.status.rounds + 1,
+        reason: time === 0 && !out.some(Boolean) ? "Waktu habis" : winner === null ? "Kedua robot keluar" : "Lawan keluar dari arena" })
+    } else if (time !== this.status.time) this.publish({ time })
+  }
+
+  dispose() { this.world.free() }
+}
