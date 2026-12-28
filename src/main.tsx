@@ -655,8 +655,8 @@ function App() {
           </p>
           <h3>Pemain vs Bot</h3>
           <p>
-            Easy mengejar lurus. Medium sesekali menyerang dari samping. Hard mengantisipasi gerak, mengecoh,
-            dan menjaga jarak dari tepi.
+            Easy menunggu dan memberi jeda tanpa boost. Medium sesekali menyerang dari samping. Hard
+            mengantisipasi gerak, mengecoh, dan menjaga jarak dari tepi.
           </p>
           <h3>Layar sentuh</h3>
           <p>

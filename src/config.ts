@@ -32,8 +32,8 @@ export interface MotorProfile {
 }
 
 export const robots = {
-  "500 g": { name: "Ichibot Sumo", mass: .5, width: .097, length: .10, height: .05, axles: 2, radius: 28, torque: 2, diameter: 77, surface: "hpl", source: "https://robotics.ichibot.id/produk/sumo-500g" },
-  "1 kg": { name: "Ichibot Sumo", mass: 1, width: .15, length: .148, height: .075, axles: 2, radius: 36, torque: 30, diameter: 120, surface: "acrylic", source: "https://robotics.ichibot.id/produk/sumo-1kg" },
+  "500 g": { name: "Ichibot Sumo", mass: .5, width: .097, length: .10, height: .05, axles: 1, radius: 34, torque: 2, diameter: 77, surface: "hpl", source: "https://robotics.ichibot.id/produk/sumo-500g" },
+  "1 kg": { name: "Ichibot Sumo", mass: 1, width: .15, length: .148, height: .075, axles: 1, radius: 48, torque: 30, diameter: 120, surface: "acrylic", source: "https://robotics.ichibot.id/produk/sumo-1kg" },
   "3 kg": { name: "Aitumega", mass: 3, width: .18, length: .18, height: .07, axles: 2, radius: 40, torque: 7.4, diameter: 150, surface: "melamine", source: "https://www.pololu.com/product/3203" },
 } as const
 

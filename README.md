@@ -11,10 +11,11 @@ Buka alamat localhost dari Vite. Jalankan `npm test` untuk menguji fisika, bot d
 
 ## Bermain
 
+- Di HP, mode awal adalah melawan bot Easy. Saat hitung mundur, geser stik dan tahan Pelan atau Boost dengan jari lain. Duel lokal menyediakan dua stik. Gunakan posisi mendatar agar lebih leluasa.
 - P1 memakai W/S untuk maju/mundur, A/D untuk berputar dan Shift kiri untuk boost. P2 memakai tombol panah dan Shift kanan.
 - Tekan tombol gamepad agar browser mengenalinya, lalu pilih perangkat dan mode di panel pemain. Tahan L1 untuk pelan (30% daya normal) atau R1 untuk boost. Dalam mode Tombol, gunakan D-pad kiri/kanan untuk berputar. Menu Gamepad menyimpan pemetaan tombol, sumbu dan daya pelan per pemain dan mode. Pemetaan mengasumsikan Gamepad API standar. Dukungan DualShock 3 bergantung pada driver.
 - Pilih kelas untuk memuat preset awal. Diameter dan permukaan dapat diganti secara terpisah. Ikon setelan di kanan profil membuka editor motor. Profil tersimpan di browser pada alamat dan port yang sama.
-- Gunakan mode bot untuk berlatih. Easy memperbarui arah setiap 300 ms, Medium setiap 125 ms dan Hard setiap 50 ms. Hard memperkirakan arah lawan dan mengganti sisi pendekatan antar-ronde. Ketiganya memakai penggerak yang sama dengan pemain.
+- Gunakan mode bot untuk berlatih. Easy memperbarui arah setiap 300 ms, Medium setiap 125 ms dan Hard setiap 50 ms. Semua bot mengamati lawan saat mulai, mengubah tempo dan bisa mundur saat dorongan buntu. Easy memberi jeda panjang dan tidak memakai boost. Hard memperkirakan arah lawan. Ketiganya memakai penggerak yang sama dengan pemain.
 - Sentuhan lantai luar mengakhiri ronde. Pertandingan selesai saat salah satu pihak meraih dua poin.
 
 ## Batas model
@@ -22,3 +23,7 @@ Buka alamat localhost dari Vite. Jalankan `npm test` untuk menguji fisika, bot d
 Lihat [PRD](PRD.md) untuk ukuran, asumsi, sumber spesifikasi dan rencana kalibrasi. Nilai RPM dan torsi mengikuti keluaran gearbox. Motor 3 kg memakai [Pololu 25D HP 20,4:1](https://www.pololu.com/product/3203) sebagai pembanding dengan torsi stall hasil ekstrapolasi. Diameter roda, tinggi Aitumega, respons dan traksi masih estimasi. Model visual dibuat secara prosedural.
 
 Referensi gerak tambahan meliputi [Robotex 2016 sekitar 23 detik](https://www.youtube.com/watch?v=4OaQzGKByq0&t=23s) untuk kontak di dekat tepi, [demo 1 kg sekitar 17 detik](https://www.youtube.com/watch?v=5bFRpwEI1N4&t=17s) untuk perubahan arah dan [Technocorner 2020](https://www.youtube.com/watch?v=xJx9WAv5xzg&t=45s) untuk bentuk robot dan arena RC. Rekaman memberi acuan kualitatif. Validasi dinamika memerlukan pengukuran fisik.
+
+## Acuan bentuk robot
+
+[Ichibot 500 g](https://robotics.ichibot.id/produk/sumo-500g) dan [Ichibot 1 kg](https://robotics.ichibot.id/produk/sumo-1kg) masing-masing memiliki dua roda belakang. Diameter awal yang diperkirakan dari foto kini 34 dan 48 mm. Profil kustom lama tetap mempertahankan nilainya. Layar tegangan hanya detail visual. [Aitumega 3 kg](https://www.tokopedia.com/aitumegabot/robot-sumo-3kg-aitumega-sewa-stick-ps-75a87) memakai empat roda 40 mm, bodi terbuka dan tiga bukaan di pelat depan. Dua tiang belakang sengaja dihilangkan. Komponen tersembunyi, distribusi massa dan detail konstruksi diperkirakan dari foto.

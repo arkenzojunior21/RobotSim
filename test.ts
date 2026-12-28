@@ -54,11 +54,12 @@ for (const bot of levels)
       { profiles: [motor, motor], diameter: robots[weight].diameter, surface: "hpl", bot },
       () => {},
     )
+    assert.equal(sim.bots[0].shape.wheelZ.length, weight === "3 kg" ? 2 : 1)
     sim.start()
     let drift = 0
     for (let t = 0; t < 1800 && sim.status.phase !== "round"; t++) {
       sim.tick([idle, idle])
-      if (bot === "Easy" && t === 500) assert.deepEqual(sim.bots[1].input, [0,0])
+      if (bot === "Easy" && t === 500) assert.deepEqual(sim.bots[1].input, [0, 0])
       drift = Math.max(drift, Math.abs(sim.bots[1].body.translation().z))
     }
     assert.equal(sim.status.winner, 1, bot + " " + weight)
