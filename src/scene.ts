@@ -4,7 +4,7 @@ import { venue } from "./venue"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
-import { surfaces, type Surface } from "./config"
+import { robots, surfaces, type Surface } from "./config"
 import { ringHeight, ringLine, type Setup } from "./simulation"
 
 const mat = (color: T.ColorRepresentation, roughness: number, metalness = 0) =>
@@ -170,6 +170,32 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
     camera.position.multiplyScalar(fit / previous)
     controls.maxDistance = radius * 5.8 * fit
   }
+  const labels = models.map((model, i) => {
+    const tag = document.createElement("span")
+    tag.className = "marker p" + i
+    tag.textContent = i === 1 && setup.bot ? "BOT" : "P" + (i + 1)
+    element.appendChild(tag)
+    const robot = robots[setup.profiles[i].weight]
+    const crown = new T.Vector3()
+    const middle = new T.Vector3()
+    return (cam: T.Camera) => {
+      const { position, quaternion } = model.group
+      middle.copy(position).project(cam)
+      crown
+        .set(0, robot.axles === 2 ? 0.151 : robot.height, robot.length * 0.29)
+        .applyQuaternion(quaternion)
+        .add(position)
+        .project(cam)
+      const x = (middle.x + 1) * element.clientWidth * 0.5
+      const y = (1 - Math.max(crown.y, middle.y)) * element.clientHeight * 0.5
+      const gap =
+        (robot.length * element.clientWidth * 0.3) /
+        (cam === overhead ? overhead.right : camera.aspect * camera.position.length() * 0.355)
+      tag.style.transform =
+        "translate(" + Math.round(x) + "px," + Math.round(y - gap - 9) + "px) translate(-50%,-100%)"
+    }
+  })
+
   let previousView = false
   const observer = new ResizeObserver(resize)
   observer.observe(element)
@@ -187,9 +213,12 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       }
       previousView = topView
       if (controls.enabled) controls.update()
-      renderer.render(scene, topView ? overhead : camera)
+      const view = topView ? overhead : camera
+      renderer.render(scene, view)
+      labels.forEach((position) => position(view))
     },
     dispose: () => {
+      element.querySelectorAll(".marker").forEach((tag) => tag.remove())
       observer.disconnect()
       controls.dispose()
       const geometries = new Set<T.BufferGeometry>()

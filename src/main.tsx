@@ -11,6 +11,9 @@ import {
   CircleDot,
   Gamepad2,
   Keyboard,
+  Users,
+  Bot,
+  ArrowUpRight,
   Lock,
   LockOpen,
   Play,
@@ -44,6 +47,7 @@ import "@fontsource-variable/inter/index.css"
 import "@fontsource/barlow-condensed/latin-700.css"
 import "@fontsource/barlow-condensed/latin-700-italic.css"
 import "./style.css"
+import "./race.css"
 
 function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -183,6 +187,7 @@ function App() {
           </svg>
           SUMO <em>SIM</em>
         </h1>
+        <span className="local-mark">DUEL LOKAL</span>
         <button
           className="garage-link"
           disabled={playing}
@@ -213,7 +218,14 @@ function App() {
           <div className="score">
             {players.map((_, i) => (
               <div className={"team p" + i} key={i}>
-                <strong>{names[i]}</strong>
+                <div className="identity">
+                  <strong>{names[i]}</strong>
+                  <div className="points">
+                    {[1, 2].map((n) => (
+                      <i key={n} className={score[i] >= n ? "won" : ""} />
+                    ))}
+                  </div>
+                </div>
                 <b>{score[i]}</b>
               </div>
             ))}
@@ -304,7 +316,8 @@ function App() {
               </button>
             )}
             <span>
-              <CircleDot /> Ø {setup.diameter} cm · {surfaces[setup.surface].label}
+              <CircleDot />
+              {robot.name} · {weight}
             </span>
             {playing ? (
               <button className="cancel-match" onClick={() => sim?.reset()}>
@@ -331,36 +344,44 @@ function App() {
                   Atur ulang
                 </button>
               ) : (
-                "2 poin untuk menang"
+                "Ø " + setup.diameter + " cm · " + surfaces[setup.surface].label
               )}
             </span>
           </footer>
         </section>
         <aside>
-          <h2>
-            <SlidersHorizontal /> Atur pertandingan
-          </h2>
+          <div className="panel-title">
+            <h2>Persiapan</h2>
+            <span>{playing ? "Bertanding" : result ? "Hasil" : "60 dtk · 2 poin"}</span>
+          </div>
           <fieldset disabled={playing || phase === "round"}>
-            <div className="match-summary">
-              {weight} · Ø {setup.diameter} cm · {surfaces[setup.surface].label}
-            </div>
             <div className="tabs">
               <button
                 aria-pressed={!setup.bot}
                 onClick={() => setup.bot && setSetup({ ...setup, bot: undefined })}
               >
-                Pemain vs Pemain
+                <Users /> Pemain vs Pemain
               </button>
               <button
                 aria-pressed={!!setup.bot}
                 onClick={() => !setup.bot && setSetup({ ...setup, bot: "Medium" })}
               >
-                Pemain vs Bot
+                <Bot /> Pemain vs Bot
               </button>
             </div>
-            <label>Kelas robot</label>
-            <div className="tabs">
-              {classes.map((w) => (
+            <div className="section-line">
+              <h3>Kelas robot</h3>
+              <button
+                onClick={() => {
+                  setInspect(weight)
+                  show("garage")
+                }}
+              >
+                Lihat 3D <ArrowUpRight />
+              </button>
+            </div>
+            <div className="robot-picker">
+              {classes.map((w, i) => (
                 <button
                   key={w}
                   aria-pressed={w === weight}
@@ -374,15 +395,19 @@ function App() {
                     })
                   }
                 >
-                  {w}
+                  <img src={"/robot-" + i + ".png"} alt="" />
+                  <b>{w}</b>
                 </button>
               ))}
             </div>
-            <p>
-              {robot.name} · {Math.round(robot.length * 1000) / 10} × {Math.round(robot.width * 1000) / 10} cm
-            </p>
-            <label>
-              Preset arena
+            <div className="section-line">
+              <h3>Arena</h3>
+              <small>
+                {robot.name} · {weight}
+              </small>
+            </div>
+            <label className="preset">
+              <span>Preset arena</span>
               <select
                 value={
                   classes.find(
@@ -440,90 +465,43 @@ function App() {
                   <h3>
                     {names[i]}
                     {i === 1 && setup.bot ? (
-                      <span>{setup.bot}</span>
+                      <span>Bot · {setup.bot}</span>
                     ) : (
-                      <span>
-                        <Keyboard />
-                        {p.keys}
-                      </span>
+                      <button
+                        className="device"
+                        onClick={() => {
+                          setPadEditor(i)
+                          show("pad")
+                        }}
+                      >
+                        {c.pad === null ? (
+                          <>
+                            <Keyboard />
+                            {p.keys}
+                          </>
+                        ) : (
+                          <>
+                            <Gamepad2 />
+                            Stik {c.pad + 1} · {c.mode}
+                          </>
+                        )}
+                        <ChevronRight />
+                      </button>
                     )}
                   </h3>
-                  {i === 1 && setup.bot ? (
-                    <>
-                      <label>Tingkat kesulitan</label>
-                      <div className="tabs">
-                        {levels.map((level) => (
-                          <button
-                            key={level}
-                            aria-pressed={setup.bot === level}
-                            onClick={() => setSetup({ ...setup, bot: level })}
-                          >
-                            {level}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="row">
-                        <label>
-                          Gamepad
-                          <select
-                            value={c.pad ?? ""}
-                            onChange={(e) =>
-                              update(i, { pad: e.target.value === "" ? null : Number(e.target.value) })
-                            }
-                          >
-                            <option value="">Keyboard</option>
-                            {pads.map((pad) => (
-                              <option
-                                key={pad.index}
-                                value={pad.index}
-                                disabled={controls[1 - i].pad === pad.index}
-                              >
-                                {pad.index + 1} · {pad.id}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          Mode stik
-                          <select
-                            value={c.mode}
-                            onChange={(e) => update(i, { mode: e.target.value as Controller["mode"] })}
-                          >
-                            {modes.map((m) => (
-                              <option key={m}>{m}</option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-                      {c.mode === "Custom" && (
-                        <div className="custom">
-                          <label>
-                            Zona mati {Math.round(c.deadzone * 100)}%
-                            <input
-                              type="range"
-                              min=".02"
-                              max=".5"
-                              step=".01"
-                              value={c.deadzone}
-                              onChange={(e) => update(i, { deadzone: +e.target.value })}
-                            />
-                          </label>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={c.invert}
-                              onChange={(e) => update(i, { invert: e.target.checked })}
-                            />{" "}
-                            Balik gas
-                          </label>
-                        </div>
-                      )}
-                    </>
+                  {i === 1 && setup.bot && (
+                    <div className="tabs levels">
+                      {levels.map((level) => (
+                        <button
+                          key={level}
+                          aria-pressed={setup.bot === level}
+                          onClick={() => setSetup({ ...setup, bot: level })}
+                        >
+                          {level}
+                        </button>
+                      ))}
+                    </div>
                   )}
-                  <label>Profil motor</label>
                   <div className="motor">
                     <select
                       aria-label={"Profil motor " + names[i]}
@@ -621,6 +599,29 @@ function App() {
               ))}
             </select>
           </label>
+          {active.mode === "Custom" && (
+            <div className="custom">
+              <label>
+                Zona mati {Math.round(active.deadzone * 100)}%
+                <input
+                  type="range"
+                  min=".02"
+                  max=".5"
+                  step=".01"
+                  value={active.deadzone}
+                  onChange={(e) => update(padEditor, { deadzone: +e.target.value })}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={active.invert}
+                  onChange={(e) => update(padEditor, { invert: e.target.checked })}
+                />{" "}
+                Balik gas
+              </label>
+            </div>
+          )}
           <div className="fields">
             {actions(active.mode).map((k) => (
               <label key={k}>
