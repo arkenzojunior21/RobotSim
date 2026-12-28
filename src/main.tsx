@@ -26,6 +26,7 @@ import {
 import {
   classes,
   defaultProfile,
+  referenceProfile,
   diameters,
   loadProfiles,
   modes,
@@ -530,11 +531,14 @@ function App() {
                       onChange={(e) =>
                         changeProfile(
                           i,
-                          profiles.find((m) => m.id === e.target.value) ?? defaultProfile(weight),
+                          e.target.value === "reference"
+                            ? referenceProfile(weight)
+                            : (profiles.find((m) => m.id === e.target.value) ?? defaultProfile(weight)),
                         )
                       }
                     >
-                      <option value="default">Standar · {robot.torque} kgf·cm</option>
+                      <option value="default">Torsi tinggi · {defaultProfile(weight).torque} kgf·cm</option>
+                      <option value="reference">Acuan · {robot.torque} kgf·cm</option>
                       {profiles
                         .filter((m) => m.weight === weight)
                         .map((m) => (
@@ -716,7 +720,11 @@ function App() {
               const data = new FormData(e.currentTarget)
               const p = { ...draft, name: String(data.get("name")).trim() }
               for (const { key } of profileFields) p[key] = Number(data.get(key))
-              if (p.id === "default" || (e.nativeEvent as SubmitEvent).submitter?.id === "copy")
+              if (
+                p.id === "default" ||
+                p.id === "reference" ||
+                (e.nativeEvent as SubmitEvent).submitter?.id === "copy"
+              )
                 p.id = crypto.randomUUID()
               const saved = [...profiles.filter((m) => m.id !== p.id), p]
               try {
@@ -743,7 +751,9 @@ function App() {
                 required
                 pattern=".*\S.*"
                 maxLength={32}
-                defaultValue={draft.id === "default" ? "Motor " + weight : draft.name}
+                defaultValue={
+                  draft.id === "default" || draft.id === "reference" ? "Motor " + weight : draft.name
+                }
               />
             </label>
             <div className="fields">
@@ -769,7 +779,9 @@ function App() {
             {storageError && <p>Browser gagal menyimpan profil. Periksa penyimpanan lokal.</p>}
             <div className="row">
               <button className="primary">Simpan profil</button>
-              {draft.id !== "default" && <button id="copy">Simpan salinan</button>}
+              {draft.id !== "default" && draft.id !== "reference" && (
+                <button id="copy">Simpan salinan</button>
+              )}
             </div>
           </form>
         </Modal>

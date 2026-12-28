@@ -38,8 +38,13 @@ export const robots = {
 } as const
 
 export function defaultProfile(weight: WeightClass): MotorProfile {
+  const highTorque = {"500 g":4,"1 kg":30,"3 kg":15}
+  return {...referenceProfile(weight),id:"default",name:"Torsi tinggi",torque:highTorque[weight],power:80,response:.09}
+}
+
+export function referenceProfile(weight:WeightClass):MotorProfile {
   const robot = robots[weight]
-  return { id: "default", name: "Setelan standar", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70 }
+  return { id: "reference", name: "Acuan", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70 }
 }
 
 export const profileFields = [

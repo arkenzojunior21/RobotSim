@@ -27,3 +27,7 @@ Referensi gerak tambahan meliputi [Robotex 2016 sekitar 23 detik](https://www.yo
 ## Acuan bentuk robot
 
 [Ichibot 500 g](https://robotics.ichibot.id/produk/sumo-500g) dan [Ichibot 1 kg](https://robotics.ichibot.id/produk/sumo-1kg) masing-masing memiliki dua roda belakang. Diameter awal yang diperkirakan dari foto kini 34 dan 48 mm. Profil kustom lama tetap mempertahankan nilainya. Layar tegangan hanya detail visual. [Aitumega 3 kg](https://www.tokopedia.com/aitumegabot/robot-sumo-3kg-aitumega-sewa-stick-ps-75a87) memakai empat roda 40 mm, bodi terbuka dan tiga bukaan di pelat depan. Dua tiang belakang, kisi samping dan lipatan pelat depan mengikuti foto terbaru. Buka Garasi untuk memutar model dan melihatnya dari dekat. Komponen tersembunyi, distribusi massa dan detail konstruksi diperkirakan dari foto.
+
+## Dorongan dan traksi
+
+Profil awal Torsi tinggi menggunakan 4, 30 dan 15 kgf·cm per motor untuk kelas 500 g, 1 kg dan 3 kg. Daya normal 80% dan waktu respons 0,09 detik. Ini setelan permainan. Pilih Acuan untuk memakai nilai awal dari kartu produk atau motor pembanding. Saat motor netral, model mengurangi hambatan gulir dan hambatan selip menyamping. Traksi tetap membatasi gaya dorong. Uji dorongan memakai arena HPL 150 cm, celah awal sekitar 1 cm dan waktu dorong 0,6 detik.

@@ -272,6 +272,9 @@ export class Simulation {
     const freeOmega = (profile.rpm * Math.PI) / (30 * profile.gearing)
     const freeSpeed = freeOmega * shape.radius
     const stallForce = (profile.torque * kgfCmToNm * profile.gearing) / shape.radius
+    const driving = Math.max(Math.abs(command[0]), Math.abs(command[1]))
+    // Preserve yaw damping on a coast, but let an unpowered chassis slide under a side impact.
+    const lateralSpeed = across.dot(body.linvel())
     const wheelGrip =
       (surfaces[this.setup.surface].grip * profile.grip * shape.mass * gravity) / (2 * shape.wheelZ.length)
     for (let side = 0; side < 2; side++) {
@@ -290,10 +293,16 @@ export class Simulation {
         if (upright > 0.25 && Math.abs(contact.y - surfaceY) < 0.018) {
           // A coasting gearbox resists rolling less than a powered motor.
           const motorForce = clamp(duty - speed / freeSpeed) * stallForce
-          const coast = -speed * shape.mass * 2
-          const engaged = Math.min(1, Math.abs(duty) * 20)
+          const coast = -speed * shape.mass * 0.55
+          const engaged = Math.min(1, Math.abs(duty) * 10, Math.abs(command[side]) * 10)
           const desired = (motorForce * engaged + coast * (1 - engaged)) / shape.wheelZ.length
-          const lateral = (-velocity.dot(across) * shape.mass * 19) / shape.wheelZ.length
+          const sideSpeed = velocity.dot(across)
+          const passive = clamp(lateralSpeed * 2.1, -1.15, 1.15)
+          const scrub =
+            (sideSpeed - lateralSpeed) * 19 +
+            passive +
+            Math.min(1, driving * 6) * (lateralSpeed * 19 - passive)
+          const lateral = (-scrub * shape.mass) / shape.wheelZ.length
           const grip = wheelGrip * (withinRing ? 1 : 0.65)
           const scale = Math.min(1, grip / Math.max(0.0001, Math.hypot(desired, lateral)))
           body.addForceAtPoint(
