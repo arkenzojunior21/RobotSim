@@ -46,7 +46,7 @@ function surfaceTexture(surface: Surface) {
     for (let x = 0; x < 512; x++) {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0
       const i = (y * 512 + x) * 4
-      const grain = surface === "melamine" ? Math.sin(x * 0.22 + Math.sin(y * 0.018) * 2) * 8 : 0
+      const grain = surface === "melamine" ? Math.sin(x * 0.22 + Math.sin(y * 0.018) * 2) * 0.9 : 0
       image.data[i] = image.data[i + 1] = image.data[i + 2] = 237 + (state % 17) + grain
       image.data[i + 3] = 255
     }
@@ -80,7 +80,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   const ringMat = mat(surface.color, surface.roughness, 0.09)
   ringMat.map = texture
   const bandMat = mat(surface.edge, 0.63)
-  const rimMat = mat("#333633", 0.62, 0.27)
+  const rimMat = mat("#303644", 0.62, 0.27)
   scene.add(disk(radius, height, rimMat, -height / 2))
   const ringBand = new T.Mesh(new T.RingGeometry(radius - line, radius, 128), bandMat)
   const top = new T.Mesh(new T.CircleGeometry(radius - line, 128), ringMat)
@@ -145,7 +145,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   controls.rotateSpeed = 0.65
   let fit = 1
   const restoreCamera = () => {
-    camera.position.set(radius * 0.5, radius * 1.55, radius * 2.1).multiplyScalar(fit)
+    camera.position.set(radius * 1.05, radius * 1.36, radius * 2.22).multiplyScalar(fit)
     controls.target.set(0, 0, 0)
     controls.update()
   }
@@ -155,7 +155,14 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
     renderer.setSize(width, height, false)
     const aspect = width / height
     camera.aspect = aspect
-    camera.setViewOffset(width, height, 0, height * 0.065, width, height)
+    camera.setViewOffset(
+      width,
+      height,
+      width > 900 ? -width * 0.035 : 0,
+      height * (width > 900 ? 0.097 : 0.04),
+      width,
+      height,
+    )
     camera.updateProjectionMatrix()
     const spread = radius * 1.23
     const horizontal = spread * Math.max(1, aspect)
@@ -189,7 +196,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       const x = (middle.x + 1) * element.clientWidth * 0.5
       const y = (1 - Math.max(crown.y, middle.y)) * element.clientHeight * 0.5
       const gap =
-        (robot.length * element.clientWidth * 0.3) /
+        (robot.length * element.clientWidth * 0.1) /
         (cam === overhead ? overhead.right : camera.aspect * camera.position.length() * 0.355)
       tag.style.transform =
         "translate(" + Math.round(x) + "px," + Math.round(y - gap - 9) + "px) translate(-50%,-100%)"
@@ -207,6 +214,10 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
     models,
     controls,
     restoreCamera,
+    adjust(scale: number, angle: number) {
+      camera.position.applyAxisAngle(new T.Vector3(0, 1, 0), angle).multiplyScalar(scale)
+      controls.update()
+    },
     draw: (topView: boolean) => {
       if (previousView !== topView && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         renderer.domElement.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 180 })

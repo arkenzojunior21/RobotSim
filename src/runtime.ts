@@ -106,6 +106,10 @@ export function mount(
       scene.controls.enabled = !top && !locked
       refresh()
     },
+    adjust(scale: number, angle: number) {
+      scene.adjust(scale, angle)
+      refresh()
+    },
     home() {
       scene.restoreCamera()
       refresh()

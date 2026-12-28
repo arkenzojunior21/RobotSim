@@ -16,9 +16,9 @@ export function aitumega(profile: MotorProfile, index: number) {
   const rim = mat("#95999d", 0.78, 0.29),
     nickel = mat("#d7dadf", 0.86, 0.23),
     brass = mat("#ffae35", 0.42)
-  const orange = mat("#bb581c"),
-    wire = mat("#c7171f", 0.12, 0.32),
-    pack = mat("#bf1018", 0.32, 0.27)
+  const blue = mat("#518ee8"),
+    wire = mat("#374fa2", 0.12, 0.32),
+    pack = mat("#4b73bf", 0.32, 0.27)
   const grey = mat("#b5b9bf", 0.15),
     tread = mat("#9a9a99", 0.03, 0.74),
     board = mat("#17372c"),
@@ -141,7 +141,7 @@ export function aitumega(profile: MotorProfile, index: number) {
       29,
       2,
       27,
-      orange,
+      blue,
       1,
     ).rotation.x = -incline
   }

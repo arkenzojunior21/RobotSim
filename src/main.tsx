@@ -8,23 +8,24 @@ import { createRoot } from "react-dom/client"
 import {
   BookOpen,
   Box,
-  CircleDot,
+  CircleSlash,
+  Check,
+  Minus,
+  Plus,
+  RotateCw,
+  ArrowRight,
+  ChevronDown,
   Gamepad2,
-  Keyboard,
   Users,
   Bot,
-  ArrowUpRight,
   Lock,
   LockOpen,
-  Play,
   RotateCcw,
   Scan,
   Settings2,
   SlidersHorizontal,
   X,
   Trophy,
-  Crosshair,
-  ChevronRight,
 } from "lucide-react"
 import {
   classes,
@@ -44,10 +45,8 @@ import {
 import { initialStatus, type Setup, type Simulation } from "./simulation"
 import { getPads, mount, type Controller } from "./runtime"
 import "@fontsource-variable/inter/index.css"
-import "@fontsource/barlow-condensed/latin-700.css"
-import "@fontsource/barlow-condensed/latin-700-italic.css"
+import "@fontsource-variable/space-grotesk/index.css"
 import "./style.css"
-import "./race.css"
 
 function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -81,9 +80,9 @@ function App() {
   const [profiles, setProfiles] = useState(loadProfiles)
   const [setup, setSetup] = useState<Setup>({
     bot: matchMedia("(pointer: coarse)").matches ? "Easy" : undefined,
-    diameter: 77,
-    surface: "hpl",
-    profiles: [defaultProfile("500 g"), defaultProfile("500 g")],
+    diameter: 150,
+    surface: "melamine",
+    profiles: [defaultProfile("3 kg"), defaultProfile("3 kg")],
   })
   const [inspect, setInspect] = useState<(typeof classes)[number]>("3 kg")
   const [modal, show] = useState<"garage" | "help" | "pad" | number | null>(null)
@@ -178,208 +177,158 @@ function App() {
       warn(true)
     }
   }
+  const motor = setup.profiles[padEditor]
+  const garage = () => {
+    setInspect(weight)
+    show("garage")
+  }
+  const settings = () => {
+    setPadEditor(0)
+    show("pad")
+  }
+  const busy = playing || phase === "round"
   return (
     <>
       <header className="nav">
         <h1>
-          <svg viewBox="0 0 46 36" fill="currentColor">
-            <path d="M11 2h34l-5 8H16l-2 4h23l-11 20H0l5-8h16l2-4H0z" />
+          <svg viewBox="0 0 40 36" fill="currentColor">
+            <path d="M22 1H18A17 17 0 0 0 1 18v8h17v-7H9A10 10 0 0 1 19 9h3zM18 35h4a17 17 0 0 0 17-17v-8H22v7h9a10 10 0 0 1-10 10h-3z" />
           </svg>
           SUMO <em>SIM</em>
         </h1>
-        <span className="local-mark">DUEL LOKAL</span>
-        <button
-          className="garage-link"
-          disabled={playing}
-          onClick={() => {
-            setInspect("3 kg")
-            show("garage")
-          }}
-        >
-          <Box /> Garasi
-        </button>
-        <button
-          className="pad-link"
-          disabled={playing}
-          onClick={() => {
-            setPadEditor(0)
-            show("pad")
-          }}
-        >
-          <Gamepad2 />
-          Gamepad
-        </button>
-        <button onClick={() => show("help")} disabled={playing}>
-          <BookOpen /> Panduan
+        <nav>
+          <button aria-current="page" onClick={() => window.scrollTo(0, 0)}>
+            <CircleSlash />
+            Tanding
+          </button>
+          <button disabled={playing} onClick={garage}>
+            <Box />
+            Garasi
+          </button>
+          <button disabled={busy} onClick={settings}>
+            <Gamepad2 />
+            Kendali
+          </button>
+        </nav>
+        <button disabled={playing} onClick={() => show("help")}>
+          <BookOpen />
+          Panduan
         </button>
       </header>
       <main className={playing ? "in-match" : ""}>
-        <section className="arena">
-          <div className="score">
-            {players.map((_, i) => (
-              <div className={"team p" + i} key={i}>
-                <div className="identity">
-                  <strong>{names[i]}</strong>
-                  <div className="points">
-                    {[1, 2].map((n) => (
-                      <i key={n} className={score[i] >= n ? "won" : ""} />
-                    ))}
-                  </div>
+        <section className="stage">
+          <div ref={host} className="canvas" data-view={top ? "top" : "orbit"} />
+          <div className="hud">
+            <small>{playing ? "Tanding" : result ? "Hasil tanding" : "Persiapan tanding"}</small>
+            <h2>
+              Duel
+              <br />
+              {setup.bot ? "bot" : "lokal"}
+            </h2>
+            <div className="score">
+              {names.map((name, i) => (
+                <div className={"team p" + i} key={i}>
+                  <strong>{name}</strong>
+                  <b>{score[i]}</b>
                 </div>
-                <b>{score[i]}</b>
+              ))}
+              <div className="clock">
+                <small>RONDE {rounds + (result ? 0 : 1)}</small>
+                <b>{time === 60 ? "01:00" : "00:" + String(time).padStart(2, "0")}</b>
               </div>
-            ))}
-            <div className="clock">
-              <small>RONDE {rounds + (result ? 0 : 1)}</small>
-              <b>{time === 60 ? "01:00" : "00:" + String(time).padStart(2, "0")}</b>
             </div>
           </div>
-          <div className="stage">
-            <div ref={host} className="canvas" data-view={top ? "top" : "orbit"} />
-            <div className="tools">
-              <div className="tabs">
-                <button onClick={() => setTop(false)} aria-pressed={!top}>
-                  <Box />
-                  3D
-                </button>
-                <button onClick={() => setTop(true)} aria-pressed={top}>
-                  <Scan />
-                  Atas
-                </button>
-              </div>
-              {!top && (
-                <>
-                  <button
-                    aria-label={locked ? "Buka kamera" : "Kunci kamera"}
-                    title={locked ? "Buka kamera" : "Kunci kamera"}
-                    aria-pressed={locked}
-                    onClick={() => setLock(!locked)}
-                  >
-                    {locked ? <Lock /> : <LockOpen />}
-                  </button>
-                  <button
-                    aria-label="Atur ulang kamera"
-                    title="Atur ulang kamera"
-                    disabled={locked}
-                    onClick={() => engine.current?.home()}
-                  >
-                    <Crosshair />
-                  </button>
-                </>
+          <div className="tools">
+            <button onClick={() => setTop(false)} aria-pressed={!top}>
+              <Box />
+              3D
+            </button>
+            <button onClick={() => setTop(true)} aria-pressed={top}>
+              <Scan />
+              Atas
+            </button>
+            <button
+              disabled={locked || top}
+              aria-label="Perkecil"
+              onClick={() => engine.current?.adjust(1.15, 0)}
+            >
+              <Minus />
+            </button>
+            <button
+              disabled={locked || top}
+              aria-label="Perbesar"
+              onClick={() => engine.current?.adjust(1 / 1.15, 0)}
+            >
+              <Plus />
+            </button>
+            <button
+              disabled={locked || top}
+              aria-label="Putar kamera"
+              onClick={() => engine.current?.adjust(1, Math.PI / 8)}
+            >
+              <RotateCw />
+            </button>
+            <button
+              aria-label={locked ? "Buka kamera" : "Kunci kamera"}
+              title={locked ? "Buka kamera" : "Kunci kamera"}
+              disabled={top}
+              aria-pressed={locked}
+              onClick={() => setLock(!locked)}
+            >
+              {locked ? <Lock /> : <LockOpen />}
+            </button>
+            <button
+              aria-label="Atur ulang kamera"
+              title="Atur ulang kamera"
+              disabled={locked || top}
+              onClick={() => engine.current?.home()}
+            >
+              <RotateCcw />
+            </button>
+          </div>
+          {playing && (
+            <div className={"touch-controls " + (setup.bot ? "solo" : "duo")}>
+              {setup.profiles.map((profile, i) =>
+                i === 1 && setup.bot ? null : (
+                  <TouchPad
+                    key={i}
+                    player={i}
+                    output={touch.current}
+                    power={profile.power / 100}
+                    slow={controls[i].binding.percent / 100}
+                  />
+                ),
               )}
             </div>
-            {playing && (
-              <div className={"touch-controls " + (setup.bot ? "solo" : "duo")}>
-                {setup.profiles.map((profile, i) =>
-                  i === 1 && setup.bot ? null : (
-                    <TouchPad
-                      key={i}
-                      player={i}
-                      output={touch.current}
-                      power={profile.power / 100}
-                      slow={controls[i].binding.percent / 100}
-                    />
-                  ),
+          )}
+          {error && <div className="overlay">Arena gagal dimuat. Periksa WebGL 2 lalu muat ulang.</div>}
+          {phase === "countdown" && (
+            <div key={status.countdown} className="count">
+              {status.countdown}
+            </div>
+          )}
+          {result && (
+            <div className="overlay" role="status">
+              <small>{final ? "HASIL PERTANDINGAN" : "HASIL RONDE " + rounds}</small>
+              <h2 className={"p" + winner}>
+                {winner !== null ? (
+                  <>
+                    <Trophy /> {names[winner]} menang
+                  </>
+                ) : (
+                  "Seri"
                 )}
-              </div>
-            )}
-            {error && <div className="overlay">Arena gagal dimuat. Periksa WebGL 2 lalu muat ulang.</div>}
-            {phase === "countdown" && (
-              <div key={status.countdown} className="count">
-                {status.countdown}
-              </div>
-            )}
-            {result && (
-              <div className="overlay" role="status">
-                <small>{final ? "HASIL PERTANDINGAN" : "HASIL RONDE " + rounds}</small>
-                <h2 className={"p" + winner}>
-                  {winner !== null ? (
-                    <>
-                      <Trophy /> {names[winner]} menang
-                    </>
-                  ) : (
-                    "Seri"
-                  )}
-                </h2>
-                {reason}
-              </div>
-            )}
-          </div>
-          <footer>
-            {!playing && (
-              <button
-                className="jump"
-                onClick={() => document.querySelector("aside")?.scrollIntoView({ block: "start" })}
-              >
-                <SlidersHorizontal />
-                Pengaturan
-              </button>
-            )}
-            <span>
-              <CircleDot />
-              {robot.name} · {weight}
-            </span>
-            {playing ? (
-              <button className="cancel-match" onClick={() => sim?.reset()}>
-                <RotateCcw />
-                Batalkan laga
-              </button>
-            ) : (
-              <button
-                className="primary"
-                disabled={!sim || error || (phase === "round" && final)}
-                onClick={() => {
-                  window.scrollTo(0, 0)
-                  sim?.start()
-                }}
-              >
-                <Play fill="currentColor" />
-                {!sim ? "Memuat arena" : final ? "Main lagi" : result ? "Ronde berikutnya" : "Mulai tanding"}
-              </button>
-            )}
-            <span>
-              {result ? (
-                <button onClick={() => sim?.reset()}>
-                  <RotateCcw />
-                  Atur ulang
-                </button>
-              ) : (
-                "Ø " + setup.diameter + " cm · " + surfaces[setup.surface].label
-              )}
-            </span>
-          </footer>
+              </h2>
+              {reason}
+            </div>
+          )}
         </section>
         <aside>
-          <div className="panel-title">
-            <h2>Persiapan</h2>
-            <span>{playing ? "Bertanding" : result ? "Hasil" : "60 dtk · 2 poin"}</span>
-          </div>
-          <fieldset disabled={playing || phase === "round"}>
-            <div className="tabs">
-              <button
-                aria-pressed={!setup.bot}
-                onClick={() => setup.bot && setSetup({ ...setup, bot: undefined })}
-              >
-                <Users /> Pemain vs Pemain
-              </button>
-              <button
-                aria-pressed={!!setup.bot}
-                onClick={() => !setup.bot && setSetup({ ...setup, bot: "Medium" })}
-              >
-                <Bot /> Pemain vs Bot
-              </button>
-            </div>
-            <div className="section-line">
-              <h3>Kelas robot</h3>
-              <button
-                onClick={() => {
-                  setInspect(weight)
-                  show("garage")
-                }}
-              >
-                Lihat 3D <ArrowUpRight />
-              </button>
-            </div>
+          <fieldset disabled={busy}>
+            <legend>Kelas robot</legend>
+            <button className="model" onClick={garage}>
+              {robot.name}
+            </button>
             <div className="robot-picker">
               {classes.map((w, i) => (
                 <button
@@ -397,18 +346,47 @@ function App() {
                 >
                   <img src={"/robot-" + i + ".png"} alt="" />
                   <b>{w}</b>
+                  {w === weight && <Check />}
                 </button>
               ))}
             </div>
-            <div className="section-line">
-              <h3>Arena</h3>
-              <small>
-                {robot.name} · {weight}
-              </small>
-            </div>
-            <label className="preset">
-              <span>Preset arena</span>
+          </fieldset>
+          <fieldset disabled={busy}>
+            <legend>Lawan</legend>
+            {setup.bot && (
               <select
+                className="level"
+                aria-label="Tingkat bot"
+                value={setup.bot}
+                onChange={(e) => setSetup({ ...setup, bot: e.target.value as Setup["bot"] })}
+              >
+                {levels.map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+              </select>
+            )}
+            <div className="tabs">
+              <button
+                aria-pressed={!setup.bot}
+                onClick={() => setup.bot && setSetup({ ...setup, bot: undefined })}
+              >
+                <Users /> Pemain vs Pemain {!setup.bot && <Check />}
+              </button>
+              <button
+                aria-pressed={!!setup.bot}
+                onClick={() => !setup.bot && setSetup({ ...setup, bot: "Medium" })}
+              >
+                <Bot /> Pemain vs Bot {setup.bot && <Check />}
+              </button>
+            </div>
+          </fieldset>
+          <fieldset disabled={busy}>
+            <legend>Arena</legend>
+            <label className="preset">
+              <CircleSlash />
+              <ChevronDown />
+              <select
+                aria-label="Preset arena"
                 value={
                   classes.find(
                     (w) => robots[w].diameter === setup.diameter && robots[w].surface === setup.surface,
@@ -429,8 +407,9 @@ function App() {
             </label>
             <div className="row">
               <label>
-                Diameter
+                Ø
                 <select
+                  aria-label="Diameter"
                   value={setup.diameter}
                   onChange={(e) =>
                     setSetup({ ...setup, diameter: Number(e.target.value) as Setup["diameter"] })
@@ -444,8 +423,8 @@ function App() {
                 </select>
               </label>
               <label>
-                Permukaan
                 <select
+                  aria-label="Permukaan"
                   value={setup.surface}
                   onChange={(e) => setSetup({ ...setup, surface: e.target.value as Surface })}
                 >
@@ -457,210 +436,198 @@ function App() {
                 </select>
               </label>
             </div>
-            {players.map((p, i) => {
-              const c = controls[i],
-                motor = setup.profiles[i]
-              return (
-                <article className={"p" + i} key={i}>
-                  <h3>
-                    {names[i]}
-                    {i === 1 && setup.bot ? (
-                      <span>Bot · {setup.bot}</span>
-                    ) : (
-                      <button
-                        className="device"
-                        onClick={() => {
-                          setPadEditor(i)
-                          show("pad")
-                        }}
-                      >
-                        {c.pad === null ? (
-                          <>
-                            <Keyboard />
-                            {p.keys}
-                          </>
-                        ) : (
-                          <>
-                            <Gamepad2 />
-                            Stik {c.pad + 1} · {c.mode}
-                          </>
-                        )}
-                        <ChevronRight />
-                      </button>
-                    )}
-                  </h3>
-                  {i === 1 && setup.bot && (
-                    <div className="tabs levels">
-                      {levels.map((level) => (
-                        <button
-                          key={level}
-                          aria-pressed={setup.bot === level}
-                          onClick={() => setSetup({ ...setup, bot: level })}
-                        >
-                          {level}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="motor">
-                    <select
-                      aria-label={"Profil motor " + names[i]}
-                      value={motor.id}
-                      onChange={(e) =>
-                        changeProfile(
-                          i,
-                          e.target.value === "reference"
-                            ? referenceProfile(weight)
-                            : (profiles.find((m) => m.id === e.target.value) ?? defaultProfile(weight)),
-                        )
-                      }
-                    >
-                      <option value="default">Torsi tinggi · {defaultProfile(weight).torque} kgf·cm</option>
-                      <option value="reference">Acuan · {robot.torque} kgf·cm</option>
-                      {profiles
-                        .filter((m) => m.weight === weight)
-                        .map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name}
-                          </option>
-                        ))}
-                    </select>
-                    <button
-                      aria-label={"Atur motor " + names[i]}
-                      title="Atur motor"
-                      onClick={() => {
-                        show(i)
-                        edit(motor)
-                      }}
-                    >
-                      <Settings2 />
-                    </button>
-                  </div>
-                </article>
-              )
-            })}
           </fieldset>
-          {phase === "round" ? (
-            <button onClick={() => sim?.reset()}>
-              Ubah pengaturan dan reset skor <ChevronRight />
+          <div className="launch">
+            {playing ? (
+              <button className="cancel-match" onClick={() => sim?.reset()}>
+                <RotateCcw />
+                Batalkan laga
+              </button>
+            ) : (
+              <button
+                className="primary"
+                disabled={!sim || error || (phase === "round" && final)}
+                onClick={() => {
+                  window.scrollTo(0, 0)
+                  sim?.start()
+                }}
+              >
+                {!sim ? "Memuat arena" : final ? "Main lagi" : result ? "Ronde berikutnya" : "Mulai tanding"}{" "}
+                <ArrowRight />
+              </button>
+            )}
+
+            {result ? (
+              <button onClick={() => sim?.reset()}>
+                <RotateCcw />
+                Atur ulang
+              </button>
+            ) : (
+              !playing && (
+                <button onClick={settings}>
+                  <SlidersHorizontal /> Kendali &amp; motor
+                </button>
+              )
+            )}
+          </div>
+          {!playing && (
+            <button className="help" aria-label="Bantuan" onClick={() => show("help")}>
+              ?
             </button>
-          ) : (
-            <p className="hint">
-              <Gamepad2 />
-              {pads.length ? pads.length + " gamepad terhubung" : "Tekan tombol stik untuk menghubungkan"}
-            </p>
           )}
-          <button className="jump back" onClick={() => window.scrollTo(0, 0)}>
-            Kembali ke arena
-          </button>
         </aside>
-      </main>
+      </main>{" "}
       {modal === "pad" && (
-        <Modal title="Pengaturan gamepad" close={close}>
+        <Modal title="Kendali & motor" close={close}>
           <div className="tabs">
-            {players.map((p, i) => (
+            {players.map((_, i) => (
               <button
                 key={i}
-                disabled={!!setup.bot && i === 1}
+
                 aria-pressed={padEditor === i}
                 onClick={() => setPadEditor(i)}
               >
-                {p.name}
+                {names[i]}
               </button>
             ))}
           </div>
-          <label>
-            Perangkat
+          <h3>Profil motor</h3>
+          <div className="motor">
             <select
-              value={active.pad ?? ""}
-              onChange={(e) => update(padEditor, { pad: e.target.value === "" ? null : +e.target.value })}
+              aria-label={"Profil motor " + names[padEditor]}
+              value={motor.id}
+              onChange={(e) =>
+                changeProfile(
+                  padEditor,
+                  e.target.value === "reference"
+                    ? referenceProfile(weight)
+                    : (profiles.find((m) => m.id === e.target.value) ?? defaultProfile(weight)),
+                )
+              }
             >
-              <option value="">Keyboard</option>
-              {pads.map((p) => (
-                <option
-                  key={p.index}
-                  value={p.index}
-                  disabled={controls[1 - padEditor].pad === p.index && !setup.bot}
-                >
-                  {p.index + 1} · {p.id}
-                </option>
-              ))}
+              <option value="default">Torsi tinggi · {defaultProfile(weight).torque} kgf·cm</option>
+              <option value="reference">Acuan · {robot.torque} kgf·cm</option>
+              {profiles
+                .filter((m) => m.weight === weight)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
             </select>
-          </label>
-          {!pads.length && <p>Hubungkan stik, lalu tekan salah satu tombolnya.</p>}
-          <label>
-            Mode stik
-            <select
-              value={active.mode}
-              onChange={(e) => update(padEditor, { mode: e.target.value as Controller["mode"] })}
+            <button
+              aria-label={"Atur motor " + names[padEditor]}
+              title="Atur motor"
+              onClick={() => {
+                show(padEditor)
+                edit(motor)
+              }}
             >
-              {modes.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </label>
-          {active.mode === "Custom" && (
-            <div className="custom">
+              <Settings2 />
+            </button>
+          </div>
+
+          {setup.bot && padEditor === 1 ? (
+            <button className="primary" onClick={close}>
+              Selesai
+            </button>
+          ) : (
+            <>
+              <p>{players[padEditor].keys}</p>
               <label>
-                Zona mati {Math.round(active.deadzone * 100)}%
-                <input
-                  type="range"
-                  min=".02"
-                  max=".5"
-                  step=".01"
-                  value={active.deadzone}
-                  onChange={(e) => update(padEditor, { deadzone: +e.target.value })}
-                />
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={active.invert}
-                  onChange={(e) => update(padEditor, { invert: e.target.checked })}
-                />{" "}
-                Balik gas
-              </label>
-            </div>
-          )}
-          <div className="fields">
-            {actions(active.mode).map((k) => (
-              <label key={k}>
-                {labels[k]}
+                Perangkat
                 <select
-                  value={active.binding[k]}
-                  onChange={(e) => changeBinding(bind(active.mode, active.binding, k, +e.target.value))}
+                  value={active.pad ?? ""}
+                  onChange={(e) => update(padEditor, { pad: e.target.value === "" ? null : +e.target.value })}
                 >
-                  {choices(k).map((name, j) => (
-                    <option key={j} value={j}>
-                      {name}
+                  <option value="">Keyboard</option>
+                  {pads.map((p) => (
+                    <option
+                      key={p.index}
+                      value={p.index}
+                      disabled={controls[1 - padEditor].pad === p.index && !setup.bot}
+                    >
+                      {p.index + 1} · {p.id}
                     </option>
                   ))}
                 </select>
               </label>
-            ))}
-          </div>
-          <label>
-            Daya pelan · {active.binding.percent}% dari daya normal
-            <input
-              type="range"
-              min="5"
-              max="90"
-              step="5"
-              value={active.binding.percent}
-              onChange={(e) => changeBinding({ ...active.binding, percent: +e.target.value })}
-            />
-          </label>
-          <p>
-            Tahan {buttons[active.binding.slow]} untuk bergerak pelan, termasuk saat berbelok. Lepas untuk
-            kembali normal. Tombol yang sama akan bertukar fungsi.
-          </p>
-          {storageError && <p>Setelan hanya berlaku sampai halaman dimuat ulang.</p>}
-          <div className="row">
-            <button onClick={() => changeBinding(forMode(active.mode))}>Pulihkan bawaan</button>
-            <button className="primary" onClick={close}>
-              Selesai
-            </button>
-          </div>
+              {!pads.length && <p>Hubungkan stik, lalu tekan salah satu tombolnya.</p>}
+              <label>
+                Mode stik
+                <select
+                  value={active.mode}
+                  onChange={(e) => update(padEditor, { mode: e.target.value as Controller["mode"] })}
+                >
+                  {modes.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+              {active.mode === "Custom" && (
+                <div className="custom">
+                  <label>
+                    Zona mati {Math.round(active.deadzone * 100)}%
+                    <input
+                      type="range"
+                      min=".02"
+                      max=".5"
+                      step=".01"
+                      value={active.deadzone}
+                      onChange={(e) => update(padEditor, { deadzone: +e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={active.invert}
+                      onChange={(e) => update(padEditor, { invert: e.target.checked })}
+                    />{" "}
+                    Balik gas
+                  </label>
+                </div>
+              )}
+              <div className="fields">
+                {actions(active.mode).map((k) => (
+                  <label key={k}>
+                    {labels[k]}
+                    <select
+                      value={active.binding[k]}
+                      onChange={(e) => changeBinding(bind(active.mode, active.binding, k, +e.target.value))}
+                    >
+                      {choices(k).map((name, j) => (
+                        <option key={j} value={j}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <label>
+                Daya pelan · {active.binding.percent}% dari daya normal
+                <input
+                  type="range"
+                  min="5"
+                  max="90"
+                  step="5"
+                  value={active.binding.percent}
+                  onChange={(e) => changeBinding({ ...active.binding, percent: +e.target.value })}
+                />
+              </label>
+              <p>
+                Tahan {buttons[active.binding.slow]} untuk bergerak pelan, termasuk saat berbelok. Lepas untuk
+                kembali normal. Tombol yang sama akan bertukar fungsi.
+              </p>
+              {storageError && <p>Setelan hanya berlaku sampai halaman dimuat ulang.</p>}
+              <div className="row">
+                <button onClick={() => changeBinding(forMode(active.mode))}>Pulihkan bawaan</button>
+                <button className="primary" onClick={close}>
+                  Selesai
+                </button>
+              </div>
+            </>
+          )}
         </Modal>
       )}
       {modal === "garage" && (
@@ -698,7 +665,7 @@ function App() {
           </p>
           <h3>Stik PS4 / PS3 · Setelan awal</h3>
           <p>
-            Setelan awal memakai L1 untuk pelan dan R1 untuk boost. Ubah tombol di menu Gamepad. Stik PS3
+            Setelan awal memakai L1 untuk pelan dan R1 untuk boost. Ubah tombol di menu Kendali. Stik PS3
             mungkin perlu driver. Keyboard tetap aktif.
           </p>
           {modes.map((m) => (
@@ -714,7 +681,7 @@ function App() {
         </Modal>
       )}
       {typeof modal === "number" && draft && (
-        <Modal title={"Motor · " + players[modal].name} close={close}>
+        <Modal title={"Motor · " + names[modal]} close={close}>
           <form
             onSubmit={(e) => {
               e.preventDefault()

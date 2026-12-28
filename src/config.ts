@@ -14,7 +14,7 @@ export const modesHelp: Record<Mode, string> = {
 export const surfaces = {
   hpl: { label: "HPL hitam", color: "#282b2b", edge: "#e6e3db", roughness: .68, grip: .80 },
   acrylic: { label: "Akrilik", color: "#525458", edge: "#eae8e0", roughness: .24, grip: .67 },
-  melamine: { label: "Melamin", color: "#d7d5cf", edge: "#171a18", roughness: .45, grip: .74 },
+  melamine: { label: "Melamin", color: "#363f4e", edge: "#ffffff", roughness: .45, grip: .74 },
 } as const
 export type Surface = keyof typeof surfaces
 
@@ -69,6 +69,6 @@ export function loadProfiles(): MotorProfile[] {
 }
 
 export const players = [
-  { name: "Pemain 1", color: "#f16239", keys: "W A S D · Shift kiri" },
-  { name: "Pemain 2", color: "#52b9d1", keys: "Tombol panah · Shift kanan" },
+  { name: "Pemain 1", color: "#a7baff", keys: "W A S D · Shift kiri" },
+  { name: "Pemain 2", color: "#e6cdf7", keys: "Tombol panah · Shift kanan" },
 ] as const
