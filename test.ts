@@ -74,3 +74,16 @@ for (const bot of levels)
     )
     sim.dispose()
   }
+
+function sprint(surface: Surface, rpm: number, frames: number) {
+  const sim = new Simulation({ profiles: [{ ...p, rpm }, p], diameter: 150, surface }, () => {})
+  sim.start()
+  while (sim.status.phase === "countdown") sim.tick([idle, idle])
+  for (let frame = 0; frame < frames; frame++) sim.tick([[-1, -1], idle])
+  const speed = -sim.bots[0].body.linvel().x
+  sim.dispose()
+  return speed
+}
+assert.ok(sprint("hpl", 1500, 8) > sprint("acrylic", 1500, 8))
+assert.ok(sprint("hpl", 500, 48) > sprint("hpl", 200, 48))
+console.log("Passed: bot pursuit and recovery, surface traction and custom RPM")

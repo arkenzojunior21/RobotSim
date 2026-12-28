@@ -1,0 +1,117 @@
+import { createScene } from "./scene"
+import { keyboardDrive, keyboardLayouts, padDrive, type Drive } from "./input"
+import { initPhysics, Simulation, stepTime, type Setup, type MatchStatus } from "./simulation"
+import type { Mode } from "./config"
+
+export interface Controller {
+  mode: Mode
+  deadzone: number
+  invert: boolean
+  pad: number | null
+}
+export const getPads = () =>
+  Array.from(navigator.getGamepads?.() ?? []).filter((p): p is Gamepad => !!p?.connected)
+
+export function mount(
+  host: HTMLDivElement,
+  setup: Setup,
+  controllers: { current: Controller[] },
+  publish: (s: MatchStatus) => void,
+  ready: (s: Simulation) => void,
+  fail: () => void,
+) {
+  const scene = createScene(host, setup)
+  const keys = new Set<string>()
+  const onKey = (event: KeyboardEvent) => {
+    if (!keyboardLayouts.flat().some((key) => key === event.code)) return
+    if (event.type === "keyup") keys.delete(event.code)
+    else if (sim?.status.phase === "running" || sim?.status.phase === "countdown") {
+      event.preventDefault()
+      keys.add(event.code)
+    }
+  }
+  const blur = () => keys.clear()
+  window.addEventListener("keydown", onKey)
+  window.addEventListener("keyup", onKey)
+  window.addEventListener("blur", blur)
+  let sim: Simulation | undefined
+  let closed = false
+  let overhead = false
+  let last = performance.now(),
+    elapsed = 0,
+    frame = 0
+  let dirty = true
+  const refresh = () => {
+    dirty = true
+  }
+  scene.controls.addEventListener("change", refresh)
+  const resize = new ResizeObserver(refresh)
+  resize.observe(host)
+  initPhysics()
+    .then(() => {
+      if (closed) return
+      sim = new Simulation(setup, (state) => {
+        refresh()
+        publish(state)
+      })
+      ready(sim)
+      refresh()
+    })
+    .catch(fail)
+  function animate(now: number) {
+    frame = requestAnimationFrame(animate)
+    const delta = Math.min(0.1, (now - last) / 1000)
+    last = now
+    if (!sim) return
+    if (sim.status.phase !== "ready" && sim.status.phase !== "finished") {
+      const pads = getPads()
+      const read = (i: number): Drive => {
+        const power = setup.profiles[i].power / 100
+        const keyboard = keyboardDrive(keys, i, power)
+        const c = controllers.current[i]
+        const pad = pads.find((p) => p.index === c.pad)
+        return pad && !keyboard.some(Boolean) ? padDrive(pad, c.mode, power, c.deadzone, c.invert) : keyboard
+      }
+      const input = [read(0), read(1)] as const
+      elapsed += delta
+      while (elapsed >= stepTime) {
+        sim.tick(input)
+        elapsed -= stepTime
+      }
+      dirty = true
+    }
+    if (!dirty) return
+    dirty = false
+    sim.bots.forEach((bot, i) => {
+      const model = scene.models[i]
+      model.group.position.copy(bot.body.translation())
+      model.group.quaternion.copy(bot.body.rotation())
+      model.wheels.forEach((wheels, side) =>
+        wheels.forEach((wheel) => (wheel.rotation.x = -bot.wheelAngles[side])),
+      )
+    })
+    scene.draw(overhead)
+  }
+  frame = requestAnimationFrame(animate)
+  return {
+    view(top: boolean, locked: boolean) {
+      overhead = top
+      scene.controls.enabled = !top && !locked
+      refresh()
+    },
+    home() {
+      scene.restoreCamera()
+      refresh()
+    },
+    dispose() {
+      closed = true
+      cancelAnimationFrame(frame)
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("keyup", onKey)
+      window.removeEventListener("blur", blur)
+      resize.disconnect()
+      scene.dispose()
+      sim?.dispose()
+    },
+  }
+}
