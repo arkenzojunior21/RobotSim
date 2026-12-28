@@ -71,7 +71,14 @@ export function Garage({ profile }: { profile: MotorProfile }) {
       cam.position
         .copy(orbit.target)
         .add(
-          (kilo ? new T.Vector3(-0.76, 0.81, -1) : new T.Vector3(-0.97, 0.235, -0.49))
+          (kilo
+            ? new T.Vector3(-0.76, 0.81, -1)
+            : new T.Vector3(
+                -0.97,
+                profile.weight === "500 g" ? 0.83 : 0.235,
+                profile.weight === "500 g" ? -0.68 : -0.49,
+              )
+          )
             .normalize()
             .multiplyScalar(size * (kilo && variant ? 3.32 : 2.92) * Math.max(1, 1.33 / cam.aspect)),
         )

@@ -85,7 +85,7 @@ h1 {
   font: 700 28px var(--display);
   letter-spacing: -1.6px;
 }
-h1 svg {
+h1 img {
   width: 39px;
   height: 35px;
   margin-right: 11px;
@@ -693,7 +693,7 @@ dialog .studio button:not(.primary) {
   h1 {
     font-size: 20px;
   }
-  h1 svg {
+  h1 img {
     width: 26px;
     margin-right: 5px;
   }
@@ -804,7 +804,7 @@ dialog .studio button:not(.primary) {
     font-size: 17px;
     letter-spacing: -1px;
   }
-  h1 svg {
+  h1 img {
     width: 22px;
   }
   aside {
@@ -1023,7 +1023,7 @@ dialog .studio button:not(.primary) {
   }
 }
 @media (max-width: 360px) {
-  h1 svg {
+  h1 img {
     display: none;
   }
   .nav nav {

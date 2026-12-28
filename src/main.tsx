@@ -191,9 +191,7 @@ function App() {
     <>
       <header className="nav">
         <h1>
-          <svg viewBox="0 0 40 36" fill="currentColor">
-            <path d="M22 1H18A17 17 0 0 0 1 18v8h17v-7H9A10 10 0 0 1 19 9h3zM18 35h4a17 17 0 0 0 17-17v-8H22v7h9a10 10 0 0 1-10 10h-3z" />
-          </svg>
+          <img src="/sumo.svg" alt="" />
           SUMO <em>SIM</em>
         </h1>
         <nav>

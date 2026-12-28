@@ -18,9 +18,8 @@ export function robotModel(profile: MotorProfile, index: number) {
   const black = material("#101115", 0.24, 0.62)
   const silver = material("#c6ccd3", 0.76, 0.28)
   const steel = material("#9299a4", 0.8, 0.25)
-  const red = material("#bb2123")
   const team = material(players[index].color)
-  const rubber = material(mini ? "#962331" : "#16171a", 0.05, 0.87)
+  const rubber = material(mini ? "#bc5125" : "#16171a", 0.05, 0.76)
   const add = (
     geo: T.BufferGeometry,
     m: T.Material,
@@ -62,14 +61,14 @@ export function robotModel(profile: MotorProfile, index: number) {
         (add(new T.CylinderGeometry(radius, radius, width, 40), m, offset * sign, 0, 0, wheel).rotation.z =
           Math.PI / 2)
       cylinder(r, tire, 0, rubber)
-      cylinder(r * 0.79, 0.001, tire / 2, black)
-      cylinder(r * 0.62, 0.001, tire / 2 + 0.0006, mini ? silver : shell)
+      cylinder(r * (mini ? 0.74 : 0.79), 0.001, tire / 2, black)
+      cylinder(r * (mini ? 0.67 : 0.62), 0.001, tire / 2 + 0.0006, mini ? silver : shell)
       cylinder(r * 0.16, 0.002, tire / 2 + 0.001, steel)
       for (let j = 0; j < (mini ? 3 : 6); j++) {
         const a = (j * 2 * Math.PI) / (mini ? 3 : 6)
         add(
           screw,
-          black,
+          mini ? steel : black,
           sign * (tire / 2 + 0.0013),
           r * 0.42 * Math.cos(a),
           r * 0.42 * Math.sin(a),
@@ -98,27 +97,16 @@ export function robotModel(profile: MotorProfile, index: number) {
     panel.rotation.x = -Math.atan2(y1 - y0, z1 - z0)
     return panel
   }
-  const lip = plate(0.0024, -l * 0.5, h * 0.232, -l * 0.34, steel)
-  plate(h * 0.232, -l * 0.34, h * 0.828, -l * 0.092, sheet)
-  const holes = 2
-
-  for (let i = 0; i < holes; i++)
-    add(
-      new T.CylinderGeometry(w * 0.022, w * 0.022, 0.0005, 16),
-      black,
-      w * (i / (holes - 1) - 0.5) * 0.63,
-      0.0011,
-      0,
-      lip,
-    )
+  plate(0.0018, -l * 0.5, h * 0.232, -l * 0.34, black)
+  plate(h * 0.232, -l * 0.34, h * 0.828, -l * 0.092, shell)
   block(0, h * 0.22, l * 0.161, w - 2 * tire, h * 0.24, l * 0.6, black)
   for (const sign of [-1, 1]) {
     // Triangular side cheeks behind the inclined metal sheet.
     const cheek = new T.Shape()
     cheek.moveTo(-l * 0.34, h * 0.232)
     cheek.lineTo(-l * 0.092, h * 0.828)
-    cheek.lineTo(l * 0.102, h * 0.828)
-    cheek.lineTo(l * 0.102, h * 0.092)
+    cheek.lineTo(wheelZ[0] - r - 0.001, h * 0.828)
+    cheek.lineTo(wheelZ[0] - r - 0.001, h * 0.092)
     cheek.lineTo(-l * 0.31, h * 0.092)
     cheek.closePath()
     const wall = add(
@@ -132,30 +120,29 @@ export function robotModel(profile: MotorProfile, index: number) {
   }
   {
     block(0, h * 0.445, l * 0.19, w - 2 * tire, h * 0.72, l * 0.57, shell)
-    block(0, h * 0.47, l * 0.006, w * 0.975, h * 0.71, l * 0.194, shell)
-    block(0, h * 0.805, l * 0.19, w * 0.983, h * 0.066, l * 0.566, shell, 0.001)
-    block(0, h * 0.85, l * 0.182, w * 0.443, h * 0.066, l * 0.527, shell, 0.001)
+    block(0, h * 0.45, -0.002, w - 0.002, h * 0.72, 0.014, shell, 0.001)
+    const deck = Math.max(h * 0.83, 2 * r + 0.001)
+    block(0, deck - 0.001, l * 0.19, w - 2 * tire, 0.002, l * 0.566, black, 0.0006)
+    block(0, deck + 0.001, l * 0.153, w - 2 * tire - 0.004, 0.002, l * 0.47, sheet, 0.0007)
     for (const side of [-1, 1]) {
-      block(w * 0.315 * side, h * 0.886, l * 0.406, w * 0.112, h * 0.038, l * 0.187, shell).rotation.x = -0.51
-      for (const z of [0.005, 0.405]) bolt(side * w * 0.442, h * 0.843, l * z)
+      block(side * (w / 2 - tire), deck + 0.001, l * 0.19, 0.004, 0.004, l * 0.57, black, 0.0006)
+      for (const z of [-0.034, 0.33]) bolt(side * w * 0.25, deck + 0.0025, l * z)
     }
-    block(-w * 0.335, h * 0.856, l * 0.072, w * 0.131, h * 0.04, l * 0.2, black)
-    block(-w * 0.335, h * 0.89, l * 0.072, w * 0.101, h * 0.067, l * 0.147, red, 0.001).rotation.x = 0.26
+    block(0, deck + 0.002, l * 0.39, w - 2 * tire, 0.004, 0.003, black)
     const display = material("#ffffff", 0, 0.5)
     display.map = paint(192, 72, (ctx) => {
-      ctx.fillStyle = "#200908"
+      ctx.fillStyle = "#17181a"
       ctx.fillRect(0, 0, 192, 72)
-      ctx.font = "bold 62px monospace"
-      ctx.fillStyle = "#ff4b37"
-      ctx.fillText("12.0", 14, 58)
+      ctx.fillStyle = "#adb1b2"
+      for (const x of [13, 71, 129]) {
+        for (const y of [6, 33, 60]) ctx.fillRect(x + 4, y, 34, 5)
+        for (const dx of [0, 37]) for (const y of [11, 38]) ctx.fillRect(x + dx, y, 5, 21)
+        ctx.fillRect(x + 46, 60, 5, 5)
+      }
     })
-    display.emissiveMap = display.map
-    display.emissive.set("#ff6742")
-    const meter = add(new T.PlaneGeometry(l * 0.238, w * 0.084), display, w * 0.336, h * 0.844, l * 0.135)
-    meter.rotation.order = "YXZ"
+    const meter = add(new T.PlaneGeometry(w * 0.287, l * 0.11), display, 0, deck + 0.0021, l * 0.135)
     meter.rotation.x = -Math.PI / 2
-    meter.rotation.y = Math.PI / 2
-    block(0, h * 0.891, l * 0.374, w * 0.41, 0.001, l * 0.053, team)
+    meter.rotation.z = Math.PI
     block(0, h * 0.54, l * 0.479, w * 0.49, h * 0.081, 0.001, team)
   }
   return { group, wheels }
