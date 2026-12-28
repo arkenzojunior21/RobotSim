@@ -238,6 +238,37 @@ export class Simulation {
     this.onChange(this.status)
   }
 
+  // Resolve the leading-edge impact before the thin lips interlock. Apply
+  // paired impulses along the ramp normal, bounded by the closing speed.
+  private bladeContact(upper: Bot, lower: Bot) {
+    const a = upper.body,
+      b = lower.body
+    const qa = new Quaternion().copy(a.rotation()),
+      qb = new Quaternion().copy(b.rotation())
+    const forward = new Vector3(0, 0, -1).applyQuaternion(qa)
+    const back = new Vector3(0, 0, 1).applyQuaternion(qb)
+    if (forward.dot(back) < 0.65) return false
+    const point = new Vector3(0, 0.001, -upper.shape.length / 2).applyQuaternion(qa).add(a.translation())
+    const local = point.clone().sub(b.translation()).applyQuaternion(qb.clone().invert())
+    const depth = local.z + lower.shape.length / 2
+    if (depth < 0 || depth > lower.shape.length * 0.2 || Math.abs(local.x) > lower.shape.width * 0.49)
+      return false
+    const gap = local.y - (0.0025 + depth * lipSlope)
+    if (gap < -0.001 || gap > 0.004) return false
+    const velocity = new Vector3().copy(a.velocityAtPoint(point)).sub(b.velocityAtPoint(point))
+    const speed = velocity.dot(back)
+    if (speed < 0.28) return false
+    // No lift across open air. Allow at most one step of approach plus contact tolerance.
+    const rise = velocity.dot(new Vector3(0, 1, 0).applyQuaternion(qb))
+    if (gap > 0.001 + stepTime * (speed * lipSlope - rise)) return false
+    const normal = new Vector3(0, 1, -0.65).normalize().applyQuaternion(qb)
+    const reduced = 1 / (1 / upper.shape.mass + 1 / lower.shape.mass)
+    const impulse = normal.multiplyScalar(Math.max(0, -velocity.dot(normal)) * reduced * 0.55)
+    a.applyImpulseAtPoint(impulse, point, true)
+    b.applyImpulseAtPoint(impulse.negate(), point, true)
+    return true
+  }
+
   private drive(bot: Bot, command: Drive) {
     const { body, shape, profile } = bot
     body.resetForces(true)
@@ -274,7 +305,7 @@ export class Simulation {
         let visualSpeed = duty * freeSpeed
         const withinRing = Math.hypot(contact.x, contact.z) <= this.safeRadius
         const surfaceY = withinRing ? 0 : -ringHeight[this.setup.diameter]
-        if (upright > 0.25 && Math.abs(contact.y - surfaceY) < 0.018) {
+        if (upright > 0.25 && Math.abs(contact.y - surfaceY) < 0.005) {
           // Dampen small impacts even at zero throttle. Cap passive resistance per
           // side so continuous thrust can still overcome rolling and lateral drag.
           const motorForce = clamp(duty - speed / freeSpeed) * stallForce
@@ -332,6 +363,8 @@ export class Simulation {
         this.publish({ phase: "finished" })
       return
     }
+    const [a, b] = this.bots
+    if (!this.bladeContact(a, b)) this.bladeContact(b, a)
     this.drive(this.bots[0], commands[0])
     this.drive(this.bots[1], this.think?.(this) ?? commands[1])
     this.world.step()
