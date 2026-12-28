@@ -59,6 +59,18 @@ export function layout(profile: MotorProfile) {
   }
 }
 
+// The 500 g blade is a closed wedge. Use the same Z/Y outline for rendering and contact.
+export function miniBlade(length: number, height: number) {
+  const joint = -0.18 * length
+  const sole = 0.001
+  return [
+    [-length / 2, sole],
+    [joint, sole],
+    [joint, height * 0.83],
+    [-length / 2, sole + 0.0015], // Flat contact face for opposing blades.
+  ] as const
+}
+
 export function wedgeVertices(length: number, width: number, bodyBottom: number, height: number) {
   const tip = -length / 2
   const back = -0.092 * length
@@ -176,7 +188,9 @@ export class Simulation {
               -0.01,
             ]),
           )
-        : wedgeVertices(l, w, b, h),
+        : profile.weight === "500 g"
+          ? new Float32Array([-w / 2, w / 2].flatMap((x) => miniBlade(l, h).flatMap(([z, y]) => [x, y, z])))
+          : wedgeVertices(l, w, b, h),
     )
     if (heavy) {
       const panel = (x: number, y: number, z: number, dx: number, dy: number, dz: number, angle = 0) => {

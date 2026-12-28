@@ -3,7 +3,7 @@ import { aitumega } from "./aitumega"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 import { players, type MotorProfile } from "./config"
-import { layout } from "./simulation"
+import { layout, miniBlade } from "./simulation"
 import { paint } from "./venue"
 
 export function robotModel(profile: MotorProfile, index: number) {
@@ -91,36 +91,16 @@ export function robotModel(profile: MotorProfile, index: number) {
       ctx.fillRect(0, y, 256, 1)
     }
   })
-  // Two folded metal faces share the same break line as the front shoe.
-  const plate = (y0: number, z0: number, y1: number, z1: number, metal: T.Material) => {
-    const panel = block(0, (y0 + y1) / 2, (z0 + z1) / 2, w, 0.0018, Math.hypot(y1 - y0, z1 - z0), metal)
-    panel.rotation.x = -Math.atan2(y1 - y0, z1 - z0)
-    return panel
-  }
-  plate(0.0018, -l * 0.5, h * 0.232, -l * 0.34, black)
-  plate(h * 0.232, -l * 0.34, h * 0.828, -l * 0.092, shell)
-  block(0, h * 0.22, l * 0.161, w - 2 * tire, h * 0.24, l * 0.6, black)
-  for (const sign of [-1, 1]) {
-    // Triangular side cheeks behind the inclined metal sheet.
-    const cheek = new T.Shape()
-    cheek.moveTo(-l * 0.34, h * 0.232)
-    cheek.lineTo(-l * 0.092, h * 0.828)
-    cheek.lineTo(wheelZ[0] - r - 0.001, h * 0.828)
-    cheek.lineTo(wheelZ[0] - r - 0.001, h * 0.092)
-    cheek.lineTo(-l * 0.31, h * 0.092)
-    cheek.closePath()
-    const wall = add(
-      new T.ExtrudeGeometry(cheek, { depth: 0.002, bevelEnabled: false }),
-      black,
-      sign * (w * 0.5 - 0.002) + 0.001,
-      0,
-      0,
-    )
-    wall.rotation.y = -Math.PI / 2
-  }
+  const outline = miniBlade(l, h)
+  const blade = new T.Shape(outline.map(([z, y]) => new T.Vector2(z, y)))
+  const wedge = add(new T.ExtrudeGeometry(blade, { depth: w, bevelEnabled: false }), shell, w / 2, 0, 0)
+  wedge.rotation.y = -Math.PI / 2
+  const [[, sole], [joint], [, top]] = outline
+  const rear = wheelZ[0] - r - 0.001
+  block(0, (top + sole) / 2 - 0.00005, (rear + joint) / 2, w, top - sole - 0.0001, rear - joint, black)
   {
     block(0, h * 0.445, l * 0.19, w - 2 * tire, h * 0.72, l * 0.57, shell)
-    block(0, h * 0.45, -0.002, w - 0.002, h * 0.72, 0.014, shell, 0.001)
+
     const deck = Math.max(h * 0.83, 2 * r + 0.001)
     block(0, deck - 0.001, l * 0.19, w - 2 * tire, 0.002, l * 0.566, black, 0.0006)
     block(0, deck + 0.001, l * 0.153, w - 2 * tire - 0.004, 0.002, l * 0.47, sheet, 0.0007)
