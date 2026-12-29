@@ -1217,16 +1217,18 @@ function App() {
       )}
       {modal === "help" && soccer && (
         <Modal title="Panduan Soccer" close={close}>
-          <h3>Harpastum Arena · 2 vs 2</h3>
+          <h3>Harpastum Arena · 1 vs 1 dan 2 vs 2</h3>
           <p>
-            P1 merah menyerang ke kanan dan P2 biru ke kiri pada kamera Atas. Robot mulai membelakangi bola.
-            Putar dulu, lalu kejar bola bersama rekan bot.
+            Biru (P1 dan P3) menyerang ke kanan dan ungu (P2 dan P4) ke kiri pada kamera Atas. Robot mulai
+            membelakangi bola. Putar dulu, lalu kejar bola. Untuk main online, buat room dan bagikan kodenya.
+            Host memulai pertandingan. Slot kosong atau pemain yang keluar digantikan bot.
           </p>
           <h3>Kendali</h3>
           <p>
-            P1 memakai WASD dan Spasi, P2 memakai tombol panah dan Enter. Pada stik, gunakan analog kiri untuk
-            gas, analog kanan untuk belok, kotak untuk menendang dan R1 untuk boost. Di HP gunakan tombol
-            Tendang.
+            Online memakai WASD dan Spasi atau kontrol sentuh. Lokal memakai WASD dan Spasi untuk P1, panah
+            dan Enter untuk P2, IJKL dan U untuk P3, TFGH dan R untuk P4. Layar sentuh lokal mendukung dua
+            pemain. Stik tambahan mengendalikan P3 dan P4. Pada stik, gunakan analog kiri untuk gas, analog
+            kanan untuk belok, kotak untuk menendang dan R1 untuk boost. Di HP gunakan tombol Tendang.
           </p>
           <p>
             Dekati bola dari belakang dan arahkan bagian depan robot ke gawang. Hanya bola yang sepenuhnya

@@ -6,12 +6,12 @@ RobotSim adalah simulator robot 3D berbasis web untuk Sumo dan Soccer. Pengguna 
 
 ## Fase 2 — Soccer RC
 
-- Beranda menyediakan pilihan Sumo dan Soccer. Pertahankan jalur Sumo, profil lokal, akses online dan kontrol yang sudah digunakan. Soccer dimainkan lokal selama satu periode tiga menit. Dalam mode Berdua tiap pemain mengendalikan satu robot bersama satu rekan bot. Mode Solo menghadapi dua bot dengan satu rekan bot.
+- Beranda menyediakan pilihan Sumo dan Soccer. Pertahankan jalur Sumo, profil lokal, akses online dan kontrol yang sudah digunakan. Soccer dimainkan lokal atau online selama satu periode tiga menit.
 - Harpastum Arena berukuran 3 × 1,75 m dengan permukaan hijau polos. Kontak dimodelkan sebagai banner di atas tripleks 8 mm. Gawang tengah selebar 35 cm, tinggi 20 cm dan kedalaman 15 cm. Bola berdiameter 65 mm. Pertahankan garis, zona sudut dan zona putih 30 × 30 cm tanpa ornamen atau logo pihak lain.
 - Model orisinal berukuran sekitar 18 × 19,1 × 15,4 cm, massa 1,2 kg, nominal 12 V, dua motor roda dan satu aktuator penendang. Ceruk depan sedalam 24 mm. Gerak dan putaran dihitung pada bidang lapangan. Tidak ada penguncian bola, lintasan udara, simulasi baterai atau klaim pengukuran motor.
-- Empat robot memulai pertandingan di sudut masing-masing dengan punggung menghadap bola. Tendang hanya saat bola berada dekat bagian depan. Bola memantul di batas dan tiang. Gol memerlukan seluruh bola melintasi garis di dalam mulut gawang. Setelah gol, kembalikan semua robot ke sudut dan bola ke tengah lalu lakukan hitung mundur.
+- Dua atau empat robot memulai pertandingan di sudut masing-masing dengan punggung menghadap bola. Tendang hanya saat bola berada dekat bagian depan. Bola memantul di batas dan tiang. Gol memerlukan seluruh bola melintasi garis di dalam mulut gawang. Setelah gol, kembalikan semua robot ke sudut dan bola ke tengah lalu lakukan hitung mundur.
 - Perebutan buntu kedua tim lebih dari lima detik memicu restart dari zona putih dengan waktu tetap berjalan. Simulator juga memulihkan bola yang macet di dinding selama enam detik. Skor tertinggi menang dan skor sama berakhir seri. Turnamen multi-babak, penalti serta wasit manual di luar cakupan pertandingan lokal ini.
-- Kontrol mendukung keyboard, dua gamepad, layar sentuh, kamera Orbit dan Atas. Tes meliputi posisi awal, tendangan, tiang, garis gol, perebutan, pengulangan, timer, hasil, dan regresi Sumo.
+- Kontrol mendukung keyboard, hingga empat gamepad, layar sentuh, kamera Orbit dan Atas. Tes meliputi posisi awal, tendangan, tiang, garis gol, perebutan, pengulangan, timer, hasil, dan regresi Sumo.
 - Acuan berupa [panduan Harpastum Arena](https://drive.google.com/file/d/1Xbo9-ok1FDju9UriERNBfJHt2232KesQ/view) halaman 6–10 dan 14–18, [gambar teknis](https://drive.google.com/file/d/1Y64VaCI5aZrgKosoNni-AhkeNvNoE-NR/view), serta foto dan video yang diberikan pengguna. Robot bukan replika produk.
 
 ## Fase 1 — Sumo
@@ -127,3 +127,8 @@ Versi pertama berjalan secara lokal di browser dengan TypeScript, React, Vite, T
 - [Motor pembanding Pololu 25D HP 20,4:1](https://www.pololu.com/product/3203)
 - [Panduan Technocorner UGM 2026](https://drive.google.com/file/d/1pOryJATt_KN2CzsNrEdwie28dFrn4tIW/view), [panduan BARONAS ITS 2025](https://id.scribd.com/document/846563105/GUIDEBOOK-SUMO-docx), dan [panduan JRC XIV](https://drive.google.com/file/d/1WOPTvLWW1MCFt1cAV5vNsR5leVR9AjMX/view)
 - Cuplikan JRC XIV yang ditinjau [50:05](https://www.youtube.com/watch?v=o1cloDU0iBA&t=3005s), [3:50:13](https://www.youtube.com/watch?v=o1cloDU0iBA&t=13813s), dan [4:20:03](https://www.youtube.com/watch?v=o1cloDU0iBA&t=15603s).
+
+## Soccer multipemain
+- Format 1 vs 1 menggunakan dua robot aktif. Format 2 vs 2 mendukung empat pemain lokal atau empat perangkat online. P1 dan P3 biru di kiri, P2 dan P4 ungu di kanan.
+- Host menjalankan fisika, skor, jeda dan waktu. Tamu mengirim kendali sendiri melalui WebRTC. Slot kosong diisi bot, termasuk ketika tamu terputus. Kode berlaku selama host membuka room. Jaringan yang memblokir WebRTC dapat menggagalkan koneksi.
+- Layar sentuh lokal mendukung dua pemain. Gunakan stik atau keyboard untuk pemain tambahan. Model Soccer mengacu pada foto rangka terbuka dengan dua roda, tiang, pemandu depan dan elektronik terbuka. Dimensi visual merupakan perkiraan.

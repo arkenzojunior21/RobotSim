@@ -33,12 +33,12 @@
   font-size: 12px;
 }
 .football-score b {
-  background: #d5373c;
+  background: #2356c4;
   padding: 5px 14px;
   font: 700 26px var(--display);
 }
 .football-score b:last-of-type {
-  background: #2356c4;
+  background: #7835c2;
 }
 .football-score time {
   padding: 0 18px;
@@ -233,4 +233,52 @@
   .football-label {
     font-size: 8px;
   }
+}
+
+.football-modes {
+  margin-top: 7px;
+}
+.football-modes button {
+  padding: 0 5px;
+  font-size: 13px;
+  gap: 4px;
+}
+.football-modes.seats button {
+  min-height: 32px;
+  font-size: 12px;
+}
+.join-soc {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.join-soc input {
+  width: 60%;
+  height: 36px;
+  padding: 6px;
+  color: #162344;
+  background: white;
+  border: 1px solid var(--line);
+}
+.football aside .soccer-code {
+  letter-spacing: 1px;
+  user-select: text;
+  background: #e3eaff;
+  padding: 4px 6px;
+  display: inline-flex;
+  font: 700 14px monospace;
+}
+.football .pause {
+  min-width: 42px;
+  width: auto;
+  padding-inline: 8px;
+}
+@media (max-width: 1100px) {
+  .football-modes svg {
+    display: none;
+  }
+}
+
+.football aside .inspect-robot button {
+  display: inline-flex;
 }

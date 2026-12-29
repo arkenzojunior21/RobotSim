@@ -46,7 +46,16 @@ export class SoccerGame {
   timer = 0
   scorer = -1
   paused = false
-  solo = true
+  count = 4
+  humans = 1
+  localSlot = 0
+  configure(count: number, humans: number) {
+    this.humans = humans
+    if (this.count === count) return
+    this.count = count
+    this.robots.forEach((b, i) => b.setEnabled(i < count))
+    this.place(false)
+  }
   cooldown = [0, 0, 0, 0]
   private contest = 0
   private trapped = 0
@@ -112,8 +121,7 @@ export class SoccerGame {
       b.setAngvel(zero, true)
     }
   }
-  start(solo: boolean) {
-    this.solo = solo
+  start() {
     this.paused = false
     this.score = [0, 0]
     this.time = 180
@@ -227,7 +235,9 @@ export class SoccerGame {
       }
       return
     }
-    this.robots.forEach((_, i) => this.drive(i, inputs[i] ?? this.ai(i)))
+    this.robots.forEach((_, i) => {
+      if (i < this.count) this.drive(i, inputs[i] ?? this.ai(i))
+    })
     const v = this.ball.linvel(),
       speed = Math.hypot(v.x, v.z)
     const drag = Math.max(0, 1 - dt * (0.27 + 0.22 / Math.max(speed, 0.001)))

@@ -31,7 +31,7 @@ export function mount(
   let paused = false
   const keys = new Set<string>()
   const onKey = (event: KeyboardEvent) => {
-    if (!keyboardLayouts.flat().some((key) => key === event.code)) return
+    if (!keyboardLayouts.slice(0, 2).flat().some((key) => key === event.code)) return
     if (event.type === "keyup") keys.delete(event.code)
     else if (!paused && (sim?.status.phase === "running" || sim?.status.phase === "countdown")) {
       event.preventDefault()

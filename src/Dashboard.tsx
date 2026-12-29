@@ -122,14 +122,14 @@ export function Dashboard({
             Kuasai <br />
             arena<span>.</span>
           </h2>
-          <p>Dorong lawan keluar ring di Sumo atau cetak gol bersama rekan di Soccer 2 vs 2.</p>
+          <p>Dorong lawan keluar ring di Sumo atau cetak gol di Soccer 1 vs 1 atau 2 vs 2.</p>
           <div className="hero-buttons">
             <button className="primary enter" onClick={() => enter(weight)}>
               Main Sumo
               <ArrowRight />
             </button>
             <button className="soccer-enter" onClick={() => location.hash="soccer"}>
-              Soccer 2 vs 2 <ArrowRight/>
+              Soccer <ArrowRight/>
             </button>
           </div>
           <button className="practice-enter" onClick={()=>practice(weight)}><Play/>Latihan bot diam</button>
@@ -238,9 +238,9 @@ export function Dashboard({
           </article>
           <article>
             <b>03</b>
-            <h3>Soccer 2 vs 2</h3>
+            <h3>Soccer 1v1 & 2v2</h3>
             <p>
-              Di Harpastum Arena, temukan celah bersama bot rekanmu. Cetak gol sebanyak mungkin dalam
+              Di Harpastum Arena, main lokal atau online dengan maksimal empat pemain. Cetak gol sebanyak mungkin dalam
               tiga menit sebelum waktu habis.
             </p>
           </article>

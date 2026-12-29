@@ -7,7 +7,7 @@ const g = new SoccerGame()
 const neutral = [rest, rest, rest, rest]
 const { x, z, radius: r, mouth } = pitch
 function start() {
-  g.start(false)
+  g.start()
   for (let n = 0; n < 360; n++) g.tick(neutral)
   assert.equal(g.phase, "live")
 }
@@ -86,12 +86,12 @@ g.paused = true
 const paused = g.time
 g.tick(neutral)
 assert.equal(g.time, paused)
-g.start(true)
+g.start()
 assert.deepEqual(g.score, [0, 0])
 assert.equal(g.paused, false)
 g.dispose()
 const solo = new SoccerGame()
-solo.start(true)
+solo.start()
 for (let n = 0; n < 42000 && solo.phase !== "finished"; n++) solo.tick([rest])
 assert.equal(solo.phase, "finished")
 assert.ok(solo.score[0] + solo.score[1] > 0)
@@ -100,3 +100,22 @@ console.log(
   solo.score,
 )
 solo.dispose()
+
+const duel = new SoccerGame()
+duel.configure(2, 3)
+duel.start()
+for (let i = 0; i < 600; i++) duel.tick([rest])
+assert.equal(duel.robots[2].isEnabled(), false)
+assert.equal(duel.robots[3].isEnabled(), false)
+assert.ok(duel.robots[1].translation().x < 1)
+duel.ball.setTranslation({ x: 1.54, y: 0, z: 0 }, true)
+duel.tick([rest, rest])
+assert.equal(duel.score[0], 1)
+duel.configure(4, 15)
+duel.start()
+for (let i = 0; i < 395; i++) duel.tick(duel.robots.map(() => ({ drive: [-1, -1], kick: false })))
+assert.ok(duel.robots.every((b) => b.isEnabled() && Math.abs(b.translation().x) < 1.24))
+assert.deepEqual(keyboardDrive(new Set(["KeyI"]), 2, 1), [1, 1])
+assert.deepEqual(keyboardDrive(new Set(["KeyG"]), 3, 1), [-1, -1])
+duel.dispose()
+console.log("Soccer 1v1, bot, goals, reactivation and four human controls passed")

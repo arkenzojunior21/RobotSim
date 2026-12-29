@@ -1,0 +1,188 @@
+import type { Peer, DataConnection } from "peerjs"
+import { heading, rest, type Command, type SoccerGame } from "./soccer"
+
+const prefix = "robotsim-soccer-v1-"
+function frame(g: SoccerGame, slot: number) {
+  return {
+    slot,
+    count: g.count,
+    humans: g.humans,
+    phase: g.phase,
+    paused: g.paused,
+    score: g.score,
+    time: g.time,
+    timer: g.timer,
+    scorer: g.scorer,
+    poses: [g.ball, ...g.robots].map((b) => {
+      const p = b.translation(),
+        v = b.linvel()
+      return [p.x, p.z, heading(b), v.x, v.z, b.angvel().y]
+    }),
+  }
+}
+type Frame = ReturnType<typeof frame>
+function valid(f: Frame) {
+  return (
+    f &&
+    [2, 4].includes(f.count) &&
+    Number.isInteger(f.slot) &&
+    f.slot > 0 &&
+    f.slot < f.count &&
+    Number.isInteger(f.humans) &&
+    (f.humans & 1) === 1 &&
+    (f.humans & (1 << f.slot)) !== 0 &&
+    f.humans > 0 &&
+    f.humans < 1 << f.count &&
+    ["ready", "countdown", "live", "goal", "restart", "finished"].includes(f.phase) &&
+    typeof f.paused === "boolean" &&
+    [f.time, f.timer, f.scorer].every(Number.isFinite) &&
+    [-1, 0, 1].includes(f.scorer) &&
+    Array.isArray(f.score) &&
+    f.score.length === 2 &&
+    f.score.every(Number.isFinite) &&
+    Array.isArray(f.poses) &&
+    f.poses.length === 5 &&
+    f.poses.every(
+      (a) => Array.isArray(a) && a.length === 6 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 1000),
+    )
+  )
+}
+function apply(g: SoccerGame, f: Frame) {
+  g.configure(f.count, f.humans)
+  g.localSlot = f.slot
+  g.phase = f.phase
+  g.paused = f.paused
+  g.time = f.time
+  g.timer = f.timer
+  g.score = f.score
+  g.scorer = f.scorer
+  ;[g.ball, ...g.robots].forEach((b, i) => {
+    const [x, z, a, vx, vz, w] = f.poses[i]
+    b.setTranslation({ x, y: 0, z }, true)
+    b.setRotation({ x: 0, y: -Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }, true)
+    b.setLinvel({ x: vx, y: 0, z: vz }, true)
+    b.setAngvel({ x: 0, y: w, z: 0 }, true)
+  })
+}
+// Only the host simulates physics. Each connection owns one input, never a pose or score.
+export class SoccerRoom {
+  private peer?: Peer
+  private guests = new Map<number, DataConnection>()
+  private uplink?: DataConnection
+  private inputs = new Map<number, { cmd: Command; seen: number }>()
+  private closed = false
+  private last = 0
+  private timeout = 0
+  private seen = performance.now()
+  connected = false
+  constructor(
+    readonly host: boolean,
+    readonly code: string,
+    private game: SoccerGame,
+    private update: () => void,
+    private fail: (s: string) => void,
+  ) {}
+  async open() {
+    const error = (s = "Room tidak terhubung. Periksa kode dan jaringan.") => {
+      if (!this.closed) this.fail(s)
+    }
+    this.timeout = window.setTimeout(() => error(), 18000)
+    try {
+      const { Peer } = await import("peerjs")
+      if (this.closed) return
+      const peer = (this.peer = this.host ? new Peer(prefix + this.code) : new Peer())
+      peer.on("error", (e) => {
+        if (!this.host || !this.connected)
+          error(e.type === "unavailable-id" ? "Kode sudah terpakai. Buat room lagi." : undefined)
+      })
+      peer.on("connection", (c) => {
+        if (!this.host) {
+          c.close()
+          return
+        }
+        c.on("open", () => {
+          const slot = [1, 2, 3].find((i) => i < this.game.count && !this.guests.has(i))
+          if (slot === undefined || this.game.phase !== "ready") {
+            c.send("full")
+            window.setTimeout(() => c.close(), 300)
+            return
+          }
+          this.guests.set(slot, c)
+          this.game.humans |= 1 << slot
+          this.update()
+          const remove = () => {
+            if (this.closed || this.guests.get(slot) !== c) return
+            this.guests.delete(slot)
+            this.inputs.delete(slot)
+            this.game.humans &= ~(1 << slot)
+            this.update()
+          }
+          c.on("close", remove)
+          c.on("error", remove)
+          c.on("data", (d) => {
+            if (this.closed || this.guests.get(slot) !== c || !Array.isArray(d) || d.length !== 3) return
+            const [l, r, k] = d
+            if (![l, r].every((n) => Number.isFinite(n) && Math.abs(n) <= 1) || typeof k !== "boolean") return
+            this.inputs.set(slot, { cmd: { drive: [l, r], kick: k }, seen: performance.now() })
+          })
+        })
+      })
+      peer.on("open", () => {
+        if (this.host) {
+          this.connected = true
+          clearTimeout(this.timeout)
+          this.update()
+          return
+        }
+        const c = (this.uplink = peer.connect(prefix + this.code, { reliable: true }))
+        c.on("error", () => error())
+        c.on("close", () => error("Host menutup room."))
+        c.on("data", (data) => {
+          if (this.closed) return
+          if (data === "full") {
+            error("Room penuh atau pertandingan sudah dimulai.")
+            return
+          }
+          const f = data as Frame
+          if (!valid(f)) return
+          clearTimeout(this.timeout)
+          this.seen = performance.now()
+          const change =
+            !this.connected ||
+            this.game.humans !== f.humans ||
+            this.game.phase !== f.phase ||
+            this.game.paused !== f.paused
+          this.connected = true
+          apply(this.game, f)
+          if (change) this.update()
+        })
+      })
+    } catch {
+      error()
+    }
+  }
+  command(slot: number) {
+    if (!this.guests.has(slot)) return undefined
+    const input = this.inputs.get(slot)
+    return input && performance.now() - input.seen < 350 ? input.cmd : rest
+  }
+  sync(cmd: Command) {
+    if (!this.connected || this.closed) return
+    const now = performance.now()
+    if (!this.host && now - this.seen > 15000) {
+      this.fail("Koneksi host terputus.")
+      return
+    }
+    if (now - this.last < (this.game.phase === "ready" ? 180 : 30) && !cmd.kick) return
+    this.last = now
+    if (this.host) {
+      for (const [i, c] of this.guests)
+        if (c.open && c.dataChannel.bufferedAmount < 16384) c.send(frame(this.game, i))
+    } else if (this.uplink?.open) this.uplink.send([...cmd.drive, cmd.kick])
+  }
+  close() {
+    this.closed = true
+    clearTimeout(this.timeout)
+    this.peer?.destroy()
+  }
+}

@@ -1,8 +1,8 @@
 # RobotSim
 
-Simulator robot Sumo dan Soccer 2 vs 2 di browser. Gunakan Node.js 22.12+ dan browser dengan WebGL 2.
+Simulator robot Sumo dan Soccer 1 vs 1 dan 2 vs 2 di browser. Gunakan Node.js 22.12+ dan browser dengan WebGL 2.
 
-Pilih Sumo (`#tanding`) atau Soccer (`#soccer`). Soccer memakai satu periode tiga menit, dimainkan lokal secara solo atau berdua dengan rekan bot. P1 memakai WASD dan Spasi, P2 memakai tombol panah dan Enter. Gunakan kotak pada stik atau Tendang di HP. Robot membelakangi bola saat mulai, jadi putar lebih dulu. Lihat [PRD](PRD.md) untuk aturan dan batas model fisika.
+Pilih Sumo (`#tanding`) atau Soccer (`#soccer`). Soccer memakai satu periode tiga menit, dengan 1–4 pemain lokal atau online. Buka [Soccer](https://robotsim-arena.vercel.app/#soccer), pilih format, buat room dan bagikan kode sebelum mulai. Slot kosong diisi bot. P1 memakai WASD dan Spasi, P2 memakai panah dan Enter, P3 IJKL dan U, P4 TFGH dan R. Pemain online memakai kendali P1 di perangkat masing-masing. Gunakan kotak pada stik atau Tendang di HP. Robot membelakangi bola saat mulai, jadi putar lebih dulu. Lihat [PRD](PRD.md) untuk aturan dan batas model fisika.
 
 ```sh
 npm ci

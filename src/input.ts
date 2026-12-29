@@ -7,6 +7,8 @@ export const clamp = (n: number, min = -1, max = 1) => Math.max(min, Math.min(ma
 export const keyboardLayouts = [
   ["KeyW", "KeyS", "KeyA", "KeyD", "ShiftLeft"],
   ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftRight"],
+  ["KeyI", "KeyK", "KeyJ", "KeyL", "KeyO"],
+  ["KeyT", "KeyG", "KeyF", "KeyH", "KeyY"],
 ] as const
 
 export function mix(

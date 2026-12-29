@@ -1,11 +1,25 @@
 import { useEffect, useState, useRef, type ReactNode } from "react"
-import { ArrowRight, Box, Scan, Lock, LockOpen, RotateCcw, Pause, Play, Users, Bot } from "lucide-react"
+import {
+  ArrowRight,
+  Box,
+  Scan,
+  Lock,
+  LockOpen,
+  RotateCcw,
+  Pause,
+  Play,
+  Users,
+  Bot,
+  Globe,
+} from "lucide-react"
 import { type Drive, keyboardDrive, padDrive, keyboardLayouts } from "./input"
 import { TouchPad } from "./TouchPad"
 import { getPads, type Controller } from "./runtime"
 import { initPhysics } from "./simulation"
 import { SoccerGame, dt, type Command } from "./soccer"
 import { soccerScene } from "./soccerScene"
+import { SoccerRoom } from "./soccerRoom"
+import { newCode } from "./online"
 import "./soccer.css"
 
 function snapshot(g: SoccerGame) {
@@ -32,8 +46,17 @@ export function Soccer({
     scene = useRef<ReturnType<typeof soccerScene> | null>(null)
   const liveControls = useRef(controls)
   liveControls.current = controls
-  const [solo, setSolo] = useState(true),
-    [top, setTop] = useState(false),
+  const [count, setCount] = useState(4),
+    [players, setPlayers] = useState(1)
+  const network = useRef<SoccerRoom | null>(null)
+  const [online, setOnline] = useState(false),
+    [code, setCode] = useState(""),
+    [message, setMessage] = useState("")
+  const [, refresh] = useState(0)
+  const room = network.current
+  const guest = !!room && !room.host
+  const solo = online || players === 1
+  const [top, setTop] = useState(false),
     [locked, setLock] = useState(false)
   const [error, fail] = useState(false)
   const [, publish] = useState("")
@@ -41,10 +64,11 @@ export function Soccer({
       [0, 0],
       [0, 0],
     ]),
-    kick = useRef([false, false])
+    kick = useRef([false, false, false, false])
   const keys = useRef(new Set<string>())
   function pause() {
     const g = match.current
+    if (network.current && !network.current.host) return
     if (!g || g.phase === "ready" || g.phase === "finished") return
     keys.current.clear()
     kick.current.fill(false)
@@ -67,23 +91,27 @@ export function Soccer({
         return
       }
       if (g.paused) return
-      const index = ["Space", "Enter"].indexOf(e.code)
+      const index = ["Space", "Enter", "KeyU", "KeyR"].indexOf(e.code)
       if (index !== -1 || keyboardLayouts.flat().some((k) => k === e.code)) {
         e.preventDefault()
         keys.current.add(e.code)
         if (index !== -1 && !e.repeat) {
-          const slot = g.solo
-            ? 0
-            : liveControls.current[index].pad !== null && liveControls.current[1 - index].pad === null
-              ? 1 - index
-              : index
+          const slot =
+            index >= 2
+              ? index
+              : network.current || g.humans === 1
+                ? 0
+                : liveControls.current[index].pad !== null && liveControls.current[1 - index].pad === null
+                  ? 1 - index
+                  : index
           kick.current[slot] = true
         }
       }
     }
     const blur = () => {
       keys.current.clear()
-      if (match.current && !match.current.paused) pause()
+      kick.current.fill(false)
+      if (!network.current && match.current && !match.current.paused) pause()
     }
     window.addEventListener("keydown", key)
     window.addEventListener("keyup", key)
@@ -103,29 +131,50 @@ export function Soccer({
           const delta = Math.min(0.08, (now - previous) / 1000)
           previous = now
           const playing = !g.paused && g.phase !== "ready" && g.phase !== "finished"
+          const net = network.current
+          const remote = net && !net.host
+          let local: Command = { drive: [0, 0], kick: false }
           if (playing) {
             const pads = getPads()
-            const commands: Command[] = liveControls.current.slice(0, g.solo ? 1 : 2).map((c, i) => {
-              const pad = pads.find((p) => p.index === c.pad)
-              const other = 1 - i
-              const singleKeyboard = g.solo || liveControls.current[other].pad !== null
+            const controls = liveControls.current
+            const extras = pads.filter((p) => !controls.some((c) => c.pad === p.index))
+            const commands = g.robots.map((_, i) => {
+              if (i >= g.count) return undefined
+              if (net && i > 0) return net.command(i)
+              if (!(g.humans & (1 << i))) return undefined
+              const c = controls[i]
+              const pad = c ? pads.find((p) => p.index === c.pad) : extras[i - 2]
               const kb = keyboardDrive(keys.current, i, 0.83, "soccer")
               const keyboard =
-                singleKeyboard && !kb.some(Boolean) ? keyboardDrive(keys.current, other, 0.83, "soccer") : kb
-              const drive = touch.current[i].some(Boolean)
+                i < 2 && (net || g.humans === 1 || controls[1 - i].pad !== null) && !kb.some(Boolean)
+                  ? keyboardDrive(keys.current, 1 - i, 0.83, "soccer")
+                  : kb
+              const drive = touch.current[i]?.some(Boolean)
                 ? touch.current[i]
                 : pad
-                  ? padDrive(pad, c.mode, 0.83, c.deadzone, c.invert, c.binding, "soccer")
+                  ? padDrive(
+                      pad,
+                      c?.mode ?? "Analog",
+                      0.83,
+                      c?.deadzone ?? 0.12,
+                      c?.invert ?? false,
+                      c?.binding,
+                      "soccer",
+                    )
                   : keyboard
               return { drive, kick: !!pad?.buttons[2]?.pressed || kick.current[i] }
             })
-            elapsed += delta
-            while (elapsed >= dt) {
-              g.tick(commands)
-              elapsed -= dt
-              kick.current.fill(false)
-            }
+            local = commands[0]!
+            if (!remote) {
+              elapsed += delta
+              while (elapsed >= dt) {
+                g.tick(commands)
+                elapsed -= dt
+                kick.current.fill(false)
+              }
+            } else kick.current.fill(false)
           }
+          net?.sync(local)
           const state = snapshot(g)
           if (state !== last) {
             publish(state)
@@ -139,6 +188,8 @@ export function Soccer({
         if (!closed) fail(true)
       })
     return () => {
+      network.current?.close()
+      network.current = null
       closed = true
       cancelAnimationFrame(frame)
       scene.current?.dispose()
@@ -156,17 +207,46 @@ export function Soccer({
   useEffect(() => {
     scene.current?.setView(top, locked)
   }, [top, locked, g])
+  const size = g?.count ?? count
+  const format = size === 2 ? "1 vs 1" : "2 vs 2"
   useEffect(() => {
-    if (g && ready) {
-      g.solo = solo
-      scene.current?.setView(top, locked)
+    if (!g || !ready || network.current) return
+    g.configure(count, online ? 1 : (1 << players) - 1)
+    scene.current?.setView(top, locked)
+    refresh((v) => v + 1)
+  }, [count, players, g, ready, online, top, locked, room])
+  function leave(reason = "") {
+    network.current?.close()
+    network.current = null
+    if (g) {
+      g.localSlot = 0
+      setup()
     }
-  }, [solo, g, ready, top, locked])
+    setMessage(reason)
+    refresh((v) => v + 1)
+  }
+  function connect(host: boolean) {
+    if (!g || network.current) return
+    setMessage("")
+    const session = new SoccerRoom(
+      host,
+      host ? newCode() : code,
+      g,
+      () => {
+        refresh((v) => v + 1)
+        scene.current?.draw(0.001)
+      },
+      leave,
+    )
+    network.current = session
+    refresh((v) => v + 1)
+    void session.open()
+  }
   function start() {
     if (!g) return
     keys.current.clear()
     kick.current.fill(false)
-    g.start(solo)
+    g.start()
     publish(snapshot(g))
     window.scrollTo(0, 0)
   }
@@ -180,31 +260,42 @@ export function Soccer({
     publish(snapshot(g))
     scene.current?.setView(top, locked)
   }
-  const names = ["Merah", "Biru"]
+  const names = ["Biru", "Ungu"]
   const time = Math.ceil(g?.time ?? 180)
   return (
     <main className={"football " + (ready ? "football-ready" : "in-match")}>
       <section className="stage">
         <div className="canvas" ref={host} />
         <div className="football-score">
-          <strong>Merah</strong>
+          <strong>Biru</strong>
           <b>{g?.score[0] ?? 0}</b>
           <time>
             {String(Math.floor(time / 60)).padStart(2, "0")}:{String(time % 60).padStart(2, "0")}
           </time>
           <b>{g?.score[1] ?? 0}</b>
-          <strong>Biru</strong>
+          <strong>Ungu</strong>
         </div>
         <div className="stage-actions">
-          {!ready && !finished && (
-            <button className="pause" data-options="true" aria-label="Jeda" onClick={pause}>
-              <Pause />
+          {!ready && !finished && !g?.paused && (
+            <button
+              className="pause"
+              data-options="true"
+              aria-label={guest ? "Keluar room" : "Jeda"}
+              onClick={guest ? () => leave() : pause}
+            >
+              {guest ? "Keluar" : <Pause />}
             </button>
           )}
           {fullButton}
         </div>
         <div className="tools">
-          <button aria-pressed={!top} onClick={() => setTop(false)}>
+          <button
+            aria-pressed={!top}
+            onClick={() => {
+              setTop(false)
+              scene.current?.reset()
+            }}
+          >
             <Box />
             Orbit
           </button>
@@ -237,6 +328,7 @@ export function Soccer({
                 <TouchPad
                   key={i}
                   player={i}
+                  team={guest ? g.localSlot % 2 : i}
                   power={0.83}
                   slow={0.35}
                   output={touch.current}
@@ -247,7 +339,7 @@ export function Soccer({
             {g.phase !== "live" && (
               <div className="count" role="status">
                 <div>
-                  <small>Soccer · 2 vs 2</small>
+                  <small>Soccer · {format}</small>
                   <strong>
                     {g.phase === "goal"
                       ? "Gol " + names[g.scorer] + "!"
@@ -264,55 +356,171 @@ export function Soccer({
         )}
         {g && (finished || g.paused) && (
           <div className="overlay verdict" role="status">
-            <small>{finished ? "HASIL SOCCER" : "SOCCER · 2 VS 2"}</small>
+            <small>{finished ? "HASIL SOCCER" : "SOCCER · " + format}</small>
             <h2>
               {finished ? (g.winner < 0 ? "Seri" : names[g.winner] + " menang") : "Pertandingan dijeda"}
             </h2>
-            <p>Merah {g.score.join(" – ")} Biru</p>
-            <button className="primary resume" onClick={finished ? start : pause}>
-              <Play />
-              {finished ? "Main lagi" : "Lanjutkan"}
+            <p>Biru {g.score.join(" – ")} Ungu</p>
+            {guest ? (
+              <p>Menunggu host…</p>
+            ) : (
+              <button className="primary resume" onClick={finished ? start : pause}>
+                <Play />
+                {finished ? "Main lagi" : "Lanjutkan"}
+              </button>
+            )}
+            <button onClick={() => (guest ? leave() : setup())}>
+              {guest ? "Keluar room" : "Kembali ke persiapan"}
             </button>
-            <button onClick={setup}>Kembali ke persiapan</button>
           </div>
         )}
       </section>
       {ready && (
         <aside>
           <section>
-            <small>SOCCER / 2 VS 2</small>
-            <h2>Harpastum Arena</h2>
-            <p>3 × 1,75 m · 3 menit</p>
-          </section>
-          <section>
+            <small>HARPASTUM ARENA · 3 MENIT</small>
             <div className="football-modes">
-              <button aria-pressed={solo} onClick={() => setSolo(true)}>
-                <Bot />
-                Solo
-              </button>
-              <button aria-pressed={!solo} onClick={() => setSolo(false)}>
-                <Users />
-                Berdua
-              </button>
+              {[2, 4].map((n) => (
+                <button
+                  key={n}
+                  disabled={!!room}
+                  aria-pressed={size === n}
+                  onClick={() => {
+                    setCount(n)
+                    setPlayers(Math.min(n, players))
+                  }}
+                >
+                  {n / 2} vs {n / 2}
+                </button>
+              ))}
             </div>
-            <p>
-              {solo
-                ? "Kamu P1 merah, dibantu satu bot."
-                : "P1 merah dan P2 biru, masing-masing dibantu satu bot."}
+            <p className="inspect-robot">
+              Lihat robot{" "}
+              {names.map((name, i) => (
+                <button
+                  key={name}
+                  style={{ color: i ? "#7835c2" : "#2356c4", marginLeft: 8 }}
+                  onClick={() => {
+                    setTop(false)
+                    setLock(false)
+                    scene.current?.inspect(i)
+                  }}
+                >
+                  {name} ↗
+                </button>
+              ))}
             </p>
           </section>
           <section>
-            <strong>Putar robot ke tengah</strong>
+            <div className="football-modes">
+              <button
+                disabled={!!room}
+                aria-pressed={!online && solo}
+                onClick={() => {
+                  setOnline(false)
+                  setPlayers(1)
+                }}
+              >
+                <Bot />
+                Solo
+              </button>
+              <button
+                disabled={!!room}
+                aria-pressed={!online && !solo}
+                onClick={() => {
+                  setOnline(false)
+                  setPlayers(2)
+                }}
+              >
+                <Users />
+                Lokal
+              </button>
+              <button aria-pressed={online} onClick={() => setOnline(true)}>
+                <Globe />
+                Online
+              </button>
+            </div>
+            {online ? (
+              room ? (
+                <p role="status">
+                  {room.connected ? (
+                    <>
+                      <button
+                        className="soccer-code"
+                        title="Salin kode"
+                        onClick={() =>
+                          navigator.clipboard.writeText(room.code).then(
+                            () => setMessage("Kode disalin"),
+                            () => setMessage(room.code),
+                          )
+                        }
+                      >
+                        {room.code}
+                      </button>{" "}
+                      · Kamu P{g!.localSlot + 1} · {g!.humans.toString(2).split("1").length - 1}/{size}
+                    </>
+                  ) : (
+                    "Menghubungkan…"
+                  )}{" "}
+                  <button onClick={() => leave()}>Keluar</button>
+                </p>
+              ) : (
+                <div className="join-soc">
+                  <input
+                    aria-label="Kode room"
+                    value={code}
+                    placeholder="Kode room"
+                    maxLength={9}
+                    onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""))}
+                  />
+                  <button disabled={!g || code.length !== 9} onClick={() => connect(false)}>
+                    Gabung
+                  </button>
+                </div>
+              )
+            ) : !solo && size === 4 ? (
+              <div className="football-modes seats">
+                {[2, 3, 4].map((n) => (
+                  <button key={n} aria-pressed={players === n} onClick={() => setPlayers(n)}>
+                    {n} pemain
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p>
+                {solo ? "P1 melawan bot" : "P1 melawan P2"}
+                {size === 4 ? " · Rekan bot" : ""}
+              </p>
+            )}
+          </section>
+          <section>
+            <strong>
+              {online
+                ? room
+                  ? guest
+                    ? "Menunggu host"
+                    : "Bagikan kode room"
+                  : "Main dari perangkat berbeda"
+                : "Putar robot ke tengah"}
+            </strong>
             <p>
-              {matchMedia("(pointer: coarse)").matches
-                ? "Geser stik untuk bergerak. Tekan Tendang saat bola di depan."
-                : "P1 · WASD + Spasi" + (solo ? "" : " / P2 · Panah + Enter") + " · Stik □ untuk tendang"}
+              {online
+                ? message || "Slot kosong diisi bot. P1 & P3 biru, P2 & P4 ungu."
+                : solo
+                  ? "WASD + Spasi · Stik □ untuk tendang"
+                  : "P1 WASD + Spasi · P2 Panah + Enter" +
+                    (players > 2 ? " · P3 IJKL + U" : "") +
+                    (players > 3 ? " · P4 TFGH + R" : "")}
             </p>
             <button onClick={help}>Panduan Soccer ↗</button>
           </section>
           <div className="launch">
-            <button className="primary" disabled={!g || error} onClick={start}>
-              {g ? "Mulai Soccer" : "Memuat…"}
+            <button
+              className="primary"
+              disabled={!g || error || guest || (!!room && !room.connected)}
+              onClick={() => (online && !room ? connect(true) : start())}
+            >
+              {!g ? "Memuat…" : online && !room ? "Buat room" : guest ? "Menunggu…" : "Mulai Soccer"}
               <ArrowRight />
             </button>
           </div>
