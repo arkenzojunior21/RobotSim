@@ -98,9 +98,17 @@ for (const y of [-1, -0.4, 0.4, 1])
     assert.equal(combined[2], analog(0, x)[0])
     assert.ok(Math.abs(analog(y, x / 2)[2]!) < Math.abs(combined[2]!))
   }
+assert.deepEqual(analog(-0.96, 0.96), analog(-1, 1))
 // Measure a brief steering input after accelerating. Holding full steering
 // for 600 ms can complete an entire circle on the smallest robot.
-function turnResponse(weight: WeightClass, gas: number, turn: number, power: number, moving = true) {
+function turnResponse(
+  weight: WeightClass,
+  gas: number,
+  turn: number,
+  power: number,
+  moving = true,
+  priorGas = gas,
+) {
   const profile = defaultProfile(weight)
   const sim = new Simulation({ profiles: [profile, profile], diameter: 150, surface: "melamine" }, () => {})
   sim.start()
@@ -108,7 +116,7 @@ function turnResponse(weight: WeightClass, gas: number, turn: number, power: num
   const body = sim.bots[0].body
   sim.bots[1].body.setTranslation({ x: 0.5, y: 0, z: -0.45 }, true)
   body.setTranslation({ x: 0, y: body.translation().y, z: 0 }, true)
-  for (let i = 0; moving && i < 28; i++) sim.tick([analog(-gas, 0, power), idle])
+  for (let i = 0; moving && i < 28; i++) sim.tick([analog(-priorGas, 0, power), idle])
   const start = body.translation()
   let angle = 0
   for (let i = 0; i < 24; i++) {
@@ -137,7 +145,16 @@ for (const weight of classes)
         Math.round((arc * 180) / Math.PI),
         Math.round((pivot * 180) / Math.PI),
       )
-      assert.ok(turnResponse(weight, 1, turn, power, false) > 0.6)
+      const launch = turnResponse(weight, 1, turn, power, false)
+      const release = turnResponse(weight, 0, turn, power, true, 1)
+      console.log(
+        weight,
+        power,
+        "launch / release",
+        Math.round((launch * 180) / Math.PI),
+        Math.round((release * 180) / Math.PI),
+      )
+      assert.ok(launch > 0.85 * release && launch > 0.6)
       assert.ok(arc > 0.75 * pivot && arc < 1.15 * pivot && arc > 0.9)
       assert.ok(turnResponse(weight, -1, turn, power) > 0.75 * pivot)
       assert.ok(turnResponse(weight, 1, turn * 0.5, power) < arc * 0.8)

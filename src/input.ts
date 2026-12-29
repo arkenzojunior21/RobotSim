@@ -38,6 +38,17 @@ export function keyboardDrive(keys: ReadonlySet<string>, player: number, power: 
   )
 }
 
+export function padAxes(pad: Gamepad, deadzone: number, invert: boolean, map: Binding) {
+  function axis(index: number) {
+    const value = pad.axes[index] ?? 0
+    // Allow for sticks that stop slightly short of the nominal endpoint.
+    const magnitude = Math.abs(value)
+    const calibrated = magnitude > 0.8 ? 0.8 + (magnitude - 0.8) * (0.2 / 0.15) : magnitude
+    return Math.sign(value) * clamp((calibrated - deadzone) / (1 - deadzone), 0, 1)
+  }
+  return [axis(map.gas) * (invert ? 1 : -1), axis(map.steer)] as const
+}
+
 export function padDrive(
   pad: Gamepad,
   mode: Mode,
@@ -47,8 +58,6 @@ export function padDrive(
   map: Binding = forMode(mode),
 ): Drive {
   const press = (index: number) => Boolean(pad.buttons[index]?.pressed)
-  const axis = (index: number) => pad.axes[index] ?? 0
-  const proportional = (n: number) => Math.sign(n) * clamp((Math.abs(n) - deadzone) / (1 - deadzone), 0, 1)
   const limit = press(map.slow) ? (power * map.percent) / 100 : press(map.boost) ? 1 : power
   if (mode === "Motor individual") {
     return [
@@ -56,8 +65,7 @@ export function padDrive(
       press(map.rf) ? limit : press(map.rr) ? -limit : 0,
     ]
   }
-  if (mode === "Custom" || mode === "Analog")
-    return mix(proportional(-axis(map.gas)) * (invert ? -1 : 1), proportional(axis(map.steer)), limit)
+  if (mode === "Custom" || mode === "Analog") return mix(...padAxes(pad, deadzone, invert, map), limit)
   const turn = press(map.right) ? 1 : press(map.left) ? -1 : 0
   const forward = press(map.forward) ? 1 : press(map.reverse) ? -1 : 0
   return mix(forward, turn, limit)

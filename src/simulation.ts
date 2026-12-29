@@ -324,30 +324,34 @@ export class Simulation {
     const wheelGrip = (traction * shape.mass * gravity) / (2 * shape.wheelZ.length)
     // Cap each side's motor force to avoid overshooting wheel speed in a single step.
     const forceLimit = Math.min(stallForce, (shape.mass * freeSpeed) / (2 * stepTime))
-    const response = 1 - Math.exp(-stepTime / profile.response)
-    // Let the wheels gain forward traction when both sticks leave neutral
-    // together. Once rolling, steering has the same response as a pivot.
-    const throttle = command[0]
+    // Steering should respond even when both inputs start in the same tick.
+    // Keep the motor lag for throttle and brake the differential on release.
+    const lock = clamp((Math.abs(turn) - 0.35) / 0.45, 0, 1)
+    const steeringResponse = turn
+      ? 1 - Math.exp(-stepTime / (profile.response * (1 - (shape.axles === 2 ? 0.18 : 0) * lock)))
+      : 1 - Math.exp(-stepTime / Math.min(0.025, profile.response))
     const throttleFraction =
-      turn && throttle ? clamp((bot.input[0] + bot.input[1]) / (2 * throttle), 0, 1) : 1
-    const turnRequest = turn * Math.min(1, 0.18 + throttleFraction * 1.3)
-    // Brake the differential promptly when the steering stick recentres.
-    const steeringResponse = turn ? response : 1 - Math.exp(-stepTime / Math.min(0.025, profile.response))
-    bot.turn += (turnRequest - bot.turn) * steeringResponse
+      turn && command[0] ? clamp((bot.input[0] + bot.input[1]) / (2 * command[0]), 0, 1) : 1
+    // A single axle pivots readily. Bring in forward thrust quickly, then
+    // compensate for the extra arc speed as the wheels approach full duty.
+    const singleLock = shape.axles === 1 ? lock : 0
+    const forwardResponse = 1 - Math.exp(-stepTime / (profile.response * (1 - 0.55 * singleLock)))
+    const arcScale = 1 - 0.18 * singleLock * throttleFraction ** 3
+    bot.turn += (turn - bot.turn) * steeringResponse
     // Light steering on a single axle loses forward speed to tire scrub.
     // Fade the correction out at full lock, where the turn is intentionally tight.
     const correction =
       shape.axles === 1 && turn
         ? Math.sqrt(throttleFraction) *
-          Math.min(0.066, Math.abs(command[0]) * 0.43) *
+          Math.min(0.069, Math.abs(command[0]) * 0.43) *
           Math.min(1, steering * 20) *
           Math.max(0, 1 - steering * 2)
         : 0
     for (let side = 0; side < 2; side++) {
       const target = side === 0 ? command[0] : command[1]
-      bot.input[side] += (target - bot.input[side]) * response
+      bot.input[side] += (target - bot.input[side]) * forwardResponse
       const duty = bot.input[side]
-      const speedTarget = duty + (side === 0 ? bot.turn : -bot.turn) + Math.sign(duty) * correction
+      const speedTarget = duty * arcScale + (side === 0 ? bot.turn : -bot.turn) + Math.sign(duty) * correction
       let speedSum = 0
       for (const z of shape.wheelZ) {
         const contact = new Vector3((side === 0 ? -1 : 1) * shape.axleX, 0.002, z)

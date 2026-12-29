@@ -1,7 +1,7 @@
 import { MatchAudio } from "./matchAudio"
 import type { Binding } from "./bindings"
 import { createScene } from "./scene"
-import { keyboardDrive, keyboardLayouts, padDrive, type Drive } from "./input"
+import { keyboardDrive, keyboardLayouts, padAxes, padDrive, type Drive } from "./input"
 import { initPhysics, Simulation, stepTime, type Setup, type MatchStatus } from "./simulation"
 import type { Mode } from "./config"
 import type { Room } from "./online"
@@ -93,6 +93,25 @@ export function mount(
       (room || (sim.status.phase !== "ready" && sim.status.phase !== "finished"))
     ) {
       const pads = controllers ? getPads() : []
+      if (controllers && setup.bot === "Practice") {
+        const meter = host.parentElement?.querySelector(".practice-drive")
+        if (meter) {
+          const c = controllers.current[0]
+          const pad = pads.find((p) => p.index === c.pad)
+          let label = ""
+          if (pad && !touch[0]?.some(Boolean) && (c.mode === "Analog" || c.mode === "Custom")) {
+            const [gas, steer] = padAxes(pad, c.deadzone, c.invert, c.binding)
+            const percent = (n: number) => Math.round(Math.abs(n) * 100) + "%"
+            label =
+              (gas < 0 ? "Mundur " : "Gas ") +
+              percent(gas) +
+              " · " +
+              (steer < 0 ? "Kiri " : steer > 0 ? "Kanan " : "Belok ") +
+              percent(steer)
+          }
+          if (meter.textContent !== label) meter.textContent = label
+        }
+      }
       const read = (i: number): Drive => {
         if (!controllers || touch[i]?.some(Boolean)) return touch[i]
         const profile = setup.profiles[room && !room.host ? 1 : i]

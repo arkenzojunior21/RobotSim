@@ -482,6 +482,18 @@ aside select:hover:enabled {
   font-weight: 600;
   color: white;
 }
+.practice-drive:not(:empty) {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #101933da;
+  padding: 4px 12px 7px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .backup-link {
   color: var(--blue);
   font-weight: 700;

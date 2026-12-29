@@ -530,6 +530,7 @@ function App() {
               {practice ? (
                 <div className="practice-goal">
                   <Target /> Bot diam · Tanpa timer
+                  {playing && <span className="practice-drive" />}
                 </div>
               ) : (
                 <div className="score">
