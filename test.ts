@@ -1,7 +1,8 @@
 import { bladeOutline } from "./src/blade"
 import { strict as assert } from "node:assert"
-import { Simulation, initPhysics } from "./src/simulation"
-import { classes, defaultProfile, robots, diameters, surfaces, type Surface } from "./src/config"
+import { Simulation, initPhysics, stepTime } from "./src/simulation"
+import { classes, defaultProfile, robots, diameters, surfaces, type Surface, type WeightClass } from "./src/config"
+import { Quaternion, Vector3 } from "three"
 import { padDrive, keyboardDrive } from "./src/input"
 for (const weight of ["500 g", "1 kg"] as const) {
   const [toe, base, shoulder, fold, edge] = bladeOutline(weight)
@@ -67,7 +68,8 @@ const pad = {
 } as Gamepad
 assert.deepEqual(padDrive(pad, "Motor individual", 0.7, 0.1, false), [0.7, -0.7])
 assert.deepEqual(padDrive(pad, "Analog", 0.7, 0.1, false), [0.7, 0.7])
-const analog = (y: number, x: number) => padDrive({ ...pad, axes: [0, y, x] }, "Analog", 0.8, 0.12, false)
+const analog = (y: number, x: number, weight: WeightClass = "3 kg", power = 0.8) =>
+  padDrive({ ...pad, axes: [0, y, x] }, "Analog", power, 0.12, false, undefined, weight)
 for (const y of [-1, -0.4, 0.4, 1]) for (const x of [-1, 1]) {
   const [left, right] = analog(y, x)
   assert.ok(left * y < 0 && right * y < 0)
@@ -82,12 +84,44 @@ for (const weight of classes) for (const turn of [-1, 1]) {
   while (sim.status.phase === "countdown") sim.tick([idle, idle])
   const body = sim.bots[0].body
   const start = body.translation()
-  const command = analog(-1, turn)
+  const command = analog(-1, turn, weight)
   // P1 faces +X. After 0.6s it should be ahead of its start and off to the requested side.
   for (let i = 0; i < 72; i++) sim.tick([command, idle])
   const end = body.translation()
   assert.ok(end.x - start.x > 0.12 && (end.z - start.z) * turn > 0.08, weight + " steering " + turn)
   sim.dispose()
+}
+// Compare distance along the arc, not displacement along the initial heading.
+function travel(weight: WeightClass, steer: number, contact: boolean) {
+  const p = defaultProfile(weight)
+  const sim = new Simulation({ profiles: [p, p], diameter: 150, surface: "melamine" }, () => {})
+  sim.start()
+  const [a, b] = sim.bots
+  if (contact) {
+    a.body.setTranslation({ x: -a.shape.length * 1.18, y: 0.002, z: 0 }, true)
+    b.body.setTranslation({ x: 0, y: 0.002, z: 0 }, true)
+    b.body.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 110 * Math.PI / 180), true)
+  }
+  while (sim.status.phase === "countdown") sim.tick([idle, idle])
+  const command = analog(-1, steer, weight)
+  let distance = 0
+  for (let i = 0; i < 48; i++) {
+    sim.tick([command, idle])
+    const { x, z } = a.body.linvel()
+    distance += Math.hypot(x, z) * stepTime
+  }
+  if (contact) assert.ok(b.body.translation().x > 0.08, "idle opponent should move")
+  sim.dispose()
+  return distance
+}
+for (const weight of classes) {
+  const [outer, inner] = analog(-1, 1, weight, 1)
+  assert.ok(outer <= 1 && inner > 0 && inner < outer)
+  for (const contact of [false, true]) {
+    const ratio = travel(weight, 1, contact) / travel(weight, 0, contact)
+    console.log(weight, contact ? "angled push" : "free turn", ratio)
+    assert.ok(ratio > (contact ? 0.9 : 0.95) && ratio < 1.06)
+  }
 }
 assert.deepEqual(padDrive({ ...pad, axes: [0, -1, 0.09] }, "Analog", 0.7, 0.12, false), [0.7, 0.7])
 assert.deepEqual(padDrive(pad, "Tombol", 0.7, 0.1, false), [0.7, 0.7])

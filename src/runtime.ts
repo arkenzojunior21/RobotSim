@@ -86,11 +86,12 @@ export function mount(
       const pads = controllers ? getPads() : []
       const read = (i: number): Drive => {
         if (!controllers || touch[i]?.some(Boolean)) return touch[i]
-        const power = setup.profiles[room && !room.host ? 1 : i].power / 100
+        const profile = setup.profiles[room && !room.host ? 1 : i]
+        const power = profile.power / 100
         const c = controllers.current[i]
         if (c.pad !== null) {
           const pad = pads.find((p) => p.index === c.pad)
-          return pad ? padDrive(pad, c.mode, power, c.deadzone, c.invert, c.binding) : [0, 0]
+          return pad ? padDrive(pad, c.mode, power, c.deadzone, c.invert, c.binding, profile.weight) : [0, 0]
         }
         const keyboard = keyboardDrive(keys, i, power)
         const soloKeyboard = room || setup.bot || controllers.current[1 - i].pad !== null

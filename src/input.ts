@@ -1,5 +1,5 @@
 import { forMode, type Binding } from "./bindings"
-import type { Mode } from "./config"
+import type { Mode, WeightClass } from "./config"
 
 export type Drive = readonly [left: number, right: number]
 export const clamp = (n: number, min = -1, max = 1) => Math.max(min, Math.min(max, n))
@@ -30,6 +30,7 @@ export function padDrive(
   deadzone: number,
   invert: boolean,
   map: Binding = forMode(mode),
+  weight: WeightClass = "3 kg",
 ): Drive {
   const press = (index: number) => Boolean(pad.buttons[index]?.pressed)
   const axis = (index: number) => pad.axes[index] ?? 0
@@ -47,10 +48,13 @@ export function padDrive(
     const throttle = proportional(-axis(map.gas)) * (invert ? -1 : 1)
     const steer = proportional(axis(map.steer))
     if (!throttle) return mix(0, steer, limit)
-    // Reduce only the inside wheel. Even at full lock it keeps 68% of the outer wheel's speed.
-    const outer = throttle * limit
-    const inner = outer * (1 - 0.32 * Math.abs(steer))
-    return throttle * steer > 0 ? [outer, inner] : [inner, outer]
+    // Preserve average drive while steering. Single-axle robots lose more speed to skid friction.
+    const speed = throttle * limit
+    const delta = Math.abs(speed) * 0.16 * steer
+    const compensation = weight === "3 kg" ? 0 : Math.abs(delta) * 0.5
+    // At maximum power reserve wheel speed for steering without exceeding the motor limit.
+    const center = Math.sign(speed) * Math.min(Math.abs(speed) + compensation, 1 - Math.abs(delta))
+    return [center + delta, center - delta]
   }
   const turn = press(map.right) ? 1 : press(map.left) ? -1 : 0
   const forward = press(map.forward) ? 1 : press(map.reverse) ? -1 : 0
