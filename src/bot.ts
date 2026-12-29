@@ -24,6 +24,7 @@ export function opponent(level: Level, round: number) {
   let previousGap = Infinity
   return (sim: Simulation): Drive => {
     if (ticks++ % cadence[level]) return last
+    const style=sim.setup.strategy
     const [player, bot] = sim.bots
     const pos = new Vector3().copy(bot.body.translation())
     const target = new Vector3().copy(player.body.translation())
@@ -54,11 +55,12 @@ export function opponent(level: Level, round: number) {
       const velocity = player.body.linvel()
       const moving = Math.hypot(velocity.x, velocity.z) > 0.08
       const wait = easy ? (moving ? 0.85 : 1.65) : hard ? (moving ? 0.1 : 0.35) : moving ? 0.35 : 0.8
-      if (time < wait + temperament * (easy ? 0.75 : 0.32)) return (last = [0, 0])
+      const delay=style==="Agresif"?.08:style==="Bertahan"?2:style==="Balas serang"?(moving?.22:2.6):wait
+      if (time < delay + temperament * (easy ? 0.75 : 0.32)) return (last = [0, 0])
       attackStart = time
       nextPause = time + (easy ? 0.56 : 1.15) + temperament * 0.32
       if (temperament < 0.5) side *= -1
-      if (hard || (!easy && temperament > 0.5)) flankUntil = time + (hard ? 0.63 : 0.38)
+      if (style==='Serang sisi'||hard || (!easy && temperament > 0.5)) flankUntil = time + (hard ? 0.63 : 0.38)
     }
     const pursuit = time - (attackStart ?? time)
     const closing = previousGap - gap
@@ -94,7 +96,9 @@ export function opponent(level: Level, round: number) {
     } else if (!close) {
       if (hard) target.addScaledVector(player.body.linvel(), Math.min(0.16, gap * 0.38))
       // Brief direct approach, then aim just off the opponent's shoulder.
-      if (time < flankUntil && pursuit > 0.06 && gap > size * 1.35) {
+      if(style==="Bertahan"&&gap>size*2&&closing>0&&distance<radius*.6)return (last=[0,0])
+      if(style==="Balas serang" &&gap>size*1.7)target.addScaledVector(velocity,.2)
+      if (style!=="Agresif" && (time < flankUntil || (style==="Serang sisi" && pursuit<1)) && pursuit > 0.06 && gap > size * 1.35) {
         const offset = new Vector3(1, 0, 0).applyQuaternion(player.body.rotation())
         target.addScaledVector(offset, side * size * (hard ? 1.48 : 0.8))
         target.clampLength(0, radius - size * 0.7)

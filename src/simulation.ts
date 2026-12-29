@@ -27,6 +27,7 @@ export const initPhysics = () =>
     }))
 
 export interface Setup {
+  strategy?: "Adaptif" | "Agresif" | "Bertahan" | "Serang sisi" | "Balas serang"
   bot?: Level | "Practice"
   diameter: Diameter
   surface: Surface
@@ -131,12 +132,12 @@ export class Simulation {
     const heavy = shape.axles === 2
     const hull = RAPIER.ColliderDesc.cuboid(w * 0.31, (h * 0.81 - b) / 2, l * 0.285)
       .setTranslation(0, (h * 0.81 + b) / 2, l * 0.185)
-      .setMass(mass * 0.32)
+      .setMass(mass * (0.32 + profile.balance / 100))
       .setFriction(0.43)
     const colliders = [this.world.createCollider(hull, body)]
     const base = RAPIER.ColliderDesc.cuboid(w * 0.3, 0.003, l * 0.23)
       .setTranslation(0, b + 0.003, l * (heavy ? 0.05 : 0.095))
-      .setMass(mass * 0.68)
+      .setMass(mass * (0.68 - profile.balance / 100))
     colliders.push(this.world.createCollider(base, body))
     // Two convex pieces follow the fold without filling in the bend.
     if (profile.weight !== "3 kg") {
@@ -322,8 +323,9 @@ export class Simulation {
     across.normalize()
     const upright = new Vector3(0, 1, 0).applyQuaternion(q).y
     const freeOmega = (profile.rpm * Math.PI) / (30 * profile.gearing)
-    const freeSpeed = freeOmega * shape.radius
-    const stallForce = (profile.torque * kgfCmToNm * profile.gearing) / shape.radius
+    const voltage = profile.battery / 100
+    const freeSpeed = freeOmega * shape.radius * voltage
+    const stallForce = (voltage * profile.torque * kgfCmToNm * profile.gearing) / shape.radius
     const turn = command[2] ?? 0
     const driving = Math.max(Math.abs(command[0]), Math.abs(command[1]), Math.abs(turn))
     // Residual motor braking decays after the driver releases the throttle.
@@ -589,6 +591,7 @@ export class Simulation {
         Math.abs(left.thrust - right.thrust) < 1e-7 &&
         a.shape.mass === b.shape.mass &&
         a.profile.bladeAngle === b.profile.bladeAngle &&
+        a.profile.balance === b.profile.balance &&
         a.shape.radius === b.shape.radius &&
         Math.abs(a.body.userForce().x + b.body.userForce().x) < 0.01 &&
         Math.abs(a.body.userForce().z + b.body.userForce().z) < 0.01 &&

@@ -15,12 +15,12 @@ export function robotModel(profile: MotorProfile, index: number) {
   const mini = profile.weight === "500 g"
   const material = (color: string, metalness = 0.2, roughness = 0.48) =>
     new T.MeshStandardMaterial({ color, metalness, roughness })
-  const shell = material("#252529", 0.54, 0.32)
+  const shell = material(profile.paint??"#252529", 0.54, 0.32)
   const black = material("#101115", 0.24, 0.62)
   const silver = material("#c6ccd3", 0.76, 0.28)
   const steel = material("#9299a4", 0.8, 0.25)
   const team = material(players[index].color)
-  const rubber = material(mini ? "#a30824" : "#16171a", 0.05, 0.76)
+  const rubber = material(profile.tireColor??(mini ? "#a30824" : "#16171a"), 0.05, 0.76)
   const add = (
     geo: T.BufferGeometry,
     m: T.Material,
@@ -79,7 +79,7 @@ export function robotModel(profile: MotorProfile, index: number) {
     }
   }
   if (!mini) {
-    kiloBody(group, index === 1, r * 1000, wheelZ[0] * 1000, profile.bladeAngle)
+    kiloBody(group, index === 1, r * 1000, wheelZ[0] * 1000, profile.bladeAngle,profile.paint)
     return { group, wheels }
   }
 

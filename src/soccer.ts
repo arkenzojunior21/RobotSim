@@ -152,7 +152,14 @@ export class SoccerGame {
     }
     let x = b.x,
       z = b.z
-    if (support) {
+    // Cover the projected crossing when the ball is heading toward our goal.
+    const velocity = this.ball.linvel()
+    const toward = -sign * velocity.x
+    const guard = i >= 2 && this.count === 4 && sign * b.x < -0.25 && toward > 0.16 && d > 0.32
+    if (guard) {
+      x = -sign * 1.32
+      z = clamp(b.z + velocity.z * clamp((1.32 + sign * b.x) / toward, 0, 0.65), -0.28, 0.28)
+    } else if (support) {
       x = sign * clamp(b.x * sign - 0.68, -1.19, 0.55)
       z = clamp(-b.z * 0.55, -0.48, 0.48)
     } else {

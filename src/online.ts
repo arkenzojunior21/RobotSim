@@ -1,5 +1,13 @@
 import type { DataConnection, Peer } from "peerjs"
-import { classes, diameters, profileFields, surfaces, withBladeAngle, type MotorProfile } from "./config"
+import {
+  validColors,
+  classes,
+  diameters,
+  profileFields,
+  surfaces,
+  withBladeAngle,
+  type MotorProfile,
+} from "./config"
 import { validDrive, type Drive } from "./input"
 import type { MatchStatus, Setup, Simulation } from "./simulation"
 
@@ -7,6 +15,7 @@ export function validMotor(p: MotorProfile) {
   return (
     !!p &&
     classes.includes(p.weight) &&
+    validColors(p) &&
     typeof p.id === "string" &&
     p.id.length <= 64 &&
     typeof p.name === "string" &&

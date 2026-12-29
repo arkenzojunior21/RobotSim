@@ -18,3 +18,4 @@
  .in-match .tools button{min-height:40px}
  .preparation .launch p{font-size:12px}
 }
+.bot-strategy{display:flex;align-items:center;justify-content:space-between;font-size:12px;margin-top:5px}.bot-strategy select{width:64%;height:33px}.fields input[type=color]{padding:2px;width:100%;height:36px}

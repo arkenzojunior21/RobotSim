@@ -11,7 +11,7 @@ export function aitumega(profile: MotorProfile, index: number) {
   group.scale.setScalar(0.001)
   const mat = (color: string, metalness = 0.25, roughness = 0.46) =>
     new T.MeshStandardMaterial({ color, metalness, roughness })
-  const shell = mat("#141418", 0.56, 0.39),
+  const shell = mat(profile.paint??"#141418", 0.56, 0.39),
     inside = mat("#08090b"),
     aluminium = mat("#e5e8ec", 0.68, 0.3)
   const rim = mat("#95999d", 0.78, 0.29),
@@ -21,7 +21,7 @@ export function aitumega(profile: MotorProfile, index: number) {
     wire = mat("#374fa2", 0.12, 0.32),
     pack = mat("#4b73bf", 0.32, 0.27)
   const grey = mat("#b5b9bf", 0.15),
-    tread = mat("#9a9a99", 0.03, 0.74),
+    tread = mat(profile.tireColor??"#9a9a99", 0.03, 0.74),
     board = mat("#17372c"),
     team = mat(players[index].color)
   const grain = paint(128, 256, (g) => {

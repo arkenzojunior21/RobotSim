@@ -2,11 +2,12 @@ import { muted, setMuted } from "./matchAudio"
 import { Dashboard } from "./Dashboard"
 import { lazy, Suspense } from "react"
 import { steering, save } from "./preferences"
+import { Bench, Preview } from "./Bench"
 import { Guide } from "./Guide"
 import { Settings } from "./Settings"
 const Soccer = lazy(() => import("./SoccerMatch").then((m) => ({ default: m.Soccer })))
 import { Profiles, returning } from "./Profiles"
-import { newCode, Room } from "./online"
+import { newCode, Room, validMotor } from "./online"
 import { useMenu } from "./menu"
 import { Garage } from "./Garage"
 import { TouchPad } from "./TouchPad"
@@ -168,6 +169,19 @@ function App() {
     surface: "melamine",
     profiles: [defaultProfile("3 kg"), defaultProfile("3 kg")],
   })
+  useEffect(() => {
+    if (!routeHash.startsWith("#robot=")) return
+    try {
+      if (routeHash.length > 4096) throw Error()
+      const p = JSON.parse(decodeURIComponent(routeHash.slice(7)))
+      if (!validMotor(p) || !p.name.trim()) throw Error()
+      edit({ ...p, id: crypto.randomUUID(), name: p.name })
+      show("tune")
+    } catch {
+      window.alert("Tautan robot tidak valid.")
+    }
+    history.replaceState(null, "", location.pathname + "#beranda")
+  }, [routeHash])
   const [preview, setPreview] = useState(() => setup.profiles[0])
   const inspect = preview.weight
   const setInspect = (w: typeof inspect) =>
@@ -309,7 +323,7 @@ function App() {
         ? ["Kamu · P1", "P2"]
         : ["P1", "Kamu · P2"]
       : ["Pemain 1", practice ? "Bot diam" : setup.bot ? "Bot" : "Pemain 2"]
-  const weight = modal === "tune" && draft ? draft.weight : setup.profiles[padEditor].weight
+  const weight = draft?.weight ?? setup.profiles[padEditor].weight
   const robot = robots[weight]
   const { phase, score, time, winner, reason, rounds } = status
   const playing = phase === "countdown" || phase === "running"
@@ -790,6 +804,19 @@ function App() {
                     Online
                   </button>
                 </div>
+                {setup.bot && !practice && (
+                  <label className="bot-strategy">
+                    Gaya bot
+                    <select
+                      value={setup.strategy ?? "Adaptif"}
+                      onChange={(e) => setSetup({ ...setup, strategy: e.target.value as Setup["strategy"] })}
+                    >
+                      {["Adaptif", "Agresif", "Bertahan", "Serang sisi", "Balas serang"].map((name) => (
+                        <option key={name}>{name}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </fieldset>
               <fieldset disabled={busy}>
                 <legend>Kelas robot</legend>
@@ -1204,6 +1231,7 @@ function App() {
           </div>
           <Garage profile={preview} />
           <section className="garage-motor">
+            <Bench key={preview.id + preview.weight} p={preview} options={garageOptions} />
             <h3>Profil motor · Blade {preview.bladeAngle}°</h3>
             <div className="motor">
               <select
@@ -1345,6 +1373,7 @@ function App() {
             if (modal === "tune") show("garage")
           }}
         >
+          <Preview profile={draft} />
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -1393,6 +1422,16 @@ function App() {
               />
             </label>
             <div className="fields">
+              {(["paint", "tireColor"] as const).map((k) => (
+                <label key={k}>
+                  {k === "paint" ? "Cat bodi" : "Warna ban"}
+                  <input
+                    type="color"
+                    value={draft[k] ?? (k === "paint" ? "#222435" : "#14151a")}
+                    onChange={(e) => edit({ ...draft, [k]: e.target.value })}
+                  />
+                </label>
+              ))}
               {profileFields.map((f) => (
                 <label key={f.key}>
                   {f.label} ({f.unit})
@@ -1404,6 +1443,9 @@ function App() {
                     max={f.key === "wheel" && weight === "500 g" ? 42 : f.max}
                     step={f.step}
                     defaultValue={draft[f.key]}
+                    onChange={(e) => {
+                      if (e.target.validity.valid) edit({ ...draft, [f.key]: +e.target.value })
+                    }}
                   />
                 </label>
               ))}

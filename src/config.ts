@@ -30,6 +30,10 @@ export interface MotorProfile {
   response: number
   power: number
   bladeAngle: number
+  balance: number
+  battery: number
+  paint?:string
+  tireColor?:string
 }
 
 export const robots = {
@@ -47,17 +51,19 @@ export function defaultProfile(weight: WeightClass): MotorProfile {
 
 export function referenceProfile(weight:WeightClass):MotorProfile {
   const robot = robots[weight]
-  return { id: "reference", name: "Acuan", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70, bladeAngle: 7 }
+  return { id: "reference", name: "Acuan", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70, bladeAngle: 7, balance:0,battery:100 }
 }
 
 export const profileFields = [
+  { key:"balance",label:"Bias massa belakang",unit:"%",min:-20,max:20,step:1 },
+  { key:"battery",label:"Tegangan relatif",unit:"%",min:60,max:100,step:1 },
   { key: "bladeAngle", label: "Sudut blade", unit: "°", min: 2, max: 14, step: 1 },
   { key: "rpm", label: "RPM tanpa beban", unit: "rpm", min: 50, max: 3000, step: 1 },
   { key: "torque", label: "Torsi stall per motor", unit: "kgf·cm", min: .1, max: 100, step: .1 },
   { key: "wheel", label: "Diameter roda", unit: "mm", min: 12, max: 70, step: 1 },
   { key: "gearing", label: "Rasio reduksi tambahan", unit: ":1", min: .5, max: 10, step: .1 },
   { key: "grip", label: "Pengali traksi ban", unit: "×", min: .2, max: 2, step: .05 },
-  { key: "response", label: "Respons motor", unit: "s", min: .02, max: 1, step: .01 },
+  { key: "response", label: "Respons motor", unit: "s", min: .02, max: 1, step: .005 },
   { key: "power", label: "Daya normal", unit: "%", min: 10, max: 100, step: 1 },
 ] as const satisfies ReadonlyArray<{key: keyof MotorProfile; label: string; unit: string; min: number; max: number; step: number}>
 
@@ -66,7 +72,7 @@ export function loadProfiles(): MotorProfile[] {
     const saved: unknown = JSON.parse(localStorage.getItem("sumo-sim-motors") ?? "[]")
     if (!Array.isArray(saved)) return []
     return saved.map(withBladeAngle).filter((p): p is MotorProfile =>
-      p && typeof p.id === "string" && typeof p.name === "string" && classes.includes(p.weight) &&
+      p && typeof p.id === "string" && typeof p.name === "string" && classes.includes(p.weight) && validColors(p) && (p.weight !== "500 g" || p.wheel<=42) &&
       profileFields.every(({key, min, max}) => typeof p[key] === "number" && p[key] >= min && p[key] <= max),
     )
   } catch { return [] }
@@ -79,5 +85,9 @@ export const players = [
 
 // Profiles saved before the adjustable shoe used the factory angle.
 export function withBladeAngle(p: MotorProfile): MotorProfile {
-  return p && p.bladeAngle === undefined ? { ...p, bladeAngle: 7 } : p
+  return p && {...p, bladeAngle:p.bladeAngle??7,balance:p.balance??0,battery:p.battery??100}
+}
+
+export function validColors(p:MotorProfile){
+ return [p.paint,p.tireColor].every(v=>v===undefined||(typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)))
 }

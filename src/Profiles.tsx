@@ -21,8 +21,40 @@ function clean(source: MotorProfile): MotorProfile {
     !/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(p.id)
   )
     throw Error()
-  const { id, name, weight, rpm, torque, wheel, gearing, grip, response, power, bladeAngle } = p
-  return { id, name, weight, rpm, torque, wheel, gearing, grip, response, power, bladeAngle }
+  const {
+    id,
+    name,
+    weight,
+    rpm,
+    torque,
+    wheel,
+    gearing,
+    grip,
+    response,
+    power,
+    bladeAngle,
+    balance,
+    battery,
+    paint,
+    tireColor,
+  } = p
+  return {
+    id,
+    name,
+    weight,
+    rpm,
+    torque,
+    wheel,
+    gearing,
+    grip,
+    response,
+    power,
+    bladeAngle,
+    balance,
+    battery,
+    paint,
+    tireColor,
+  }
 }
 
 export function Profiles({
@@ -77,6 +109,8 @@ export function Profiles({
         if (
           existing.name === p.name &&
           existing.weight === p.weight &&
+          existing.paint === p.paint &&
+          existing.tireColor === p.tireColor &&
           profileFields.every((f) => existing[f.key] === p[f.key])
         )
           continue

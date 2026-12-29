@@ -4,13 +4,13 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { paint } from "./venue"
 
 // Millimetres, with the blade facing -Z. Both shells fit the same drivetrain.
-export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: number, angle: number) {
+export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: number, angle: number,color?:string) {
   const root = new T.Group()
   parent.add(root)
   root.scale.setScalar(0.001)
   const mat = (color: string, metalness = 0.18, roughness = 0.55) =>
     new T.MeshStandardMaterial({ color, metalness, roughness })
-  const skin = mat(black ? "#17181c" : "#d5d2c9", black ? 0.42 : 0.06)
+  const skin = mat(color??(black ? "#17181c" : "#d5d2c9"), black ? 0.42 : 0.06)
   const dark = mat("#0b0e12"),
     inner = mat("#23272b"),
     silver = mat("#bfc5c6", 0.75, 0.3),
