@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { careerBackup, mergeCareer } from "./career"
 import { useState, useEffect, useRef } from "react"
 import { type MotorProfile, profileFields, withBladeAngle } from "./config"
 import { read, save, steering } from "./preferences"
@@ -37,6 +38,10 @@ function clean(source: MotorProfile): MotorProfile {
     bladeAngle,
     balance,
     battery,
+    brake,
+    stallAmps,
+    sag,
+    compound,
     paint,
     tireColor,
     shell,
@@ -55,6 +60,10 @@ function clean(source: MotorProfile): MotorProfile {
     bladeAngle,
     balance,
     battery,
+    brake,
+    stallAmps,
+    sag,
+    compound,
     paint,
     tireColor,
     shell,
@@ -80,6 +89,29 @@ export function Profiles({
   const [google, enable] = useState(false)
   const [message, notify] = useState("")
   const [busy, setBusy] = useState(false)
+  const [favorite, pin] = useState(() => read("favorite", ""))
+  const [erase, ask] = useState(false)
+  const [typed, type] = useState("")
+  async function checked() {
+    const db = await cloud()
+    if (!owner || (await db.auth.getUser()).data.user?.id !== owner) throw Error()
+    return db
+  }
+  function confirmMerge() {
+    const previous = read("lastProfileOwner", "")
+    if (
+      previous !== owner &&
+      !confirm(
+        "Gabungkan " +
+          profiles.length +
+          " profil lokal dengan " +
+          user +
+          "? Periksa pemilik data jika perangkat dipakai bersama.",
+      )
+    )
+      return false
+    return save("lastProfileOwner", owner)
+  }
   const file = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!key) return
@@ -177,6 +209,64 @@ export function Profiles({
             })
         }}
       />
+      {profiles.length > 0 && (
+        <details className="rs">
+          <summary>Kelola profil motor</summary>
+          {profiles.map((p) => (
+            <div className="rs-motor" key={p.id}>
+              <span>
+                {p.name} · {p.weight}
+              </span>
+              <button
+                disabled={busy}
+                aria-pressed={favorite === p.id}
+                onClick={() => {
+                  const id = favorite === p.id ? "" : p.id
+                  if (save("favorite", id)) pin(id)
+                }}
+              >
+                {favorite === p.id ? "★ Favorit" : "☆ Favorit"}
+              </button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const linked = !!sync && sync === owner
+                    if (sync && !linked)
+                      return notify("Masuk kembali ke akun sinkronisasi atau nonaktifkan sinkronisasi.")
+                    if (
+                      !confirm(
+                        "Hapus " +
+                          p.name +
+                          (linked
+                            ? " dari perangkat dan akun ini?"
+                            : " dari perangkat ini? Cadangan akun tetap tersedia."),
+                      )
+                    )
+                      return
+                    if (linked) {
+                      const db = await checked()
+                      const { error } = await db
+                        .from("motor_profiles")
+                        .upsert(
+                          { owner_id: owner, profile_id: p.id, settings: { removed: true } },
+                          { onConflict: "owner_id,profile_id" },
+                        )
+                      if (error) throw error
+                    }
+                    const next = profiles.filter((x) => x.id !== p.id)
+                    localStorage.setItem("sumo-sim-motors", JSON.stringify(next))
+                    update(next)
+                    notify("Profil dihapus.")
+                  })
+                }
+              >
+                Hapus
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       <h3>Cadangan akun</h3>
       {user ? (
         <>
@@ -186,6 +276,7 @@ export function Profiles({
                 type="checkbox"
                 checked={!!owner && owner === sync}
                 onChange={(e) => {
+                  if (e.target.checked && !confirmMerge()) return
                   const id = e.target.checked ? owner : ""
                   if (!save("syncOwner", id)) return notify("Penyimpanan penuh.")
                   auto(id)
@@ -250,13 +341,101 @@ export function Profiles({
               </button>
             </div>
           </section>
+          <details className="rs">
+            <summary>Riwayat & sesi akun</summary>
+            <p>
+              Simpan 16 skor terakhir tanpa rekaman. Memulihkan skor menggabungkannya dengan riwayat di
+              perangkat ini.
+            </p>
+            <div className="row">
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    if (!confirm("Ganti cadangan skor " + user + " dengan skor lokal?")) return
+                    const { error } = await (
+                      await checked()
+                    ).auth.updateUser({ data: { rsCareer: careerBackup() } })
+                    if (error) throw error
+                    notify("Cadangan skor disimpan.")
+                  })
+                }
+              >
+                Cadangkan skor
+              </button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const data = (await (await checked()).auth.getUser()).data.user?.user_metadata.rsCareer
+                    if (!data) return notify("Belum ada cadangan skor.")
+                    mergeCareer(data)
+                    notify("Skor dipulihkan.")
+                  })
+                }
+              >
+                Pulihkan skor
+              </button>
+            </div>
+            <button
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  if (!confirm("Keluar dari semua perangkat lain?")) return
+                  const { error } = await (await checked()).auth.signOut({ scope: "others" })
+                  if (error) throw error
+                  notify("Sesi lain dicabut. Token aktif berakhir sesuai masa berlakunya.")
+                })
+              }
+            >
+              Keluar dari perangkat lain
+            </button>
+            {import.meta.env.VITE_SELF_DELETE_ENABLED === "true" ? (
+              <button onClick={() => ask(!erase)}>Hapus akun</button>
+            ) : (
+              <p>Penghapusan akun mandiri belum aktif pada server ini.</p>
+            )}
+            {erase && (
+              <section>
+                <p>
+                  Masuk ulang dalam 10 menit terakhir. Semua data akun RobotSim akan dihapus permanen. Data
+                  lokal tetap ada. Ketik HAPUS untuk melanjutkan.
+                </p>
+                <input
+                  aria-label="Konfirmasi hapus akun"
+                  value={typed}
+                  onChange={(e) => type(e.target.value)}
+                />
+                <button
+                  disabled={busy || typed !== "HAPUS"}
+                  onClick={() =>
+                    run(async () => {
+                      if (!confirm("Hapus permanen akun RobotSim " + user + "?")) return
+                      const db = await checked()
+                      const { error } = await db.rpc("delete_my_robotsim_account")
+                      if (error)
+                        return notify(
+                          "Penghapusan belum diproses. Periksa aktivasi layanan akun atau masuk kembali.",
+                        )
+                      save("syncOwner", "")
+                      await db.auth.signOut({ scope: "local" })
+                      location.reload()
+                    })
+                  }
+                >
+                  Hapus permanen
+                </button>
+              </section>
+            )}
+          </details>
           <p>{user} · Unggah memperbarui profil dengan ID yang sama di akun ini.</p>
           <div className="row">
             <button
               disabled={busy || !profiles.length}
               onClick={() =>
                 run(async () => {
-                  const db = await cloud()
+                  if (!confirmMerge()) return
+                  const db = await checked()
                   const { error } = await db.from("motor_profiles").upsert(
                     profiles.map((p) => ({ profile_id: p.id, settings: clean(p) })),
                     { onConflict: "owner_id,profile_id" },
@@ -272,10 +451,14 @@ export function Profiles({
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  const db = await cloud()
-                  const { data, error } = await db.from("motor_profiles").select("settings").limit(501)
+                  const db = await checked()
+                  const { data, error } = await db
+                    .from("motor_profiles")
+                    .select("settings")
+                    .eq("owner_id", owner)
+                    .limit(501)
                   if (error) throw error
-                  merge(data.map((row) => row.settings))
+                  merge(data.filter((row) => row.settings?.removed !== true).map((row) => row.settings))
                 })
               }
             >
@@ -356,18 +539,21 @@ export function useAccountSync(profiles: MotorProfile[], update: (p: MotorProfil
         const {
           data: { user },
         } = await db.auth.getUser()
+        if (read("lastProfileOwner", "") !== owner)
+          return feedback("Aktifkan kembali sinkronisasi untuk mengonfirmasi akun.")
         if (!user || user.id !== owner) return feedback("Masuk kembali dengan akun yang sesuai.")
         const { data, error } = await db
           .from("motor_profiles")
-          .select("settings")
+          .select("settings,profile_id")
           .eq("owner_id", owner)
           .limit(501)
         if (closed) return
         if (error || data.length > 500) throw Error()
         const id = "baseline:" + owner
+        const deleted = new Set(data.filter((v) => v.settings?.removed === true).map((v) => v.profile_id))
         const plan = reconcile(
-          profiles.map(clean),
-          data.map((v) => clean(v.settings)),
+          profiles.filter((p) => !deleted.has(p.id)).map(clean),
+          data.filter((v) => !deleted.has(v.profile_id)).map((v) => clean(v.settings)),
           read(id, {}),
           () => crypto.randomUUID(),
         )

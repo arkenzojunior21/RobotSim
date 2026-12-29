@@ -1,3 +1,4 @@
+import {FriendInvite} from './Social'
 import { useEffect, useState } from "react"
 import type { Peer, DataConnection } from "peerjs"
 import { Radar } from "./Replay"
@@ -30,7 +31,7 @@ export function Invite({ game, code }: { game: Sport; code: string }) {
       >
         Salin undangan
       </button>{" "}
-      <span style={{ overflowWrap: "anywhere" }}>{note}</span>
+      <span style={{ overflowWrap: "anywhere" }}>{note}</span><FriendInvite game={game} code={code}/>
     </span>
   )
 }

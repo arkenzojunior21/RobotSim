@@ -110,3 +110,25 @@ for (const shell of ["saga", "arang", "nila"] as const) {
       )
   }
 }
+
+import { shareCard } from "./src/Social"
+import { careerBackup } from "./src/career"
+import { linkSummary } from "./src/quality"
+const bracket = {
+  sport: "Sumo",
+  players: ["Satu", "Dua", "Tiga", "Empat"],
+  results: [
+    [2, 1],
+    [2, 0],
+    [0, 2],
+  ],
+}
+const linkOf = (b: unknown) => "#cup=" + encodeURIComponent(JSON.stringify(b))
+assert.deepEqual(shareCard("cup", linkOf(bracket)), bracket)
+assert.equal(shareCard("cup", linkOf({ ...bracket, results: [[0, 0]] })), undefined)
+assert.equal(shareCard("pilot", "#pilot=broken"), undefined)
+assert.equal(linkSummary(undefined), undefined)
+assert.deepEqual(careerBackup([]), [])
+for (const key of ["brake", "sag", "stallAmps", "compound"] as const) {
+  assert.ok(!validMotor({ ...base, [key]: -7 }))
+}

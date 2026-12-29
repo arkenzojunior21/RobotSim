@@ -6,7 +6,7 @@ export function curve(p: MotorProfile, surface: Surface) {
   const voltage = p.battery / 100,
     torque = p.torque * voltage * p.gearing,
     rpm = (p.rpm * voltage) / p.gearing
-  const cap = robots[p.weight].mass * 9.81 * p.grip * surfaces[surface].grip * 1.25
+  const cap = (1 + p.compound * 0.085) * robots[p.weight].mass * 9.81 * p.grip * surfaces[surface].grip * 1.25
   return Array.from({ length: 41 }, (_, n) => {
     const t = torque * (1 - n / 40)
     return { rpm: (rpm * n) / 40, torque: t, force: Math.min(cap, (2 * t * 0.0980665) / (p.wheel / 2000)) }
@@ -31,6 +31,8 @@ export async function sprint(p: MotorProfile, surface: Surface) {
     body.setTranslation({ x: -0.52, y: body.translation().y, z: 0 }, true)
     other.body.setTranslation({ x: 0.1, y: other.body.translation().y, z: 0.43 }, true)
     const points: { time: number; speed: number; accel: number; distance: number }[] = []
+    let amps = 0,
+      peakSpeed = 0
     let prev = 0,
       brake = 0,
       stopped = false
@@ -41,7 +43,9 @@ export async function sprint(p: MotorProfile, surface: Surface) {
         [drive, drive],
         [0, 0],
       ])
+      amps = Math.max(amps, robot.load * p.stallAmps * 2)
       const v = body.linvel()
+      peakSpeed = Math.max(peakSpeed, Math.hypot(v.x, v.z))
       if (n % 3 !== 2) continue
       const speed = Math.hypot(v.x, v.z)
       points.push({
@@ -58,6 +62,10 @@ export async function sprint(p: MotorProfile, surface: Surface) {
     }
     return {
       points,
+      amps,
+      peakSpeed,
+      temp: robot.temperature,
+      drop: (p.sag * amps) / (2 * p.stallAmps),
       stop: stopped ? Math.max(0, body.translation().x - brake) : null,
       center: { z: center.z, y: center.y },
     }

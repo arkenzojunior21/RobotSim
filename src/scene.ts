@@ -1,3 +1,5 @@
+import {frameDiagnostic} from "./diagnostics"
+import {stageQuality,poolPrimitives} from "./renderBudget"
 import {resolutionBudget} from "./preferences"
 import {graphics} from "./preferences"
 import * as T from "three"
@@ -63,7 +65,7 @@ function surfaceTexture(surface: Surface) {
 
 export function createScene(element: HTMLDivElement, setup: Setup) {
   const renderer = new T.WebGLRenderer({ antialias: graphics().shadows, alpha: false })
-  const quality = graphics()
+  const quality = stageQuality(renderer)
   renderer.setPixelRatio(Math.min(devicePixelRatio,quality.ratio))
   const budget=resolutionBudget(renderer)
   renderer.shadowMap.enabled = quality.shadows
@@ -219,6 +221,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   })
 
   let previousView = false
+  poolPrimitives(scene)
   const observer = new ResizeObserver(resize)
   observer.observe(element)
   resize()
@@ -242,7 +245,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       if (controls.enabled) controls.update()
       const view = topView ? overhead : roaming ? free.camera : camera
       faceCamera(view)
-      budget();renderer.render(scene, view)
+      budget();frameDiagnostic(performance.now());renderer.render(scene, view)
       labels.forEach((position) => position(view))
     },
     dispose: () => {

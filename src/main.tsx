@@ -1,3 +1,6 @@
+import { initDiagnostics } from "./diagnostics"
+import { SharedCard } from "./Social"
+import { takeSeat } from "./quality"
 import "./matchUX.css"
 import {
   allowed,
@@ -17,12 +20,13 @@ import { Quick } from "./Quick"
 import { Lobby } from "./Lobby"
 import { Watch, Invite, invitation } from "./watch"
 import { Replay } from "./Replay"
-import { Player } from "./Hub"
-import { Engineering } from "./MotorCharts"
-import { Bench, Preview } from "./Bench"
-import { Guide } from "./Guide"
+const Player=lazy(()=>import("./Hub").then(m=>({default:m.Player})))
+const Engineering=lazy(()=>import("./MotorCharts").then(m=>({default:m.Engineering})))
+const Bench=lazy(()=>import("./Bench").then(m=>({default:m.Bench})))
+const Preview=lazy(()=>import("./Bench").then(m=>({default:m.Preview})))
+const Guide=lazy(()=>import("./Guide").then(m=>({default:m.Guide})))
 import { Settings } from "./Settings"
-import { Cup } from "./Cup"
+const Cup=lazy(()=>import("./Cup").then(m=>({default:m.Cup})))
 const Soccer = lazy(() => import("./SoccerMatch").then((m) => ({ default: m.Soccer })))
 import { Profiles, returning, useAccountSync } from "./Profiles"
 import { newCode, Room, validMotor } from "./online"
@@ -74,6 +78,7 @@ import {
   modesHelp,
   players,
   profileFields,
+  withBladeAngle,
   modelName,
   shells,
   type Shell,
@@ -122,7 +127,7 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
           <X />
         </button>
       </header>
-      {children}
+      <Suspense fallback={<p role="status">Menyiapkan panel…</p>}>{children}</Suspense>
     </dialog>
   )
 }
@@ -159,10 +164,17 @@ function App() {
     return () => window.removeEventListener("hashchange", route)
   }, [])
   useEffect(() => {
+    const refreshBuild = (e:Event)=>{
+      if(!document.querySelector(".in-match")&&confirm("Modul tidak tersedia. Muat ulang versi terbaru RobotSim?")){
+        e.preventDefault(); location.reload()
+      }
+    }
+    window.addEventListener("vite:preloadError",refreshBuild)
     const recover = (e: Event) => {
       if (!(e.target instanceof HTMLCanvasElement) || !e.target.isConnected) return
       e.preventDefault()
       e.target.parentElement?.classList.add("lost-context")
+      if (e.target.closest(".in-match")) window.dispatchEvent(new Event("blur"))
     }
     const restored = (e: Event) => {
       if (e.target instanceof HTMLCanvasElement) e.target.parentElement?.classList.remove("lost-context")
@@ -171,6 +183,7 @@ function App() {
     document.addEventListener("webglcontextlost", recover, true)
     document.addEventListener("webglcontextrestored", restored, true)
     return () => {
+      window.removeEventListener("vite:preloadError",refreshBuild)
       document.removeEventListener("webglcontextlost", recover, true)
       document.removeEventListener("webglcontextrestored", restored, true)
     }
@@ -205,7 +218,12 @@ function App() {
   const [locked, setLock] = useState(false)
   const [profiles, setProfiles] = useState(loadProfiles)
   useAccountSync(profiles, setProfiles)
-  const [lastSetup, setLastSetup] = useState(() => read<Setup | null>("recent", null))
+  const [lastSetup, setLastSetup] = useState(() => {
+    const saved = read<Setup | null>("recent", null)
+    if (saved && Array.isArray(saved.profiles) && saved.profiles.length === 2)
+      saved.profiles = [withBladeAngle(saved.profiles[0]), withBladeAngle(saved.profiles[1])]
+    return saved
+  })
   const validLast =
     lastSetup &&
     Array.isArray(lastSetup.profiles) &&
@@ -235,7 +253,7 @@ function App() {
     if (!routeHash.startsWith("#robot=")) return
     try {
       if (routeHash.length > 4096) throw Error()
-      const p = JSON.parse(decodeURIComponent(routeHash.slice(7)))
+      const p = withBladeAngle(JSON.parse(decodeURIComponent(routeHash.slice(7))))
       if (!validMotor(p) || !p.name.trim()) throw Error()
       const clean = defaultProfile(p.weight)
       for (const f of profileFields) clean[f.key] = p[f.key]
@@ -262,6 +280,13 @@ function App() {
   >(returning ? "profiles" : null)
   const link = useRef<Room | null>(null)
   const [session, connect] = useState<{ room: Room; setup: Setup }>()
+  const [reloadSeat] = useState(() => takeSeat("sumo"))
+  useEffect(() => {
+    if (reloadSeat && !home && !soccer) {
+      show("online")
+      openRoom(false, reloadSeat.code, reloadSeat.token)
+    }
+  }, [])
   const [code, setCode] = useState("")
   useEffect(() => {
     const join = invitation("Sumo")
@@ -301,14 +326,17 @@ function App() {
     show(null)
   }
   useEffect(() => {
-    const stop = () => leaveRoom()
+    const stop = () => {
+      link.current?.park()
+      leaveRoom()
+    }
     window.addEventListener("pagehide", stop)
     return () => {
       window.removeEventListener("pagehide", stop)
       link.current?.close()
     }
   }, [])
-  function openRoom(hosting: boolean, autoCode?: string) {
+  function openRoom(hosting: boolean, autoCode?: string, token?: string) {
     if (link.current) return
     notify("Menghubungkan…")
     const r = new Room(hosting, autoCode ?? (hosting ? newCode() : code), setup, {
@@ -329,6 +357,7 @@ function App() {
         notify(msg)
       },
     })
+    if (token) r.resume(token)
     link.current = r
     void r.open()
   }
@@ -402,7 +431,7 @@ function App() {
   const names = soccer
     ? ["Pemain 1", "Pemain 2"]
     : room
-      ? room.host
+      ? room.side===0
         ? ["Kamu · P1", "P2"]
         : ["P1", "Kamu · P2"]
       : ["Pemain 1", practice ? "Bot diam" : setup.bot ? "Bot" : "Pemain 2"]
@@ -457,7 +486,9 @@ function App() {
   const garageOptions = [
     defaultProfile(inspect),
     referenceProfile(inspect),
-    ...profiles.filter((p) => p.weight === inspect),
+    ...profiles
+      .filter((p) => p.weight === inspect)
+      .sort((a, b) => Number(b.id === read("favorite", "")) - Number(a.id === read("favorite", ""))),
   ]
   const garage = () => {
     setInspect(setup.profiles[0].weight)
@@ -546,6 +577,7 @@ function App() {
   }, [result, phase])
   return (
     <>
+      <SharedCard key={routeHash} hash={routeHash} />
       <header className="nav" data-expanded={expanded}>
         <h1>
           <img src="./robotsim.svg" alt="" />
@@ -829,10 +861,10 @@ function App() {
                     <TouchPad
                       key={i}
                       player={i}
-                      team={room && !room.host ? 1 : i}
+                      team={room?.side??i}
                       deadzone={controls[i].deadzone}
                       output={touch.current}
-                      power={(room && !room.host ? match.profiles[1] : profile).power / 100}
+                      power={(room ? match.profiles[room.side] : profile).power / 100}
                       slow={controls[i].binding.percent / 100}
                     />
                   ),
@@ -868,7 +900,7 @@ function App() {
             )}
             {room && phase === "ready" && !error && (
               <div className="overlay verdict">
-                <small>DUEL ONLINE · {room.host ? "KAMU P1" : "KAMU P2"}</small>
+                <small>DUEL ONLINE · {room.side===0 ? "KAMU P1" : "KAMU P2"}</small>
                 <h2>
                   {match.profiles[0].weight} vs {match.profiles[1].weight}
                 </h2>
@@ -1435,7 +1467,18 @@ function App() {
       )}
       {modal === "profiles" && (
         <Modal title="Cadangan profil" close={() => show(backupPage)}>
-          <Profiles profiles={profiles} update={setProfiles} />
+          <Profiles
+            profiles={profiles}
+            update={(next) => {
+              setProfiles(next)
+              const missing = (p: MotorProfile) =>
+                profiles.some((x) => x.id === p.id) && !next.some((x) => x.id === p.id)
+              if (missing(preview)) setPreview(defaultProfile(inspect))
+              const keep = (p: MotorProfile) => (missing(p) ? defaultProfile(p.weight) : p)
+              if (setup.profiles.some(missing))
+                setSetup({ ...setup, profiles: [keep(setup.profiles[0]), keep(setup.profiles[1])] })
+            }}
+          />
         </Modal>
       )}
       {modal === "garage" && (
@@ -1679,8 +1722,10 @@ function App() {
               ))}
             </div>
             <p>
-              Sudut blade diukur dari lantai arena ke pelat depan. RPM dan torsi mengacu pada keluaran
-              gearbox. Perubahan berlaku untuk semua pemain yang memakai profil ini.
+              Motor braking 0% memakai coast. Stall current dan voltage sag adalah parameter estimasi.
+              Sesuaikan dengan pengukuran motor. Sudut blade diukur dari lantai arena ke pelat depan. RPM dan
+              torsi mengacu pada keluaran gearbox. Perubahan berlaku untuk semua pemain yang memakai profil
+              ini.
             </p>
             {storageError && <p>Browser gagal menyimpan profil. Periksa penyimpanan lokal.</p>}
             <div className="row">
@@ -1695,4 +1740,5 @@ function App() {
     </>
   )
 }
+initDiagnostics()
 createRoot(document.getElementById("root")!).render(<App />)

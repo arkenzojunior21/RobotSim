@@ -1,4 +1,4 @@
-import { LinkStats, leadSeconds } from "./quality"
+import { LinkStats, leadSeconds, parkSeat } from "./quality"
 import type { DataConnection, Peer } from "peerjs"
 import {
   validColors,
@@ -65,9 +65,25 @@ export class Room {
     [0, 0],
   ]
   lead(now: number) {
-    return leadSeconds(now - this.receivedAt, this.stats.read().rtt)
+    const q = this.stats.read(now)
+    return leadSeconds(now - this.receivedAt, q.rtt, q.jitter)
   }
   private resumeId = crypto.randomUUID() as string
+  private resumedSetup?: Setup
+  private standby=newCode()
+  private peerCode=""
+  private takingOver=false
+  side=0
+  park() {
+    if(this.joined){
+      const destination=this.host?this.peerCode:this.code
+      if(destination)parkSeat("sumo",destination,this.resumeId)
+    }
+    this.close(false)
+  }
+  resume(token: string) {
+    this.resumeId = token
+  }
   private retry = 0
   private retryUntil = 0
   private audience = new Audience()
@@ -86,8 +102,8 @@ export class Room {
   private seq = 0
   private lastSeq = -1
   constructor(
-    readonly host: boolean,
-    readonly code: string,
+    public host: boolean,
+    public code: string,
     private setup: Setup,
     private events: {
       waiting: () => void
@@ -96,14 +112,14 @@ export class Room {
       ready: () => void
       ping: (n: number) => void
     },
-  ) {}
+  ) {this.side=host?0:1}
   async open() {
     try {
       const { Peer } = await import("peerjs")
       if (this.closed) return
       const id = prefix + this.code
       // Keep PeerJS's built-in ICE servers, including its relay candidates.
-      const peer = (this.peer = this.host ? new Peer(id) : new Peer())
+      const peer = (this.peer = new Peer(this.host?id:prefix+this.standby))
       const started = Date.now()
       this.timer = window.setInterval(() => {
         const now = Date.now()
@@ -142,6 +158,19 @@ export class Room {
       })
       peer.on("connection", (c) => {
         if (this.host && this.audience.accept(c)) return
+        // Both peers already have a signaling address. The former host can
+        // reclaim its own side after a refresh, while simulation moves here.
+        if(!this.host&&this.joined&&this.resumedSetup&&c.serialization==="json"&&c.metadata?.resume===this.resumeId){
+          this.host=true
+          this.takingOver=true
+          this.code=this.standby
+          this.retryUntil=Date.now()+15000
+          clearTimeout(this.retry)
+          const prior=this.channel
+          this.channel=undefined
+          prior?.close()
+          this.events.ping(-1)
+        }
         if (
           !this.host ||
           this.channel ||
@@ -152,6 +181,7 @@ export class Room {
           return
         }
         if (!this.joined && typeof c.metadata?.resume === "string") this.resumeId = c.metadata.resume
+        if(c.peer.startsWith(prefix)&&/^[A-HJ-NP-Z2-9]{9}$/.test(c.peer.slice(prefix.length)))this.peerCode=c.peer.slice(prefix.length)
         this.attach(c)
       })
       peer.on("open", () => {
@@ -185,6 +215,8 @@ export class Room {
       if (this.channel !== c) return
       this.retryUntil = 0
       this.lastPacket = this.lastSeen = Date.now()
+      this.lastSeq = -1
+      if (this.joined && this.host && this.resumedSetup) this.send({ arena: this.resumedSetup,slot:1-this.side })
       if (this.joined) {
         this.lastSent = -1000
         if (!this.host) this.ready()
@@ -210,6 +242,7 @@ export class Room {
         pong: number
         motor: MotorProfile
         arena: Setup
+        slot?:number
         ready: boolean
         drive: number[]
         frame: Frame
@@ -224,6 +257,7 @@ export class Room {
         if (ms !== undefined) this.events.ping(ms)
         return
       }
+      if (!this.joined && !this.host && !m.arena) return
       if (!this.joined) {
         const a = this.host ? this.setup : m.arena
         const motor = withBladeAngle(this.host ? m.motor : a?.profiles?.[0])
@@ -239,9 +273,11 @@ export class Room {
         const setup: Setup = {
           diameter: a.diameter,
           surface: a.surface,
-          profiles: this.host ? [local, motor] : [motor, local],
+          profiles: this.host ? [local, motor] : [motor, validMotor(a.profiles?.[1]) ? a.profiles[1] : local],
         }
+        if(!this.host && m.slot===0)this.side=0
         this.joined = true
+        this.resumedSetup={...setup,profiles:[{...setup.profiles[0],id:"host",name:"P1"},{...setup.profiles[1],id:"guest",name:"P2"}]}
         if (this.host)
           this.send({
             arena: {
@@ -288,6 +324,14 @@ export class Room {
   }
   remote(): Drive {
     return performance.now() - this.lastDrive < 350 ? this.drive : [0, 0]
+  }
+  activate(sim:Simulation){
+    if(!this.takingOver||this.recovering)return
+    this.takingOver=false
+    this.events.ping(0)
+    if(sim.status.phase==="running"||sim.status.phase==="countdown"){
+      sim.recover({...sim.checkpoint(),remaining:sim.status.time})
+    }
   }
   update(now: number, sim: Simulation, drive: Drive) {
     if (this.host)
@@ -343,12 +387,12 @@ export class Room {
     this.close()
     this.events.error(message)
   }
-  close() {
+  close(notify = true) {
     if (this.closed) return
     this.closed = true
     clearInterval(this.timer)
     clearTimeout(this.retry)
-    this.send({ leave: true })
+    if (notify) this.send({ leave: true })
     this.peer?.destroy()
   }
 }

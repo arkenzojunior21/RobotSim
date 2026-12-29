@@ -1,4 +1,5 @@
-import { LinkStats, leadSeconds } from "./quality"
+import { newCode } from "./online"
+import { LinkStats, leadSeconds, parkSeat } from "./quality"
 import { validDrive } from "./input"
 import type { Peer, DataConnection } from "peerjs"
 import { Audience, prefixes } from "./watch"
@@ -42,7 +43,7 @@ function valid(f: Frame, local = false) {
     (local ? f.slot === 0 : f.slot > 0) &&
     f.slot < f.count &&
     Number.isInteger(f.humans) &&
-    (f.humans & 1) === 1 &&
+    (!local || (f.humans & 1) === 1) &&
     (f.humans & (1 << f.slot)) !== 0 &&
     f.humans > 0 &&
     f.humans < 1 << f.count &&
@@ -105,7 +106,7 @@ export class SoccerRoom {
     return [...this.probes.values()].map((p) => p.read()).sort((a, b) => (b.rtt ?? 0) - (a.rtt ?? 0))[0]
   }
   lead(now: number) {
-    return leadSeconds(now - this.seen, this.samples.get(0))
+    return leadSeconds(now - this.seen, this.samples.get(0), this.probes.get(0)?.read(now).jitter)
   }
   private samples = new Map<number, number>()
   get rtt() {
@@ -127,7 +128,67 @@ export class SoccerRoom {
     return false
   }
   private peer?: Peer
-  private resumeId = crypto.randomUUID()
+  private resumeId: string = crypto.randomUUID()
+  resume(token: string) {
+    this.resumeId = token
+  }
+  park() {
+    if (!this.host && this.connected) parkSeat("soccer", this.code, this.resumeId)
+  }
+  // Only the elected player gets the one-use seat list. Keep original reconnect tokens private.
+  private backupCode = newCode()
+  private tickets = new Map<number, string>()
+  private nextHost?: { code: string; seat: string; roster?: [number, string][]; power: number[] }
+  private handoff = 0
+  migrated = false
+  private shareBackup() {
+    const roster = [...this.guests.keys()]
+      .sort((a, b) => a - b)
+      .map((i) => [i, this.tickets.get(i)!] as const)
+    for (const [i, c] of this.guests)
+      if (c.open)
+        c.send({
+          backup: {
+            code: this.backupCode,
+            seat: this.tickets.get(i),
+            power: this.game.power,
+            roster: i === roster[0][0] ? roster : undefined,
+          },
+        })
+  }
+  private promote() {
+    const plan = this.nextHost
+    if (
+      !plan ||
+      this.closed ||
+      this.host ||
+      this.uplink?.open ||
+      ["ready", "finished"].includes(this.game.phase)
+    )
+      return
+    const seat = this.game.localSlot
+    clearTimeout(this.retry)
+    this.nextHost = undefined
+    this.code = plan.code
+    this.resumeId = plan.seat
+    this.migrated = true
+    this.seen = performance.now()
+    this.game.power = [...plan.power]
+    if (plan.roster) {
+      this.host = true
+      this.game.humans = 1 << seat
+      for (const [i, t] of plan.roster)
+        if (i !== seat) {
+          this.seats.set(t, i)
+          this.missing.set(i, this.seen + 15000)
+        }
+    }
+    this.connected = !this.host
+    this.uplink = undefined
+    this.peer?.destroy()
+    this.update()
+    void this.open()
+  }
   private seats = new Map<string, number>()
   private retry = 0
   private guests = new Map<number, DataConnection>()
@@ -140,12 +201,14 @@ export class SoccerRoom {
   private seen = performance.now()
   private missing = new Map<number, number>()
   get recovering() {
-    return this.host ? this.missing.size > 0 : this.connected && !this.uplink?.open
+    return this.host
+      ? (this.migrated && !this.connected) || this.missing.size > 0
+      : this.connected && !this.uplink?.open
   }
   connected = false
   constructor(
-    readonly host: boolean,
-    readonly code: string,
+    public host: boolean,
+    public code: string,
     private game: SoccerGame,
     private update: () => void,
     private fail: (s: string) => void,
@@ -161,6 +224,7 @@ export class SoccerRoom {
       if (this.closed) return
       const peer = (this.peer = this.host ? new Peer(prefix + this.code) : new Peer())
       peer.on("error", (e) => {
+        if (this.peer !== peer) return
         if (!this.connected)
           error(e.type === "unavailable-id" ? "Kode sudah terpakai. Buat room lagi." : undefined)
       })
@@ -175,7 +239,9 @@ export class SoccerRoom {
           const previous = this.seats.get(token)
           const choices =
             c.metadata?.team === "blue" ? [2] : c.metadata?.team === "purple" ? [1, 3] : [1, 2, 3]
-          const slot = previous ?? choices.find((i) => i < this.game.count && !this.guests.has(i))
+          const slot =
+            previous ??
+            choices.find((i) => i !== this.game.localSlot && i < this.game.count && !this.guests.has(i))
           if (
             slot === undefined ||
             this.guests.has(slot) ||
@@ -193,12 +259,16 @@ export class SoccerRoom {
             this.game.power[slot] = [40, 60, 80, 100].includes(c.metadata?.power) ? c.metadata.power : 100
           if (previous === undefined) this.game.chassis[slot] = c.metadata?.compact === true
           this.game.humans |= 1 << slot
+          this.tickets.set(slot, crypto.randomUUID())
+          this.shareBackup()
           this.update()
           const remove = () => {
             if (this.closed || this.guests.get(slot) !== c) return
             if (!["finished", "ready"].includes(this.game.phase))
               this.missing.set(slot, performance.now() + 15000)
             this.guests.delete(slot)
+            this.tickets.delete(slot)
+            this.shareBackup()
             this.held.delete(slot)
             this.inputs.delete(slot)
             this.probes.delete(slot)
@@ -230,10 +300,10 @@ export class SoccerRoom {
         })
       })
       peer.on("disconnected", () => {
-        if (!this.closed && !peer.destroyed) peer.reconnect()
+        if (this.peer === peer && !this.closed && !peer.destroyed) peer.reconnect()
       })
       const dial = () => {
-        if (this.closed || this.uplink) return
+        if (this.peer !== peer || this.closed || this.uplink) return
         if (!peer.open) {
           this.retry = window.setTimeout(dial, 1000)
           return
@@ -256,7 +326,11 @@ export class SoccerRoom {
         const lost = () => {
           if (this.closed || this.uplink !== c) return
           this.uplink = undefined
-          this.update()
+          if (this.connected && !this.handoff && this.nextHost)
+            this.handoff = window.setTimeout(() => {
+              this.handoff = 0
+              this.promote()
+            }, 5000)
           if (!this.connected) return error()
           this.probes.clear()
           this.samples.clear()
@@ -268,12 +342,33 @@ export class SoccerRoom {
         c.on("data", (data) => {
           if (this.closed) return
           if (this.uplink !== c || this.ping(c, 0, data)) return
+          if (data && typeof data === "object" && "backup" in data) {
+            const b = data.backup as NonNullable<typeof this.nextHost>
+            const ticket = (s: unknown) => typeof s === "string" && /^[0-9a-f-]{36}$/.test(s)
+            if (
+              b &&
+              typeof b.code === "string" &&
+              /^[A-Z2-9]{9}$/.test(b.code) &&
+              ticket(b.seat) &&
+              Array.isArray(b.power) &&
+              b.power.length === 4 &&
+              b.power.every((n) => [40, 60, 80, 100].includes(n)) &&
+              (!b.roster ||
+                (Array.isArray(b.roster) &&
+                  b.roster.length <= 3 &&
+                  b.roster.every((v) => Array.isArray(v) && [1, 2, 3].includes(v[0]) && ticket(v[1]))))
+            )
+              this.nextHost = b
+            return
+          }
           if (data === "full") {
             error("Tim penuh atau laga sudah dimulai. Coba pilihan otomatis.")
             return
           }
           const f = data as Frame
           if (!valid(f)) return
+          clearTimeout(this.handoff)
+          this.handoff = 0
           clearTimeout(this.timeout)
           this.seen = performance.now()
           const change =
@@ -302,6 +397,17 @@ export class SoccerRoom {
   sync(cmd: Command) {
     if (!this.connected || this.closed) return
     const now = performance.now()
+    if (
+      !this.host &&
+      now - this.seen > 6000 &&
+      this.nextHost &&
+      !["ready", "finished"].includes(this.game.phase)
+    ) {
+      this.uplink?.close()
+      this.uplink = undefined
+      this.promote()
+      return
+    }
     if (!this.host && now - this.seen > 15000) {
       this.fail("Koneksi host terputus.")
       return
@@ -325,6 +431,7 @@ export class SoccerRoom {
       }))
     if (now - this.sentPing > 1000) {
       this.sentPing = now
+      if (this.host && this.guests.size) this.shareBackup()
       const peers = this.host ? this.guests : new Map([[0, this.uplink]])
       for (const [slot, c] of peers)
         if (c?.open) {
@@ -346,6 +453,7 @@ export class SoccerRoom {
   }
   close() {
     this.closed = true
+    clearTimeout(this.handoff)
     clearTimeout(this.timeout)
     clearTimeout(this.retry)
     this.peer?.destroy()

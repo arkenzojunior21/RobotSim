@@ -9,6 +9,7 @@ export type Result = {
   mode: string
   score: number[]
   side: number
+  link?:string
   contact?: number
   possession?: number[]
   saves?: number[]

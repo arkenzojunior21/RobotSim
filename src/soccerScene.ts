@@ -1,3 +1,5 @@
+import {frameDiagnostic} from "./diagnostics"
+import {stageQuality,poolPrimitives} from "./renderBudget"
 import { resolutionBudget } from "./preferences"
 import { graphics } from "./preferences"
 import { soccerVenue } from "./soccerVenue"
@@ -53,7 +55,7 @@ function artwork() {
 export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   const scene = new T.Scene()
   const renderer = new T.WebGLRenderer({ antialias: graphics().shadows })
-  const quality = graphics()
+  const quality = stageQuality(renderer)
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality.ratio))
   const budget = resolutionBudget(renderer)
   renderer.shadowMap.enabled = quality.shadows
@@ -223,6 +225,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
     top.updateProjectionMatrix()
     reset()
   }
+  poolPrimitives(scene)
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   resize()
@@ -231,6 +234,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   }
   window.addEventListener("rs-redraw", redraw)
   orbit.addEventListener("change", redraw)
+  const temp=new T.Vector3()
   function draw(seconds: number, force = false, lead = 0) {
     if (inspecting && game.phase !== "ready") reset()
     models.forEach((old, i) => {
@@ -245,10 +249,12 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
         }
       })
       const model = soccerModel(i, compact)
+      poolPrimitives(model.root)
       models[i] = { ...model, compact, tag: old.tag }
       scene.add(model.root)
       dirty = true
     })
+    if(document.hidden&&!force){dirty=true;return}
     if (!dirty && !seconds && !force) return
     dirty = false
     const view = overhead ? top : camera
@@ -256,7 +262,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
       vel = game.ball.linvel()
     ball.scale.setScalar(camera.aspect < 0.8 ? 1.15 : 1)
     const alpha = lead ? 1 - Math.exp(-seconds / 0.018) : 1
-    ball.position.lerp(new T.Vector3(pos.x + vel.x * lead, radius, pos.z + vel.z * lead), alpha)
+    ball.position.lerp(temp.set(pos.x + vel.x * lead, radius, pos.z + vel.z * lead), alpha)
     ball.rotation.y += game.ball.angvel().y * seconds
     ball.rotation.z -= (vel.x * seconds) / radius
     ball.rotation.x += (vel.z * seconds) / radius
@@ -272,7 +278,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
         p = robot.translation(),
         angle = heading(robot)
       const v = robot.linvel()
-      root.position.lerp(new T.Vector3(p.x + v.x * lead, 0, p.z + v.z * lead), alpha)
+      root.position.lerp(temp.set(p.x + v.x * lead, 0, p.z + v.z * lead), alpha)
       root.rotation.y = -angle + robot.angvel().y * lead
       wheels.forEach(
         (wheel, j) =>
@@ -283,11 +289,12 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
               seconds) /
             (compact ? 0.029 : 0.035)),
       )
-      const label = new T.Vector3(root.position.x, 0.165, root.position.z).project(view)
-      tag.textContent =
+      const label = temp.set(root.position.x, 0.165, root.position.z).project(view)
+      const text =
         game.humans & (1 << i)
           ? "P" + (i + 1) + (i === game.localSlot && game.localSlot > 0 ? " · Kamu" : "")
           : "BOT"
+      if(tag.textContent!==text)tag.textContent=text
       const x = ((label.x + 1) * host.clientWidth) / 2
       let y = ((1 - label.y) * host.clientHeight) / 2
       while (labels.some((l) => Math.abs(l.x - x) < 42 && Math.abs(l.y - y) < 20)) y -= 21
@@ -297,7 +304,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
     })
     venue(game, view, inspecting)
     budget()
-    renderer.render(scene, view)
+    frameDiagnostic(performance.now());renderer.render(scene, view)
   }
   return {
     draw,

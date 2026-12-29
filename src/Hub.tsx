@@ -1,3 +1,5 @@
+import { summary } from "./diagnostics"
+import { Social } from "./Social"
 import { useState } from "react"
 import { read, save } from "./preferences"
 import { historyList } from "./record"
@@ -55,6 +57,44 @@ export function Player({ backup }: { backup: () => void }) {
         </div>
         <span role="status">{status}</span>
       </div>
+      <details className="rs">
+        <summary>Diagnostik sesi</summary>
+        <p>{summary()}</p>
+        <p>Diukur di perangkat ini. Tidak dikirim otomatis.</p>
+        <button
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(summary())
+              note("Diagnostik disalin.")
+            } catch {
+              note(summary())
+            }
+          }}
+        >
+          Salin diagnostik
+        </button>
+      </details>
+      <Social />
+      {rows.length > 0 && (
+        <details className="rs">
+          <summary>Rekor pribadi</summary>
+          {(["Sumo", "Soccer"] as const).map((game) => {
+            const own = rows.filter((r) => r.game === game && !r.mode.includes("arsip skor"))
+            let streak = 0,
+              best = 0
+            for (const row of own) {
+              streak = row.winner === row.side ? streak + 1 : 0
+              best = Math.max(streak, best)
+            }
+            return (
+              <p key={game}>
+                {game} · {best} kemenangan beruntun · jarak terjauh{" "}
+                {Math.max(0, ...own.map((r) => r.distance)).toFixed(2)} m
+              </p>
+            )
+          })}
+        </details>
+      )}
       <h3>
         {wins} menang · {rows.length} pertandingan{" "}
         {rows.length > 0 && " · " + Math.round((wins * 100) / rows.length) + "%"}
@@ -117,6 +157,7 @@ export function Player({ backup }: { backup: () => void }) {
             {r.game} · {r.score.join(" – ")} ·{" "}
             {r.winner < 0 ? "Seri" : r.winner === r.side ? "Menang" : "Kalah"}
           </h3>
+          {r.link && <p>Koneksi · {r.link}</p>}
           {r.contact !== undefined && <p>Durasi kontak {r.contact.toFixed(2)} detik</p>}
           {r.shots && (
             <p>
@@ -124,7 +165,12 @@ export function Player({ backup }: { backup: () => void }) {
               bola {r.possession?.map((t) => t.toFixed(1)).join(" / ")} dtk
             </p>
           )}
-          {r.distance.toFixed(2)} m · {r.hits} kontak {r.game === "Soccer" && " · " + r.kicks + " tendangan"}
+          {!r.mode.includes("arsip skor") && (
+            <span>
+              {r.distance.toFixed(2)} m · {r.hits} kontak{" "}
+              {r.game === "Soccer" && " · " + r.kicks + " tendangan"}
+            </span>
+          )}
         </div>
       ))}
     </>

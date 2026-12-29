@@ -1,3 +1,4 @@
+import {finish} from "./finish"
 import { badge } from "./badge"
 import { bladeOutline } from "./blade"
 import * as T from "three"
@@ -18,6 +19,7 @@ export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: 
     green = mat("#09644a"),
     gold = mat("#c49c48", 0.6),
     red = mat("#ae1420")
+  finish(silver)
   function mesh(g: T.BufferGeometry, m: T.Material, x: number, y: number, z: number) {
     const part = new T.Mesh(g, m)
     part.position.set(x, y, z)

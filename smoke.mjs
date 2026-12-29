@@ -31,6 +31,21 @@ try {
     page.on("pageerror", (e) => errors.push(e.message))
     const open = async (route) => page.goto(server.resolvedUrls.local[0] + route)
     const button = (name) => page.getByRole("button", { name, exact: true })
+    const checkLayout = async () => {
+      assert.ok(
+        await page.evaluate(() => {
+          const panel = document.querySelector(".rs-options")?.getBoundingClientRect()
+          const launch = document.querySelector(".launch")?.getBoundingClientRect()
+          return (
+            document.body.scrollWidth <= innerWidth + 1 &&
+            !!panel &&
+            !!launch &&
+            (innerWidth >= 1000 || (panel.bottom <= launch.top + 2 && launch.bottom <= innerHeight + 2))
+          )
+        }),
+        "Setup panel should not overlap the launch controls",
+      )
+    }
     await open("#lab")
     if (!(await button("Piala").isVisible())) await button("Buka navigasi").click()
     await button("Piala").click()
@@ -49,6 +64,7 @@ try {
       await page.keyboard.press("Escape")
       await page.locator('.match-picks img[src$="robot-saga.png"]').waitFor()
     }
+    await checkLayout()
     await button("Mulai latihan").click()
     await page.locator(".count").waitFor()
     await page.locator(".count").waitFor({ state: "hidden" })
@@ -74,6 +90,7 @@ try {
     await button("Lihat P1 ↗").click()
     await page.locator('.football-label[title^="RS Laju"]').first().waitFor({ state: "attached" })
     await button("1 vs 1").click()
+    await checkLayout()
     await button("Mulai Soccer").click()
     await page.locator(".count").waitFor()
     await page.waitForFunction(() => document.querySelectorAll(".football-label:not([hidden])").length === 2)

@@ -1,3 +1,4 @@
+import {finish} from "./finish"
 import { badge } from "./badge"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
@@ -31,6 +32,7 @@ export function wedge(profile: MotorProfile, index: number) {
     emissiveIntensity: 1.1,
   })
   const rubber = mat(profile.tireColor ?? (bronze ? "#154fa9" : "#141822"), 0.02, 0.8)
+  finish(rubber,true);finish(steel)
   const mesh = (
     geo: T.BufferGeometry,
     m: T.Material,

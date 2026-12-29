@@ -25,6 +25,10 @@ export function modelName(p: MotorProfile) {
 }
 export interface MotorProfile {
   shell?:Shell
+  brake:number
+  sag:number
+  stallAmps:number
+  compound:number
   id: string
   name: string
   weight: WeightClass
@@ -57,10 +61,14 @@ export function defaultProfile(weight: WeightClass): MotorProfile {
 
 export function referenceProfile(weight:WeightClass):MotorProfile {
   const robot = robots[weight]
-  return { id: "reference", name: "Acuan", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70, bladeAngle: 7, balance:0,battery:100 }
+  return {brake:100,sag:4,stallAmps:5,compound:0,id: "reference", name: "Acuan", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70, bladeAngle: 7, balance:0,battery:100 }
 }
 
 export const profileFields = [
+  {key:"brake",label:"Motor braking",unit:"%",min:0,max:150,step:5},
+  {key:"stallAmps",label:"Stall current per motor",unit:"A",min:.5,max:60,step:.5},
+  {key:"sag",label:"Voltage sag saat stall",unit:"%",min:0,max:25,step:1},
+  {key:"compound",label:"Kompon ban",unit:"−1 keras, 0 standar, 1 lunak",min:-1,max:1,step:1},
   { key:"balance",label:"Bias massa belakang",unit:"%",min:-20,max:20,step:1 },
   { key:"battery",label:"Tegangan relatif",unit:"%",min:60,max:100,step:1 },
   { key: "bladeAngle", label: "Sudut blade", unit: "°", min: 2, max: 14, step: 1 },
@@ -91,7 +99,7 @@ export const players = [
 
 // Profiles saved before the adjustable shoe used the factory angle.
 export function withBladeAngle(p: MotorProfile): MotorProfile {
-  return p && {...p, bladeAngle:p.bladeAngle??7,balance:p.balance??0,battery:p.battery??100}
+  return p && {...p,brake:p.brake??100,sag:p.sag??4,stallAmps:p.stallAmps??5,compound:p.compound??0, bladeAngle:p.bladeAngle??7,balance:p.balance??0,battery:p.battery??100}
 }
 
 export function validColors(p:MotorProfile){

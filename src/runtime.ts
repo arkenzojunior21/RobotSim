@@ -1,3 +1,4 @@
+import {linkSummary} from './quality'
 import { Recorder } from "./record"
 import { MatchAudio } from "./matchAudio"
 import type { Binding } from "./bindings"
@@ -95,6 +96,7 @@ export function mount(
     const delta = Math.min(0.1, (now - last) / 1000)
     last = now
     if (!sim) return
+    room?.activate(sim)
     const demoEnded = !controllers && sim.status.phase === "round"
     if (room && !room.host && room.receive(sim, publish)) dirty = true
     if (
@@ -124,7 +126,7 @@ export function mount(
       }
       const read = (i: number): Drive => {
         if (!controllers || touch[i]?.some(Boolean)) return touch[i]
-        const profile = setup.profiles[room && !room.host ? 1 : i]
+        const profile = setup.profiles[room?.side??i]
         const power = profile.power / 100
         const c = controllers.current[i]
         if (c.pad !== null) {
@@ -144,7 +146,7 @@ export function mount(
       ) {
         elapsed += delta
         while (elapsed >= stepTime) {
-          sim.tick(input)
+          sim.tick(room?.side?[input[1],input[0]]:input)
           elapsed -= stepTime
         }
         dirty = true
@@ -153,7 +155,7 @@ export function mount(
     }
     if (controllers) {
       const { phase, score, winner, rounds } = sim.status
-      const side = room && !room.host ? 1 : 0
+      const side = room?.side??0
       if (phase === "ready") record.active = false
       if (phase === "countdown" && !record.active) {
         record.reset()
@@ -186,7 +188,7 @@ export function mount(
         }
         record.finish(
           {
-            game: "Sumo",
+            game: "Sumo",link:linkSummary(room?.stats.read()),
             side,
             score,
             winner: winner ?? -1,
@@ -210,7 +212,8 @@ export function mount(
     )
     if (!paused) scene.free.tick(delta)
     if (!dirty && !smooth) return
-    const alpha = smooth ? 1 - Math.exp(-Math.max(delta, 0) / 0.018) : 1
+    if(document.hidden||(!room&&document.querySelector("dialog[open]")&&rendered>0))return
+    const alpha = smooth ? 1 - Math.exp(-Math.max(now-rendered, 0) / (18+Math.min(30,room.stats.read(now).jitter))) : 1
     if (!paused && sim.status.phase === "running" && now - rendered < 1000 / fps - 1) return
     rendered = now
     dirty = false

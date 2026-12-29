@@ -1,3 +1,4 @@
+import {finish} from "./finish"
 import { wedge as heavyWedge } from "./shells"
 import { badge } from "./badge"
 import { kiloBody } from "./kilo"
@@ -23,6 +24,7 @@ export function robotModel(profile: MotorProfile, index: number) {
   const steel = material("#9299a4", 0.8, 0.25)
   const team = material(players[index].color)
   const rubber = material(profile.tireColor??(mini ? "#a30824" : "#16171a"), 0.05, 0.76)
+  finish(rubber,true);finish(silver);finish(steel)
   const add = (
     geo: T.BufferGeometry,
     m: T.Material,

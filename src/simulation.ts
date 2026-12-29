@@ -73,9 +73,18 @@ export function layout(profile: MotorProfile) {
 }
 
 function relativeVoltage(bot: Bot) {
-  return (bot.profile.battery / 100) * (1 - Math.min(0.06, Math.max(0, bot.dutySeconds - 1) * 0.001))
+  const sag = (bot.load * bot.profile.sag) / 100
+  const thermal = Math.min(0.18, Math.max(0, bot.temperature - 70) * 0.006)
+  return (
+    (1 - sag) *
+    (1 - thermal) *
+    (bot.profile.battery / 100) *
+    (1 - Math.min(0.06, Math.max(0, bot.dutySeconds - 1) * 0.001))
+  )
 }
 interface Bot {
+  temperature: number
+  load: number
   dutySeconds: number
   body: Physics.RigidBody
   shape: ReturnType<typeof layout>
@@ -239,7 +248,18 @@ export class Simulation {
         )
       }
     }
-    return { body, shape, profile, colliders, dutySeconds: 0, input: [0, 0], turn: 0, wheelAngles: [0, 0] }
+    return {
+      body,
+      shape,
+      profile,
+      colliders,
+      temperature: 25,
+      load: 0,
+      dutySeconds: 0,
+      input: [0, 0],
+      turn: 0,
+      wheelAngles: [0, 0],
+    }
   }
 
   private place() {
@@ -254,6 +274,8 @@ export class Simulation {
       bot.body.resetTorques(true)
       bot.input = [0, 0]
       bot.turn = 0
+      bot.load = 0
+      bot.temperature = 25
       bot.dutySeconds = 0
       bot.wheelAngles = [0, 0]
     })
@@ -380,7 +402,8 @@ export class Simulation {
     const steering = Math.abs(command[2] ?? (command[0] - command[1]) * 0.5)
     const lateralSpeed = across.dot(body.linvel())
     const traction = surfaces[this.setup.surface].grip * profile.grip * 1.25
-    const wheelGrip = (traction * shape.mass * gravity) / (2 * shape.wheelZ.length)
+    const wheelGrip =
+      (traction * (1 + 0.085 * profile.compound) * shape.mass * gravity) / (2 * shape.wheelZ.length)
     // Cap each side's motor force to avoid overshooting wheel speed in a single step.
     const forceLimit = Math.min(stallForce, (shape.mass * freeSpeed) / (2 * stepTime))
     // Steering should respond even when both inputs start in the same tick.
@@ -404,10 +427,11 @@ export class Simulation {
     const correction =
       shape.axles === 1 && turn
         ? Math.sqrt(throttleFraction) *
-          Math.min(0.069, Math.abs(command[0]) * 0.43) *
+          Math.min(0.069 + 0.018 * Math.max(0, 1 - 1.8 * Math.abs(command[0])), Math.abs(command[0]) * 0.43) *
           Math.min(1, steering * 20) *
           Math.max(0, 1 - steering * 2)
         : 0
+    let current = 0
     for (let side = 0; side < 2; side++) {
       const target = side === 0 ? command[0] : command[1]
       bot.input[side] += (target - bot.input[side]) * forwardResponse
@@ -428,7 +452,7 @@ export class Simulation {
           // side so continuous thrust can still overcome rolling and lateral drag.
           const motorForce = clamp(speedTarget - speed / freeSpeed) * forceLimit
           const rolling = clamp(speed * 26, -1.35, 1.35)
-          const coast = -shape.mass * (rolling + speed * braking * 22)
+          const coast = -shape.mass * (rolling + (speed * braking * 22 * profile.brake) / 100)
           const engaged = turn ? 1 : Math.min(1, Math.abs(duty) * 10, Math.abs(target) * 10)
           const desired = (motorForce * engaged + coast * (1 - engaged)) / shape.wheelZ.length
           const sideSpeed = velocity.dot(across)
@@ -440,7 +464,13 @@ export class Simulation {
             Math.min(1, driving * 6 + braking) *
               (lateralSpeed * (shape.axles === 1 ? cornering : 21) - passive)
           const lateral = (-scrub * shape.mass) / shape.wheelZ.length
-          const grip = wheelGrip * (withinRing ? 1 : 0.65)
+          // Approximate axle loading from the measured mass offset and forward pitch.
+          const bias =
+            shape.axles === 2 ? clamp((body.localCom().z - 0.025) * 4 + forward.y * 0.45, -0.18, 0.18) : 0
+          const slip = Math.abs(speedTarget - speed / freeSpeed)
+          const pressure = z > 0 ? 1 + bias : 1 - bias
+          const grip = wheelGrip * pressure * (1 - 0.045 * Math.min(1, slip * slip)) * (withinRing ? 1 : 0.65)
+          current += (engaged * Math.min(1, slip)) / (2 * shape.wheelZ.length)
           // Reserve part of the friction circle for cornering even at motor stall.
           const reserve = grip * (shape.axles === 1 ? 0.93 : 0.6)
           const sideForce = clamp(lateral, -reserve, reserve) * Math.max(steering, 0.7)
@@ -461,6 +491,10 @@ export class Simulation {
       }
       bot.wheelAngles[side] += (speedSum / shape.wheelZ.length / shape.radius) * stepTime
     }
+    bot.load += (current - bot.load) * Math.min(1, stepTime / 0.07)
+    // A first order thermal proxy, with a nominal 12 V supply and ambient 25 °C.
+    bot.temperature +=
+      stepTime * ((12 * profile.stallAmps * bot.load ** 2) / 30 - (bot.temperature - 25) / 45)
   }
 
   // Evaluate the same contact in both directions before changing either rigid body.
@@ -638,10 +672,13 @@ export class Simulation {
       const left = this.approach(a),
         right = this.approach(b)
       const mirrored =
-        Math.abs(left.thrust - right.thrust) < 1e-7 &&
+        Math.abs(left.thrust - right.thrust) < 0.0001 &&
         a.shape.mass === b.shape.mass &&
         a.profile.bladeAngle === b.profile.bladeAngle &&
         a.profile.balance === b.profile.balance &&
+        a.profile.compound === b.profile.compound &&
+        a.profile.sag === b.profile.sag &&
+        a.profile.brake === b.profile.brake &&
         a.shape.radius === b.shape.radius &&
         Math.abs(a.body.userForce().x + b.body.userForce().x) < 0.01 &&
         Math.abs(a.body.userForce().z + b.body.userForce().z) < 0.01 &&

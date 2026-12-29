@@ -6,7 +6,7 @@ import { clamp, type Drive } from "./input"
 export const pitch = { x: 1.5, z: 0.875, mouth: 0.175, depth: 0.15, height: 0.2, radius: 0.0325, zone: 0.3 }
 export const dt = 1 / 120
 const { x: X, z: Z, mouth: M, depth: D, radius: Rb } = pitch
-export type Command = { drive: Drive; kick: boolean }
+export type Command = { drive: Drive; kick: boolean; pass?: boolean }
 export const rest: Command = { drive: [0, 0], kick: false }
 export type SoccerState = "ready" | "countdown" | "live" | "goal" | "restart" | "finished"
 export function goalAt(x: number, z: number) {
@@ -155,8 +155,30 @@ export class SoccerGame {
     const d = Math.hypot(b.x - p.x, b.z - p.z)
     const mate = this.robots[i < 2 ? i + 2 : i - 2].translation()
     const mateDistance = Math.hypot(mate.x - b.x, mate.z - b.z)
+    const trailing = this.score[i % 2] < this.score[1 - (i % 2)] && this.time < 45
+    const defending = this.score[i % 2] > this.score[1 - (i % 2)] && this.time < 35
     const support =
-      this.count === 4 && d > 0.24 && mateDistance < 0.7 && mateDistance + (i < 2 ? 0.18 : -0.06) < d
+      this.count === 4 &&
+      d > 0.24 &&
+      mateDistance < (defending ? 1.1 : 0.78) &&
+      mateDistance + (i < 2 ? 0.18 : -0.06) < d
+    // A forward teammate is a passing option only if an opponent blocks the direct lane.
+    const blocked =
+      this.count === 4 &&
+      this.robots.some((r, j) => {
+        if (j % 2 === i % 2) return false
+        const o = r.translation()
+        const ahead = (o.x - b.x) * sign
+        return ahead > 0 && ahead < 0.55 && Math.abs(o.z - b.z) < 0.16
+      })
+    const pass =
+      blocked &&
+      !support &&
+      (mate.x - b.x) * sign > 0.22 &&
+      mateDistance < 1.2 &&
+      Math.abs(mate.z - b.z) > 0.2
+    const aimX = pass ? mate.x : X * sign,
+      aimZ = pass ? mate.z : 0
     if (d < 0.3 && this.trapped > 1.1) {
       const turn = Math.sign(b.z || 1) * sign
       if (this.trapped < 1.55) return { drive: [-0.69, -0.69], kick: false }
@@ -172,8 +194,8 @@ export class SoccerGame {
       x = -sign * 1.32
       z = clamp(b.z + velocity.z * clamp((1.32 + sign * b.x) / toward, 0, 0.65), -0.28, 0.28)
     } else if (support) {
-      x = sign * clamp(b.x * sign - 0.68, -1.19, 0.55)
-      z = clamp(-b.z * 0.55, -0.48, 0.48)
+      x = sign * clamp(b.x * sign + (trailing || blocked ? 0.36 : defending ? -0.88 : -0.68), -1.19, 1.16)
+      z = clamp(-b.z * 0.55 + (blocked ? (b.z < 0 ? 0.32 : -0.32) : 0), -0.48, 0.48)
     } else {
       const behind = (b.x - p.x) * sign
       const goalDistance = Math.max(0.01, Math.hypot(X * sign - b.x, b.z))
@@ -192,10 +214,18 @@ export class SoccerGame {
       x = clamp(x + lead * velocity.x, -1.37, 1.37)
       z = clamp(z + lead * velocity.z, -0.745, 0.745)
     }
+    if (!guard && d > 0.2) {
+      const projected = b.z + velocity.z * 0.18
+      if (Math.abs(projected) > Z - Rb && Math.abs(b.z) > 0.65)
+        z = clamp(Math.sign(projected) * 2 * (Z - Rb) - projected, -0.76, 0.76)
+      if (this.count === 4 && Math.hypot(mate.x - p.x, mate.z - p.z) < 0.29) {
+        z = clamp(z + (p.z > mate.z ? 0.23 : -0.23), -0.76, 0.76)
+      }
+    }
     const angle = heading(this.robots[i])
     const delta = Math.atan2(z - p.z, x - p.x) - angle
     const error = Math.atan2(Math.sin(delta), Math.cos(delta))
-    const goalError = Math.atan2(-b.z, X * sign - b.x) - angle
+    const goalError = Math.atan2(aimZ - b.z, aimX - b.x) - angle
     const aimed = Math.cos(goalError) > 0.988
     const turning = d < 0.165 && Math.abs(error) < 0.56 && !aimed && this.trapped < 1
     const gas =
@@ -204,6 +234,7 @@ export class SoccerGame {
         : Math.max(0, Math.cos(error)) * (turning ? 0.24 : support ? 0.69 : 0.95)
     return {
       drive: soccerDrive(gas, clamp(turning ? Math.sin(goalError) : error * 1.3)),
+      pass,
       kick: d < 0.145 && (aimed || this.trapped > 1.85) && Math.abs(error) < 0.48 && this.cooldown[i] <= 0,
     }
   }
@@ -238,7 +269,7 @@ export class SoccerGame {
       front < 0.139 &&
       Math.abs(side) < 0.066
     ) {
-      const impulse = 0.183 * clamp(this.power[i] / 100, 0.4, 1)
+      const impulse = (cmd.pass ? 0.105 : 0.183) * clamp(this.power[i] / 100, 0.4, 1)
       this.ball.applyImpulse({ x: c * impulse, y: 0, z: s * impulse }, true)
       body.applyImpulse({ x: -c * impulse, y: 0, z: -s * impulse }, true)
       this.shots[i % 2]++

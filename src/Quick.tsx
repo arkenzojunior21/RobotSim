@@ -74,7 +74,7 @@ export function Quick({ pool, join }: { pool: string; join: (host: boolean, id: 
             set(false)
             return
           }
-          mine = { id: me, cost: Math.round(performance.now() - start) }
+          mine = { id: me, cost: Math.round(performance.now() - start)+Math.max(0,8-(navigator.hardwareConcurrency||4))*12 }
           status("Mencari lawan…")
           await ch.track(mine)
         })

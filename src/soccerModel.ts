@@ -1,3 +1,4 @@
+import {finish} from "./finish"
 import { badge } from "./badge"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
@@ -43,6 +44,7 @@ export function soccerModel(i: number, compact = false) {
   // Open twin-rail chassis, bent side guides and an exposed controller deck.
   const rail = material("#eabd23", 0.46),
     rubber = material("#17225d")
+  finish(rubber,true)
   box(root, rail, -0.012, 0.023, 0, 0.144, 0.009, 0.135, 0.003)
   box(root, team, 0.061, 0.052, 0, 0.01, 0.098, 0.178, 0.002)
   box(root, rail, 0.049, 0.064, 0, 0.012, 0.011, 0.164)
@@ -128,6 +130,14 @@ export function soccerModel(i: number, compact = false) {
     for (const z of [-0.043, 0.043])
       mesh(root, new T.CylinderGeometry(0.003, 0.003, 0.014, 8), steel, x, 0.056, z)
   for (let j = 0; j < 4; j++) box(root, navy, -0.021 + j * 0.014, 0.062, -0.036, 0.01, 0.011, 0.013)
+  // Driver board, plated headers, crimp sockets and cable relief.
+  const pcb=material("#115d55")
+  box(root,pcb,.007,.059,-.032,.048,.003,.012)
+  for(let n=0;n<6;n++)box(root,rail,-.011+n*.006,.062,-.032,.002,.004,.002)
+  for(const s of [-1,1]){
+    const lead=new T.CatmullRomCurve3([new T.Vector3(-.029,.058,s*.031),new T.Vector3(-.018,.074,s*.043),new T.Vector3(.015,.062,s*.038)])
+    mesh(root,new T.TubeGeometry(lead,10,.0014,6,false),s===1?black:material("#bd402b"),0,0,0)
+  }
   const arrow = new T.Shape()
   arrow.moveTo(0.094, 0)
   arrow.lineTo(0.048, 0.034)
@@ -171,6 +181,7 @@ function compactModel(i: number) {
   part(black, 0.024, 0.065, 0, 0.005, 0.025, 0.046)
   part(hub, 0.047, 0.063, 0, 0.027, 0.01, 0.016)
   // Full-height folded blade with three cut-through vent slots.
+  finish(tread,true);finish(alloy)
   const face = new T.Shape()
   face.moveTo(-0.09, 0)
   face.lineTo(0.09, 0)

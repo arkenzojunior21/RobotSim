@@ -1,3 +1,4 @@
+import {finish} from "./finish"
 import { badge } from "./badge"
 import { bladeOutline } from "./blade"
 import * as T from "three"
@@ -25,6 +26,7 @@ export function baja(profile: MotorProfile, index: number) {
     tread = mat(profile.tireColor??"#9a9a99", 0.03, 0.74),
     board = mat("#17372c"),
     team = mat(players[index].color)
+  finish(tread,true);finish(rim)
   const grain = paint(128, 256, (g) => {
     for (let y = 0; y < 256; y++) {
       const v = 232 + Math.floor(23 * Math.abs(Math.sin(y * 439.07)))

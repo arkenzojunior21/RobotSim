@@ -22,10 +22,28 @@ export function opponent(level: Level, round: number) {
   let reverseUntil = 0
   let flankUntil = 0
   let previousGap = Infinity
+  let habit = 0
+  let readAt = 0
+  let mistake = 0
   return (sim: Simulation): Drive => {
     if (ticks++ % cadence[level]) return last
-    const style=sim.setup.strategy
     const [player, bot] = sim.bots
+    const behind = sim.status.score[0] > sim.status.score[1]
+    const lighter = bot.shape.mass < player.shape.mass
+    const style =
+      !sim.setup.strategy || sim.setup.strategy === "Adaptif"
+        ? easy
+          ? "Adaptif"
+          : lighter
+            ? "Serang sisi"
+            : behind
+              ? round % 2
+                ? "Balas serang"
+                : "Serang sisi"
+              : sim.status.time < 12
+                ? "Agresif"
+                : "Adaptif"
+        : sim.setup.strategy
     const pos = new Vector3().copy(bot.body.translation())
     const target = new Vector3().copy(player.body.translation())
     const front = new Vector3(0, 0, -1).applyQuaternion(bot.body.rotation())
@@ -41,7 +59,7 @@ export function opponent(level: Level, round: number) {
     if (retreat && distance < radius - size * 0.95) {
       retreat = false
       // Settle after reversing before turning back into play.
-      hesitateUntil = time + .25
+      hesitateUntil = time + 0.25
       nextPause = time + 1
       reverseUntil = 0
     }
@@ -55,17 +73,41 @@ export function opponent(level: Level, round: number) {
       const velocity = player.body.linvel()
       const moving = Math.hypot(velocity.x, velocity.z) > 0.08
       const wait = easy ? (moving ? 0.85 : 1.65) : hard ? (moving ? 0.1 : 0.35) : moving ? 0.35 : 0.8
-      const delay=style==="Agresif"?.08:style==="Bertahan"?2:style==="Balas serang"?(moving?.22:2.6):wait
+      const delay =
+        style === "Agresif"
+          ? 0.08
+          : style === "Bertahan"
+            ? 2
+            : style === "Balas serang"
+              ? moving
+                ? 0.22
+                : 2.6
+              : wait
       if (time < delay + temperament * (easy ? 0.75 : 0.32)) return (last = [0, 0])
       attackStart = time
       nextPause = time + (easy ? 0.56 : 1.15) + temperament * 0.32
       if (temperament < 0.5) side *= -1
-      if (style==='Serang sisi'||hard || (!easy && temperament > 0.5)) flankUntil = time + (hard ? 0.63 : 0.38)
+      if (style === "Serang sisi" || hard || (!easy && temperament > 0.5))
+        flankUntil = time + (hard ? 0.63 : 0.38)
     }
     const pursuit = time - (attackStart ?? time)
     const closing = previousGap - gap
     previousGap = gap
     const velocity = player.body.linvel()
+    // Smooth observed lateral movement instead of reading the human controller.
+    const lateral = velocity.x * right.x + velocity.z * right.z
+    habit = habit * 0.8 + clamp(lateral) * 0.2
+    if (time >= readAt) {
+      mistake =
+        Math.sin(time * 4.3 + temperament * 6) *
+        (easy ? 0.18 : hard ? 0.014 : 0.06) *
+        Math.min(1, Math.hypot(velocity.x, velocity.z) * 3)
+      readAt = time + 0.5 + temperament
+      if (!easy && !close && Math.abs(habit) > 0.13 && style !== "Agresif") {
+        side = -Math.sign(habit)
+        flankUntil = time + 0.32
+      }
+    }
     const stalled = close && Math.hypot(velocity.x, velocity.z) < 0.06
     blocked = stalled ? blocked + cadence[level] * sim.world.timestep : 0
     if (!retreat) {
@@ -96,18 +138,24 @@ export function opponent(level: Level, round: number) {
     } else if (!close) {
       if (hard) target.addScaledVector(player.body.linvel(), Math.min(0.16, gap * 0.38))
       // Brief direct approach, then aim just off the opponent's shoulder.
-      if(style==="Bertahan"&&gap>size*2&&closing>0&&distance<radius*.6)return (last=[0,0])
-      if(style==="Balas serang" &&gap>size*1.7)target.addScaledVector(velocity,.2)
-      if (style!=="Agresif" && (time < flankUntil || (style==="Serang sisi" && pursuit<1)) && pursuit > 0.06 && gap > size * 1.35) {
+      if (style === "Bertahan" && gap > size * 2 && closing > 0 && distance < radius * 0.6)
+        return (last = [0, 0])
+      if (style === "Balas serang" && gap > size * 1.7) target.addScaledVector(velocity, 0.2)
+      if (
+        style !== "Agresif" &&
+        (time < flankUntil || (style === "Serang sisi" && pursuit < 1)) &&
+        pursuit > 0.06 &&
+        gap > size * 1.35
+      ) {
         const offset = new Vector3(1, 0, 0).applyQuaternion(player.body.rotation())
-        target.addScaledVector(offset, side * size * (hard ? 1.48 : 0.8))
+        target.addScaledVector(offset, side * size * (hard ? 1.62 : 0.8))
         target.clampLength(0, radius - size * 0.7)
       }
     }
     const aim = target.sub(pos)
     aim.y = 0
     const angle = Math.atan2(aim.dot(right), aim.dot(front))
-    const correction = angle + bot.body.angvel().y * (hard ? 0.085 : 0.05)
+    const correction = angle + (close || retreat ? 0 : mistake) + bot.body.angvel().y * (hard ? 0.085 : 0.05)
     const turn = clamp(correction * 0.65, -0.56, 0.56)
     const forward = Math.max(0, 1 - Math.abs(angle) * 0.78)
     const boost = !easy && !retreat && Math.abs(angle) < 0.24 && (close || hard)

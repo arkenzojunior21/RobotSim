@@ -72,3 +72,11 @@ Saat gas dilepas, efek pengereman mereda seiring turunnya daya motor. Saat berbe
 Pilih **Sumo → Kendali → Pemain 1 atau Pemain 2**. Untuk kelas 3 kg, pilih RS Baja, Saga, Arang atau Nila. Geser sudut blade dari 2° hingga 14° sambil memutar model untuk memeriksa ujung pelat. Gunakan **Atur motor** untuk menyimpan sudut bersama profil. Di Garasi, buka bagian teknik untuk membandingkan akselerasi dan pengereman. Di Soccer, pilih RS Arus atau RS Laju lewat **Model robot**.
 
 Gunakan **Simpan offline** saat terhubung untuk menyiapkan permainan lokal. Setelah pembaruan, buka ulang aplikasi saat online untuk memuat versi terbaru. Pencarian lawan, ruang online, sinkronisasi akun dan Piala Online membutuhkan internet. Host harus tetap terhubung sampai pertandingan selesai.
+
+## Pemeriksaan rilis dan akun
+
+Jalankan `npm test`, `npm run build`, lalu `npm run smoke` dengan Chromium Playwright. Untuk Chrome terpasang gunakan `CHROME_CHANNEL=chrome`. Uji WebRTC di perangkat berbeda sebelum menyelenggarakan piala. Kualitas sambungan bergantung pada perangkat, rute dan ketersediaan layanan.
+
+Untuk mengaktifkan penghapusan akun mandiri pada proyek Supabase khusus RobotSim, tinjau dan terapkan migrasi `20261230000100_robotsim_self_service.sql` lalu aktifkan `VITE_SELF_DELETE_ENABLED=true` saat build. Fungsi hanya menghapus akun pemanggil yang baru login. Uji dengan akun percobaan. Jangan aktifkan pada proyek yang menyimpan identitas untuk aplikasi lain.
+
+Gunakan Profil untuk mengelola teman, mencadangkan skor dan menyalin diagnostik sesi. Kartu teman dan bagan publik memuat informasi yang sengaja dibagikan dalam tautan. Profil lokal tetap di browser setelah keluar akun. Gunakan profil browser terpisah pada perangkat bersama.

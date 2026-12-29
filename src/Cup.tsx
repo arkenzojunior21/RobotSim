@@ -212,6 +212,25 @@ export function Cup({ onOpen }: { onOpen: () => void }) {
         </>
       )}
       <button onClick={share}>Salin bagan</button>
+      <button
+        onClick={async () => {
+          const url =
+            location.origin +
+            location.pathname +
+            "#cup=" +
+            encodeURIComponent(
+              JSON.stringify({ sport: cup.sport, players: cup.players, results: cup.results ?? [] }),
+            )
+          try {
+            await navigator.clipboard.writeText(url)
+            note("Tautan disalin. Nama dan skor saat ini terlihat oleh siapa saja yang memiliki tautan.")
+          } catch {
+            note(url)
+          }
+        }}
+      >
+        Salin tautan publik
+      </button>
       <small style={{ whiteSpace: "pre-line" }}>{message}</small>
       <button
         onClick={() => {

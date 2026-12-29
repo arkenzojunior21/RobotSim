@@ -167,3 +167,16 @@ body .in-match .tools[data-compact="true"] {
     scroll-padding-bottom: 0;
   }
 }
+.rs-motor,.rs-friend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.rs-motor>span:first-child,.rs-motor>strong{flex:1;overflow-wrap:anywhere}
+.rs-friend select{max-width:160px}
+.rs-restore{max-height:78dvh;overflow:auto;overflow-wrap:anywhere}
+
+@media(orientation:landscape) and (max-height:560px){
+ body main.football-ready[data-online=false] aside>.rs-options{gap:6px;padding:6px 12px 12px}
+ body main.football-ready[data-online=false] .rs-options section{padding:0;margin:0}
+ body main.football-ready[data-online=false] .rs-options p{margin:2px 0;line-height:1.25}
+ body main.football-ready[data-online=false] .football-modes{margin:2px 0}
+ body main.football-ready[data-online=false] .rs-options section:first-child>small{display:none}
+ body main.football-ready[data-online=false] .rs-options section:last-child strong{font-size:12px}
+}

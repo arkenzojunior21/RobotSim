@@ -93,6 +93,14 @@ export function Engineering({ p }: { p: MotorProfile }) {
               ? "Belum berhenti dalam batas uji"
               : "Jarak pengereman " + (100 * test.stop).toFixed(2) + " cm"}
           </h3>
+          <p>
+            Estimasi dua motor · arus puncak {test.amps.toFixed(2)} A · voltage sag {test.drop.toFixed(1)}% ·
+            suhu akhir {test.temp.toFixed(2)} °C. Asumsi 12 V, suhu awal 25 °C.
+          </p>
+          <p>
+            Laju puncak {test.peakSpeed.toFixed(2)} m/s. Untuk kalibrasi, ukur laju robot di lintasan yang
+            sama dan gunakan rasio laju terukur terhadap simulasi sebagai pengali RPM.
+          </p>
           <div className="rs-grid">
             {(["speed", "accel"] as const).map((k) => (
               <Plot

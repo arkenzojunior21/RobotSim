@@ -1,3 +1,4 @@
+import { takeSeat, linkSummary } from "./quality"
 import { localFrame, resumeLocal } from "./soccerRoom"
 import { useMatchGuard, checkpoint, Restore, GraphicsError, useCompactHud, ShowCamera } from "./safety"
 import { calibrate, graphics, read, save } from "./preferences"
@@ -136,6 +137,8 @@ export function Soccer({
       kick.current.fill(false)
       if (!network.current && match.current && !match.current.paused) pause()
     }
+    const park = () => network.current?.park()
+    window.addEventListener("pagehide", park)
     window.addEventListener("keydown", key)
     window.addEventListener("keyup", key)
     window.addEventListener("blur", blur)
@@ -171,7 +174,7 @@ export function Soccer({
             const commands = g.robots.map((_, i) => {
               if (i >= g.count) return undefined
               if (net && i > 0) return elapsed + delta >= dt ? net.command(i) : undefined
-              if (!(g.humans & (1 << i))) return undefined
+              if (!net && !(g.humans & (1 << i))) return undefined
               const c = controls[i]
               const pad = c ? pads.find((p) => p.index === c.pad) : extras[i - 2]
               const kb = keyboardDrive(keys.current, i, 0.83)
@@ -197,6 +200,10 @@ export function Soccer({
             if (!remote && !net?.recovering) {
               elapsed += delta
               while (elapsed >= dt) {
+                if (net?.host && g.localSlot !== 0) {
+                  commands[g.localSlot] = local
+                  commands[0] = undefined
+                }
                 g.tick(commands)
                 elapsed -= dt
                 kick.current.fill(false)
@@ -229,6 +236,7 @@ export function Soccer({
           if (g.phase === "finished" && record.active)
             record.finish({
               game: "Soccer",
+              link: linkSummary(net?.stats),
               mode: (net ? "Online" : g.humans === 1 ? "Solo" : "Lokal") + (g.count === 4 ? " 2v2" : " 1v1"),
               side: g.localSlot % 2,
               score: g.score,
@@ -276,6 +284,7 @@ export function Soccer({
       scene.current = null
       match.current?.dispose()
       match.current = null
+      window.removeEventListener("pagehide", park)
       window.removeEventListener("keydown", key)
       window.removeEventListener("keyup", key)
       window.removeEventListener("blur", blur)
@@ -326,7 +335,18 @@ export function Soccer({
     setMessage(reason)
     refresh((v) => v + 1)
   }
-  function connect(host: boolean, autoCode?: string) {
+  const returningSeat = useRef<ReturnType<typeof takeSeat>>(undefined)
+  useEffect(() => {
+    returningSeat.current = takeSeat("soccer")
+  }, [])
+  useEffect(() => {
+    if (!g || !returningSeat.current) return
+    const seat = returningSeat.current
+    returningSeat.current = undefined
+    setOnline(true)
+    connect(false, seat.code, seat.token)
+  }, [g])
+  function connect(host: boolean, autoCode?: string, token?: string) {
     if (!g || network.current) return
     setMessage("")
     const session = new SoccerRoom(
@@ -340,6 +360,7 @@ export function Soccer({
       leave,
       autoCode ? "purple" : team,
     )
+    if (token) session.resume(token)
     network.current = session
     refresh((v) => v + 1)
     void session.open()
@@ -467,6 +488,7 @@ export function Soccer({
               title={room.stats?.detail}
               data-high={room.rtt !== undefined && room.rtt >= 120}
             >
+              {room.migrated && room.host ? "Host baru · " : ""}
               {room.rtt === undefined ? "Online" : room.rtt + " ms"}
             </small>
           )}
@@ -537,7 +559,7 @@ export function Soccer({
                 <TouchPad
                   key={i}
                   player={i}
-                  team={guest ? g.localSlot % 2 : i}
+                  team={room ? g.localSlot % 2 : i}
                   power={0.83}
                   slow={0.35}
                   deadzone={controls[i].deadzone}
