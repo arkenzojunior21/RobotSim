@@ -10,7 +10,7 @@ import { levels } from "./bot"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import {
-  Check,
+  Target,
   Maximize,
   Minimize,
   Pause,
@@ -140,6 +140,17 @@ function App() {
   const [ping, report] = useState<number>()
   const room = session?.room
   const match = session?.setup ?? setup
+  const practice = match.bot === "Practice"
+  const touchscreen = matchMedia("(pointer: coarse)").matches
+  function fromHome(w: typeof inspect, train: boolean) {
+    const [player, opponent] = setup.profiles
+    setSetup({
+      ...setup,
+      bot: train ? "Practice" : practice ? (touchscreen ? "Easy" : undefined) : setup.bot,
+      profiles: [player.weight === w ? player : defaultProfile(w), opponent],
+    })
+    enter()
+  }
   function leaveRoom() {
     link.current?.close()
     link.current = null
@@ -250,7 +261,7 @@ function App() {
     ? room.host
       ? ["Kamu · P1", "P2"]
       : ["P1", "Kamu · P2"]
-    : ["Pemain 1", setup.bot ? "Bot" : "Pemain 2"]
+    : ["Pemain 1", practice ? "Bot diam" : setup.bot ? "Bot" : "Pemain 2"]
   const weight = modal === "tune" && draft ? draft.weight : setup.profiles[padEditor].weight
   const robot = robots[weight]
   const { phase, score, time, winner, reason, rounds } = status
@@ -325,9 +336,10 @@ function App() {
   }, [modal])
   const busy = playing || result || !!room
   function deviceName(i: number) {
-    if (i === 1 && setup.bot) return "Bot"
+    if (i === 1 && setup.bot) return "Atur motor"
     const pad = controls[i].pad
     if (pad !== null) return "Stik " + (pad + 1)
+    if (touchscreen) return "Layar sentuh"
     return setup.bot || controls[1 - i].pad !== null
       ? "Keyboard · WASD / ↑↓"
       : i === 0
@@ -379,7 +391,9 @@ function App() {
       </header>
       {home ? (
         <Dashboard
-          enter={enter}
+          selected={setup.profiles[0].weight}
+          enter={(w) => fromHome(w, false)}
+          practice={(w) => fromHome(w, true)}
           garage={(w) => {
             setInspect(w)
             show("garage")
@@ -387,7 +401,7 @@ function App() {
           help={() => show("help")}
         />
       ) : (
-        <main className={busy ? "in-match" : ""}>
+        <main className={busy ? "in-match" : "preparation"}>
           <section className="stage">
             <div ref={host} className="canvas" data-view={top ? "top" : "orbit"} />
             <div className="stage-actions">
@@ -398,6 +412,18 @@ function App() {
                     <X />
                   </button>
                 </>
+              )}
+              {practice && playing && (
+                <button
+                  aria-label="Ulangi latihan"
+                  data-hint="Kembali ke posisi awal"
+                  onClick={() => {
+                    sim?.reset()
+                    sim?.start(true)
+                  }}
+                >
+                  <RotateCcw />
+                </button>
               )}
               {playing && !room && (
                 <button
@@ -427,22 +453,28 @@ function App() {
             <div className="hud">
               <small>{playing ? "Tanding" : result ? "Hasil tanding" : "Persiapan tanding"}</small>
               <h2>
-                Duel
+                {practice ? "Latihan" : "Duel"}
                 <br />
-                {setup.bot ? "bot" : "lokal"}
+                {practice ? "bebas" : setup.bot ? "bot" : "lokal"}
               </h2>
-              <div className="score">
-                {names.map((name, i) => (
-                  <div className={"team p" + i} key={i}>
-                    <strong>{name}</strong>
-                    <b>{score[i]}</b>
-                  </div>
-                ))}
-                <div className="clock">
-                  <small>RONDE {rounds + (result ? 0 : 1)}</small>
-                  <b>{time === 60 ? "01:00" : "00:" + String(time).padStart(2, "0")}</b>
+              {practice ? (
+                <div className="practice-goal">
+                  <Target /> Bot diam · Tanpa timer
                 </div>
-              </div>
+              ) : (
+                <div className="score">
+                  {names.map((name, i) => (
+                    <div className={"team p" + i} key={i}>
+                      <strong>{name}</strong>
+                      <b>{score[i]}</b>
+                    </div>
+                  ))}
+                  <div className="clock">
+                    <small>RONDE {rounds + (result ? 0 : 1)}</small>
+                    <b>{time === 60 ? "01:00" : "00:" + String(time).padStart(2, "0")}</b>
+                  </div>
+                </div>
+              )}
             </div>
             {!busy && pads.length > 0 && (
               <div className="pad-guide">
@@ -552,9 +584,17 @@ function App() {
             )}
             {result && (
               <div className="overlay verdict" role="status">
-                <small>{final ? "HASIL PERTANDINGAN" : "HASIL RONDE " + rounds}</small>
+                <small>{practice ? "LATIHAN" : final ? "HASIL PERTANDINGAN" : "HASIL RONDE " + rounds}</small>
                 <h2 className={"p" + winner}>
-                  {winner !== null ? (
+                  {practice ? (
+                    winner === 0 ? (
+                      "Bot keluar ring"
+                    ) : winner === 1 ? (
+                      "Kamu keluar ring"
+                    ) : (
+                      "Keduanya keluar"
+                    )
+                  ) : winner !== null ? (
                     <>
                       <Trophy /> {names[winner]} menang
                     </>
@@ -562,18 +602,21 @@ function App() {
                     "Seri"
                   )}
                 </h2>
-                <p>
-                  {reason} · {score.join(" – ")}
-                </p>
+                {!practice && (
+                  <p>
+                    {reason} · {score.join(" – ")}
+                  </p>
+                )}
                 {room && !room.host ? (
                   <p>Menunggu host…</p>
                 ) : (
                   <button
                     className="primary"
                     disabled={final && phase === "round"}
-                    onClick={() => sim?.start()}
+                    onClick={() => sim?.start(practice)}
                   >
-                    {final ? "Main lagi" : "Mulai ronde selanjutnya"} <ArrowRight />
+                    {practice ? "Ulangi latihan" : final ? "Main lagi" : "Mulai ronde selanjutnya"}{" "}
+                    <ArrowRight />
                   </button>
                 )}
                 <button onClick={() => (room ? leaveRoom() : sim?.reset())}>
@@ -584,6 +627,60 @@ function App() {
           </section>
           {!busy && (
             <aside>
+              <fieldset>
+                <legend>Mode main</legend>
+                {setup.bot && !practice && (
+                  <select
+                    className="level"
+                    aria-label="Tingkat bot"
+                    value={setup.bot}
+                    onChange={(e) => setSetup({ ...setup, bot: e.target.value as Setup["bot"] })}
+                  >
+                    {levels.map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </select>
+                )}
+                <div className="mode-grid">
+                  <button
+                    aria-label="Latihan bot diam"
+                    data-hint="Latihan bebas dengan bot diam"
+                    aria-pressed={practice}
+                    onClick={() => setSetup({ ...setup, bot: "Practice" })}
+                  >
+                    <Target />
+                    Latihan
+                  </button>
+                  <button
+                    aria-label="Lawan bot"
+                    data-hint="Pilih tingkat Easy, Medium atau Hard"
+                    aria-pressed={!!setup.bot && !practice}
+                    onClick={() => {
+                      if (!setup.bot || practice) setSetup({ ...setup, bot: "Easy" })
+                    }}
+                  >
+                    <Bot />
+                    Lawan bot
+                  </button>
+                  <button
+                    data-hint="Dua pemain di satu perangkat"
+                    aria-pressed={!setup.bot}
+                    onClick={() => setSetup({ ...setup, bot: undefined })}
+                  >
+                    <Users />
+                    Berdua
+                  </button>
+                  <button
+                    aria-label="Duel online"
+                    data-hint="Buat ruang atau masukkan kode teman"
+                    disabled={!sim || error}
+                    onClick={() => show("online")}
+                  >
+                    <Globe />
+                    Online
+                  </button>
+                </div>
+              </fieldset>
               <fieldset disabled={busy}>
                 <legend>Kelas robot</legend>
                 <button className="model" onClick={garage}>
@@ -616,37 +713,6 @@ function App() {
                       </button>
                     </div>
                   ))}
-                </div>
-              </fieldset>
-              <fieldset disabled={busy}>
-                <legend>Lawan</legend>
-                {setup.bot && (
-                  <select
-                    className="level"
-                    aria-label="Tingkat bot"
-                    value={setup.bot}
-                    onChange={(e) => setSetup({ ...setup, bot: e.target.value as Setup["bot"] })}
-                  >
-                    {levels.map((l) => (
-                      <option key={l}>{l}</option>
-                    ))}
-                  </select>
-                )}
-                <div className="tabs">
-                  <button
-                    data-hint="Duel lokal dengan keyboard atau dua stik"
-                    aria-pressed={!setup.bot}
-                    onClick={() => setup.bot && setSetup({ ...setup, bot: undefined })}
-                  >
-                    <Users /> Pemain vs Pemain {!setup.bot && <Check />}
-                  </button>
-                  <button
-                    data-hint="Latihan melawan bot · Easy, Medium, Hard"
-                    aria-pressed={!!setup.bot}
-                    onClick={() => !setup.bot && setSetup({ ...setup, bot: "Medium" })}
-                  >
-                    <Bot /> Pemain vs Bot {setup.bot && <Check />}
-                  </button>
                 </div>
               </fieldset>
               <fieldset disabled={busy}>
@@ -709,23 +775,26 @@ function App() {
               <div className="launch">
                 <button
                   className="primary"
-                  data-hint="60 detik per ronde · Raih 2 poin untuk menang"
+                  data-hint={
+                    practice ? "Dorong bot keluar ring" : "60 detik per ronde · Raih 2 poin untuk menang"
+                  }
                   disabled={!sim || error}
                   onClick={() => {
                     window.scrollTo(0, 0)
                     sim?.start()
                   }}
                 >
-                  {!sim ? "Memuat arena" : "Mulai tanding"}
+                  {!sim ? "Memuat arena" : practice ? "Mulai latihan" : "Mulai tanding"}
                   <ArrowRight />
                 </button>
-                <button disabled={!sim || error} className="online-entry" onClick={() => show("online")}>
-                  <Globe /> Duel online
-                </button>
+                <p aria-live="polite">
+                  {practice
+                    ? "Dorong bot diam keluar ring. Ulangi sepuasnya."
+                    : setup.bot
+                      ? "Lawan bot " + setup.bot + ". Raih 2 poin untuk menang."
+                      : "Main berdua di satu perangkat. Raih 2 poin."}
+                </p>
               </div>
-              <button className="help" aria-label="Bantuan" onClick={() => show("help")}>
-                ?
-              </button>
             </aside>
           )}
         </main>
@@ -799,7 +868,7 @@ function App() {
         </Modal>
       )}
       {modal === "pause" && (
-        <Modal title="Pertandingan dijeda" close={close}>
+        <Modal title={practice ? "Latihan dijeda" : "Pertandingan dijeda"} close={close}>
           <div className="row">
             <button className="primary resume" onClick={close}>
               <Play />
@@ -812,7 +881,7 @@ function App() {
               }}
             >
               <RotateCcw />
-              Batalkan laga
+              {practice ? "Akhiri latihan" : "Batalkan laga"}
             </button>
           </div>
           <button className="full-row" onClick={fullscreen}>
@@ -885,7 +954,9 @@ function App() {
             <>
               <p>
                 {active.pad === null
-                  ? deviceName(padEditor) + " · Shift untuk boost"
+                  ? touchscreen
+                    ? "Geser stik layar untuk bergerak. Putar HP ke posisi horizontal untuk memakai dua stik."
+                    : deviceName(padEditor) + " · Shift untuk boost"
                   : "Stik aktif. Keyboard tersedia untuk pemain lain."}
               </p>
               <label>
@@ -1040,11 +1111,18 @@ function App() {
       )}
       {modal === "help" && (
         <Modal title="Panduan tanding" close={close}>
+          <h3>Pertama kali main?</h3>
+          <p>
+            Pilih Latihan, lalu Mulai latihan. Kamu mengendalikan P1. Dekati bot diam dari depan dan dorong
+            sampai keluar ring. Tekan Ulangi latihan untuk mengembalikan kedua robot ke posisi awal.
+            Latihan bebas tanpa timer dan skor.
+          </p>
+          <h3>Pertandingan</h3>
           <p>
             Dorong lawan hingga menyentuh lantai di luar arena. Satu ronde berlangsung 60 detik. Raih dua poin
             untuk menang.
           </p>
-          <h3>Pemain vs Bot</h3>
+          <h3>Lawan bot</h3>
           <p>
             Easy menunggu dan memberi jeda tanpa boost. Medium sesekali menyerang dari samping. Hard
             mengantisipasi gerak, mengecoh, dan menjaga jarak dari tepi.

@@ -17,7 +17,7 @@ let initialized: Promise<void> | undefined
 export const initPhysics = () => (initialized ??= RAPIER.init())
 
 export interface Setup {
-  bot?: Level
+  bot?: Level | "Practice"
   diameter: Diameter
   surface: Surface
   profiles: readonly [MotorProfile, MotorProfile]
@@ -227,7 +227,8 @@ export class Simulation {
     if (reset || this.status.phase === "finished") this.status = initialStatus()
     this.place()
     this.remaining = maxRound
-    this.think = this.setup.bot ? opponent(this.setup.bot, this.status.rounds) : undefined
+    const bot = this.setup.bot
+    this.think = bot === "Practice" ? () => [0, 0] : bot ? opponent(bot, this.status.rounds) : undefined
     this.countdown = 3
     this.publish({ phase: "countdown", countdown: 3, time: maxRound, winner: null, reason: "" })
   }
@@ -370,7 +371,8 @@ export class Simulation {
     this.drive(this.bots[0], commands[0])
     this.drive(this.bots[1], this.think?.(this) ?? commands[1])
     this.world.step()
-    this.remaining -= stepTime
+    const practice = this.setup.bot === "Practice"
+    if (!practice) this.remaining -= stepTime
     const time = Math.max(0, Math.ceil(this.remaining))
     const out = this.bots.map((bot) => {
       let groundedOutside = false
@@ -390,7 +392,7 @@ export class Simulation {
     if (out.some(Boolean) || time === 0) {
       const winner = out[0] === out[1] ? null : out[0] ? 1 : 0
       const score: [number, number] = [...this.status.score]
-      if (winner !== null) score[winner]++
+      if (winner !== null && !practice) score[winner]++
       this.resultTime = 1.05
       this.publish({
         phase: "round",

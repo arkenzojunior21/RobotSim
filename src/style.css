@@ -279,7 +279,7 @@ legend,
 }
 aside {
   display: grid;
-  grid-template-columns: 30.85% 22.4% 27.7% 19.05%;
+  grid-template-columns: 25% 30% 26% 19%;
   padding: clamp(19px, 2.7dvh, 27px) var(--pad);
   height: var(--dock);
   position: relative;
@@ -371,17 +371,6 @@ input:not([type="checkbox"], [type="range"]) {
 .robot-picker button[aria-pressed="true"] {
   box-shadow: inset 0 -3px var(--blue);
 }
-aside .tabs {
-  flex-direction: column;
-  height: 102px;
-  gap: 6px;
-}
-aside .tabs button {
-  justify-content: start;
-  padding: 0 10px;
-  gap: 9px;
-  font-weight: 600;
-}
 .tabs svg:last-child:not(:first-child) {
   margin-left: auto;
 }
@@ -456,10 +445,44 @@ aside select:hover:enabled {
   font: 700 min(1.55vw, 24px) var(--display);
   letter-spacing: -0.055em;
 }
-.launch button + button {
-  height: 48px;
+.launch p {
+  color: #47577d;
+  margin: 9px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
 }
-.launch .online-entry, .backup-link {
+.mode-grid {
+  clear: both;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.mode-grid button {
+  min-height: 49px;
+  border: 1px solid var(--line);
+  font-size: clamp(11px, 1vw, 14px);
+  background: #fafbff;
+}
+.mode-grid button[aria-pressed=true],
+.mode-grid button:hover:enabled {
+  color: var(--blue);
+  border-color: var(--blue);
+  background: #e6ecff;
+}
+.mode-grid button[aria-pressed=true] {
+  box-shadow: inset 0 -3px var(--blue);
+}
+.practice-goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  width: max-content;
+  background: #101933da;
+  font-weight: 600;
+  color: white;
+}
+.backup-link {
   color: var(--blue);
   font-weight: 700;
   gap: 8px;
@@ -723,10 +746,6 @@ dialog .studio button:not(.primary) {
   .preset svg + svg {
     right: 3px;
   }
-  aside .tabs button {
-    font-size: 12px;
-    gap: 5px;
-  }
 }
 @media (max-width: 900px) {
   :root {
@@ -805,7 +824,7 @@ dialog .studio button:not(.primary) {
   }
   aside {
     height: auto;
-    grid-template-columns: 55% 45%;
+    grid-template-columns: 45% 55%;
     padding: 18px var(--pad);
     row-gap: 20px;
   }
@@ -818,12 +837,13 @@ dialog .studio button:not(.primary) {
   fieldset:nth-child(3) {
     border: 0;
   }
-  .model {
+  .level {
     right: 3vw;
   }
-  .level {
+  .model {
     right: 0;
   }
+  .practice-goal { margin: auto; font-size: 12px }
   .launch {
     padding: 30px 0 0 3vw;
   }
@@ -867,20 +887,18 @@ dialog .studio button:not(.primary) {
     padding: 0;
     border: 0;
   }
-  .model {
+  .level {
     right: 0;
   }
-  aside .tabs {
-    height: 46px;
-    flex-direction: row;
+  .preparation .stage {
+    height: clamp(240px, 36dvh, 350px);
   }
-  aside .tabs button {
+  .mode-grid { grid-template-columns: repeat(4, 1fr); gap: 5px }
+  .mode-grid button {
     font-size: 11px;
-    padding: 0 5px;
-    justify-content: center;
-  }
-  aside .tabs svg:last-child:not(:first-child) {
-    display: none;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 61px;
   }
   legend {
     margin-bottom: 6px;
@@ -899,22 +917,76 @@ dialog .studio button:not(.primary) {
     margin-top: 4px;
   }
   .launch {
-    grid-row: 1;
-    display: flex;
-    gap: 12px;
-    align-items: center;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+    background: #f4f5fb;
+    box-shadow: 0 -1px var(--line);
+    text-align: center;
   }
   .launch button:first-child {
     flex: 1;
     font-size: 17px;
     height: 46px;
   }
-  .launch button + button {
-    font-size: 12px;
-  }
+  .launch p { margin-top: 6px }
   .help {
     display: none;
   }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .preparation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(276px, 40vw, 365px);
+    height: calc(100dvh - var(--nav));
+  }
+  .preparation .stage { height: 100%; min-height: 0 }
+  .preparation aside {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    padding: 12px 14px 0;
+    scroll-padding-bottom: 90px;
+  }
+  .preparation aside fieldset, .preparation .launch {
+    flex-shrink: 0;
+    border: none;
+    padding: 0;
+  }
+  .level, .model { right: 0 }
+  .preparation .hud > small, .preparation .hud h2, .preparation .tools:before { display: none }
+  .preparation .hud { top: 12px; width: auto }
+  .preparation .practice-goal { margin: auto }
+  .preparation .stage:after { background: linear-gradient(#141e36ce, transparent 30%) }
+  .preparation .score, .preparation .team, .preparation .clock {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    gap: 6px;
+  }
+  .preparation .team b, .preparation .clock b { margin: 0; font-size: 18px }
+  .preparation .team strong, .preparation .clock small { font-size: 11px }
+  legend { margin-bottom: 6px; font-size: 11px }
+  .mode-grid { grid-template-columns: repeat(4, 1fr); gap: 4px }
+  .mode-grid button { flex-direction: column; gap: 4px; min-height: 54px; font-size: 10px }
+  .preparation .launch {
+    position: sticky;
+    bottom: 0;
+    background: #f4f5fb;
+    box-shadow: 0 -1px var(--line);
+    padding: 8px 0;
+    text-align: center;
+  }
+  .launch button:first-child { height: 43px; font-size: 17px }
+  .launch p { margin-top: 5px; font-size: 11px }
+  .preparation .tools button:nth-child(n+3):nth-child(-n+5) {display:none}
+  .preparation .hud { inset-inline: 0 }
+  .score { gap: 7px }
 }
 @media (max-width: 900px), (pointer: coarse) {
   .in-match .tools {
@@ -1124,6 +1196,7 @@ dialog .studio button:not(.primary) {
   }
 }
 @media (max-width: 360px) {
+  .preparation .practice-goal { padding: 4px 10px }
   h1 img {
     display: none;
   }

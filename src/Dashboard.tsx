@@ -98,14 +98,18 @@ function Demo() {
 
 export function Dashboard({
   enter,
+  selected,
+  practice,
   garage,
   help,
 }: {
-  enter: () => void
+  enter: (weight: WeightClass) => void
+  selected: WeightClass
+  practice: (weight: WeightClass) => void
   garage: (w: WeightClass) => void
   help: () => void
 }) {
-  const [index, choose] = useState(2)
+  const [index, choose] = useState(classes.indexOf(selected))
   const weight = classes[index]
   const robot = robots[weight]
   const profile = useMemo(() => defaultProfile(weight), [weight])
@@ -118,15 +122,15 @@ export function Dashboard({
             Kuasai <br />
             ring<span>.</span>
           </h2>
-          <p>Pilih robot, atur motor, lalu hadapi teman atau bot dalam duel sumo 3D.</p>
+          <p>Dorong lawan keluar dari ring. Coba dulu dengan bot diam, atau tanding melawan teman.</p>
           <div className="hero-buttons">
-            <button className="primary enter" onClick={enter}>
-              Masuk simulator
+            <button className="primary enter" onClick={() => enter(weight)}>
+              Mulai bermain
               <ArrowRight />
             </button>
-            <button onClick={() => garage(weight)}>
-              <Box />
-              Lihat garasi
+            <button onClick={() => practice(weight)}>
+              <Play />
+              Latihan bot diam
             </button>
           </div>
         </div>
@@ -134,9 +138,10 @@ export function Dashboard({
           <Garage profile={profile} exhibit />
           <div className="hero-model">
             <span>0{index + 1} / 03</span>
-            <strong>
+            <button className="model-details" onClick={() => garage(weight)}>
               {robot.name} · {weight}
-            </strong>
+              <Box />
+            </button>
           </div>
         </div>
       </section>
@@ -244,7 +249,7 @@ export function Dashboard({
           <p>
             Sumo Sim memakai model fisika perkiraan untuk latihan. Hasilnya bisa berbeda dari robot fisik.
           </p>
-          <button className="primary" onClick={enter}>
+          <button className="primary" onClick={() => enter(weight)}>
             Atur pertandingan <ChevronsRight />
           </button>
         </div>

@@ -11,6 +11,24 @@ for (const weight of ["500 g", "1 kg"] as const) {
 }
 await initPhysics()
 const idle = [0, 0] as const
+const training = defaultProfile("1 kg")
+const practice = new Simulation(
+  { profiles: [training, training], diameter: 120, surface: "hpl", bot: "Practice" },
+  () => {},
+)
+practice.start()
+const target = practice.bots[1].body
+const startX = target.translation().x
+for (let t = 0; t < 7900; t++) practice.tick([idle, [1, 1]])
+assert.equal(practice.status.phase, "running")
+assert.ok(Math.abs(target.translation().x - startX) < 0.002)
+for (let t = 0; t < 600 && practice.status.phase === "running"; t++) practice.tick([[1, 1], idle])
+assert.equal(practice.status.winner, 0)
+assert.deepEqual(practice.status.score, [0, 0])
+practice.start(true)
+assert.equal(practice.status.rounds, 0)
+assert.ok(Math.abs(target.translation().x - startX) < 0.002)
+practice.dispose()
 for (const weight of classes) {
   const p = defaultProfile(weight)
   const sim = new Simulation(
