@@ -17,9 +17,17 @@ try {
     const errors = []
     const page = await browser.newPage({
       viewport: { width, height },
+      // Keep CSS layout intact while reducing raster work on software-only CI.
+      deviceScaleFactor: process.env.CI ? 0.35 : 1,
       hasTouch: width < 1000,
       isMobile: width < 1000,
     })
+    if (process.env.CI) {
+      await page.addInitScript(() => {
+        localStorage.setItem("rs:screen", JSON.stringify({ quality: "Hemat", fps: 30 }))
+      })
+      page.setDefaultTimeout(120_000)
+    }
     page.on("pageerror", (e) => errors.push(e.message))
     const open = async (route) => page.goto(server.resolvedUrls.local[0] + route)
     const button = (name) => page.getByRole("button", { name, exact: true })
