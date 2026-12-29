@@ -41,3 +41,40 @@ for (const upper of classes)
     console.log(upper, lower, Math.round(peak * 1000))
     sim.dispose()
   }
+
+// Full-speed collision from the normal spawn, without pre-tilting either blade.
+for (const [p1, p2] of [
+  [1, 0.8],
+  [0.8, 1],
+  [1, 1],
+]) {
+  const heavy = defaultProfile("3 kg")
+  const sim = new Simulation({ diameter: 150, surface: "melamine", profiles: [heavy, heavy] }, () => {})
+  sim.start()
+  while (sim.status.phase === "countdown")
+    sim.tick([
+      [0, 0],
+      [0, 0],
+    ])
+  let peak = 0
+  for (let i = 0; i < 85; i++) {
+    sim.tick([
+      [p1, p1],
+      [p2, p2],
+    ])
+    const [a, b] = sim.bots.map(({ body }) =>
+      new Vector3(0, 0.0012, -0.09)
+        .applyQuaternion(new Quaternion().copy(body.rotation()))
+        .add(body.translation()),
+    )
+    if (p1 === p2) assert.ok(a.x - b.x < 0.002, "level blades must stop at contact")
+    else {
+      const rise = (b.y - a.y) * Math.sign(p1 - p2)
+      peak = Math.max(peak, rise)
+      if (a.x - b.x > 0.04) assert.ok(rise > 0.007, "blade crossed through the ramp")
+    }
+  }
+  console.log("3 kg head-on", p1, p2, peak)
+  if (p1 !== p2) assert.ok(peak > 0.025 && peak < 0.12)
+  sim.dispose()
+}

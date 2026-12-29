@@ -115,7 +115,8 @@ function App() {
     [0, 0],
     [0, 0],
   ])
-  const [top, setTop] = useState(false)
+  const [camera, setCamera] = useState<"orbit" | "free" | "top">("orbit")
+  const top = camera === "top"
   const [locked, setLock] = useState(false)
   const [profiles, setProfiles] = useState(loadProfiles)
   const [setup, setSetup] = useState<Setup>({
@@ -255,8 +256,8 @@ function App() {
     }
   }, [match, home, room])
   useEffect(() => {
-    engine.current?.view(top, locked)
-  }, [top, locked, match, home])
+    engine.current?.view(top, locked, camera === "free")
+  }, [camera, top, locked, match, home])
   const names = room
     ? room.host
       ? ["Kamu · P1", "P2"]
@@ -403,7 +404,7 @@ function App() {
       ) : (
         <main className={busy ? "in-match" : "preparation"}>
           <section className="stage">
-            <div ref={host} className="canvas" data-view={top ? "top" : "orbit"} />
+            <div ref={host} className="canvas" data-view={camera} />
             <div className="stage-actions">
               {room && (
                 <>
@@ -487,15 +488,26 @@ function App() {
             <div className="tools">
               <button
                 data-hint="Seret untuk memutar · Gulir untuk zoom"
-                onClick={() => setTop(false)}
-                aria-pressed={!top}
+                onClick={() => setCamera("orbit")}
+                aria-pressed={camera === "orbit"}
               >
                 <Box />
-                3D
+                Orbit
+              </button>
+              <button
+                data-hint={
+                  touchscreen
+                    ? "Seret untuk melihat · Dua jari untuk geser dan zoom"
+                    : "Seret untuk melihat · IJKL bergerak · U/O turun dan naik"
+                }
+                onClick={() => setCamera("free")}
+                aria-pressed={camera === "free"}
+              >
+                Free Roam
               </button>
               <button
                 data-hint="Lihat ring tegak lurus dari atas"
-                onClick={() => setTop(true)}
+                onClick={() => setCamera("top")}
                 aria-pressed={top}
               >
                 <Scan />
@@ -535,7 +547,7 @@ function App() {
                 aria-label="Atur ulang kamera"
 
                 onClick={() => {
-                  setTop(false)
+                  if (top) setCamera("orbit")
                   engine.current?.home()
                 }}
               >
@@ -1114,8 +1126,8 @@ function App() {
           <h3>Pertama kali main?</h3>
           <p>
             Pilih Latihan, lalu Mulai latihan. Kamu mengendalikan P1. Dekati bot diam dari depan dan dorong
-            sampai keluar ring. Tekan Ulangi latihan untuk mengembalikan kedua robot ke posisi awal.
-            Latihan bebas tanpa timer dan skor.
+            sampai keluar ring. Tekan Ulangi latihan untuk mengembalikan kedua robot ke posisi awal. Latihan
+            bebas tanpa timer dan skor.
           </p>
           <h3>Pertandingan</h3>
           <p>
@@ -1126,6 +1138,13 @@ function App() {
           <p>
             Easy menunggu dan memberi jeda tanpa boost. Medium sesekali menyerang dari samping. Hard
             mengantisipasi gerak, mengecoh, dan menjaga jarak dari tepi.
+          </p>
+          <h3>Kamera</h3>
+          <p>
+            Orbit memutar pandangan mengelilingi ring. Di Free Roam, seret untuk melihat sekeliling, gulir
+            untuk maju atau mundur, dan seret dengan klik kanan untuk bergeser. I/K untuk maju atau mundur,
+            J/L untuk kiri atau kanan, U/O untuk turun atau naik. Di HP, geser dua jari untuk berpindah dan
+            cubit untuk mengatur jarak. Pilih Atas untuk melihat seluruh ring.
           </p>
           <h3>Menu dengan stik</h3>
           <p>

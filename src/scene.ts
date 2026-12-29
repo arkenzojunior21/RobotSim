@@ -1,4 +1,5 @@
 import * as T from "three"
+import { freeCamera } from "./freeCamera"
 import { robotModel } from "./robot"
 import { venue } from "./venue"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
@@ -135,6 +136,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   overhead.position.set(0, 3, 0)
   overhead.lookAt(0, 0, 0)
   const controls = new OrbitControls(camera, renderer.domElement)
+  const free = freeCamera(renderer.domElement, radius, () => controls.dispatchEvent({ type: "change" }))
   controls.enableDamping = !matchMedia("(prefers-reduced-motion: reduce)").matches
   controls.dampingFactor = 0.12
   controls.enablePan = false
@@ -155,6 +157,8 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
     renderer.setSize(width, height, false)
     const aspect = width / height
     camera.aspect = aspect
+    free.camera.aspect = aspect
+    free.camera.updateProjectionMatrix()
     camera.setViewOffset(
       width,
       height,
@@ -190,6 +194,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
     return (cam: T.Camera) => {
       const { position, quaternion } = model.group
       middle.copy(position).project(cam)
+      tag.hidden = middle.z < -1 || middle.z > 1
       crown
         .set(
           0,
@@ -203,7 +208,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       const y = (1 - Math.max(crown.y, middle.y)) * element.clientHeight * 0.5
       const gap =
         (robot.length * element.clientWidth * 0.1) /
-        (cam === overhead ? overhead.right : camera.aspect * camera.position.length() * 0.355)
+        (cam === overhead ? overhead.right : camera.aspect * Math.max(0.2, cam.position.distanceTo(position)) * 0.355)
       tag.style.transform =
         "translate(" + Math.round(x) + "px," + Math.round(y - gap - 9) + "px) translate(-50%,-100%)"
     }
@@ -217,6 +222,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
 
   return {
     signals,
+    free,
     models,
     controls,
     restoreCamera,
@@ -224,13 +230,13 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       camera.position.applyAxisAngle(new T.Vector3(0, 1, 0), angle).multiplyScalar(scale)
       controls.update()
     },
-    draw: (topView: boolean) => {
+    draw: (topView: boolean, roaming: boolean) => {
       if (previousView !== topView && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         renderer.domElement.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 180 })
       }
       previousView = topView
       if (controls.enabled) controls.update()
-      const view = topView ? overhead : camera
+      const view = topView ? overhead : roaming ? free.camera : camera
       renderer.render(scene, view)
       labels.forEach((position) => position(view))
     },
@@ -238,6 +244,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       element.querySelectorAll(".marker").forEach((tag) => tag.remove())
       observer.disconnect()
       controls.dispose()
+      free.dispose()
       const geometries = new Set<T.BufferGeometry>()
       const materials = new Set<T.Material>()
       scene.traverse((object) => {

@@ -270,7 +270,7 @@ legend,
   min-width: 41px;
   padding: 0 11px;
 }
-.tools button:nth-child(6) {
+.tools button:nth-child(7) {
   border-left: 1px solid #626e88;
 }
 .tools button:is(:hover:enabled, [aria-pressed="true"]) {
@@ -984,7 +984,7 @@ dialog .studio button:not(.primary) {
   }
   .launch button:first-child { height: 43px; font-size: 17px }
   .launch p { margin-top: 5px; font-size: 11px }
-  .preparation .tools button:nth-child(n+3):nth-child(-n+5) {display:none}
+  .preparation .tools button:nth-child(n+4):nth-child(-n+6) {display:none}
   .preparation .hud { inset-inline: 0 }
   .score { gap: 7px }
 }
@@ -996,7 +996,7 @@ dialog .studio button:not(.primary) {
     bottom: max(8px, env(safe-area-inset-bottom));
   }
   .in-match .tools:before,
-  .in-match .tools button:nth-child(n+3):nth-child(-n+5) {
+  .in-match .tools button:nth-child(n+4):nth-child(-n+6) {
     display: none;
   }
   .in-match .tools button { min-width: 40px; padding: 0 9px; height: 36px }
@@ -1194,6 +1194,12 @@ dialog .studio button:not(.primary) {
     .in-match .stage-actions { top: 42px }
     .in-match .throttle { top: 86px }
   }
+}
+@media (max-width: 480px), (max-height: 560px) {
+  .tools { white-space: nowrap }
+  .tools button:nth-child(n+4):nth-child(-n+6),
+  .tools button:nth-child(-n+3) svg { display: none }
+  .tools button, .in-match .tools button { font-size: 12px; padding-inline: 7px; min-width: 35px }
 }
 @media (max-width: 360px) {
   .preparation .practice-goal { padding: 4px 10px }

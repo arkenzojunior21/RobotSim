@@ -47,6 +47,7 @@ export function mount(
   let sim: Simulation | undefined
   let closed = false
   let overhead = false
+  let roaming = false
   let last = performance.now(),
     elapsed = 0,
     frame = 0
@@ -110,6 +111,7 @@ export function mount(
     }
     // Smooth the guest display between snapshots without changing authoritative physics.
     const smooth = room && !room.host && sim.status.phase === "running"
+    if (!paused) scene.free.tick(delta)
     if (!dirty && !smooth) return
     const alpha = smooth ? 1 - Math.exp(-Math.max(delta, 0) / 0.018) : 1
     dirty = false
@@ -122,7 +124,7 @@ export function mount(
       )
     })
     scene.signals(sim)
-    scene.draw(overhead)
+    scene.draw(overhead, roaming)
   }
   frame = requestAnimationFrame(animate)
   return {
@@ -131,16 +133,20 @@ export function mount(
       keys.clear()
       refresh()
     },
-    view(top: boolean, locked: boolean) {
+    view(top: boolean, locked: boolean, free = false) {
       overhead = top
-      scene.controls.enabled = !top && !locked
+      roaming = free
+      scene.controls.enabled = !top && !locked && !free
+      scene.free.enable(free && !locked)
       refresh()
     },
     adjust(scale: number, angle: number) {
-      scene.adjust(scale, angle)
+      if (roaming) scene.free.adjust(scale, angle)
+      else scene.adjust(scale, angle)
       refresh()
     },
     home() {
+      scene.free.reset()
       scene.restoreCamera()
       refresh()
     },

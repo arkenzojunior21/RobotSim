@@ -1,4 +1,4 @@
-import { bladeOutline, lipSlope } from "./blade"
+import { bladeOutline, faceSlope, lipSlope } from "./blade"
 import { opponent, type Level } from "./bot"
 import RAPIER from "@dimforge/rapier3d-compat"
 import { Quaternion, Vector3 } from "three"
@@ -169,7 +169,26 @@ export class Simulation {
           .setFriction(0.38)
         colliders.push(this.world.createCollider(part, body))
       }
-      panel(0, 0.00395, -0.073, 0.179, 0.0011, 0.0347, -Math.atan(lipSlope))
+      // Close the underside of the blade so an incoming edge cannot slip through it.
+      const shoe = RAPIER.ColliderDesc.convexHull(
+        new Float32Array(
+          [-0.0895, 0.0895].flatMap((x) => [
+            x,
+            0.0012,
+            -0.0902,
+            x,
+            0.0024,
+            -0.0902,
+            x,
+            0.0012,
+            -0.055,
+            x,
+            0.0067,
+            -0.055,
+          ]),
+        ),
+      )
+      if (shoe) colliders.push(this.world.createCollider(shoe.setDensity(0).setFriction(0.22), body))
       panel(0, 0.075, -0.0104, 0.176, 0.021, 0.0012)
       panel(0, 0.046, 0.088, 0.176, 0.08, 0.0022)
       for (const side of [-1, 1]) {
@@ -322,7 +341,8 @@ export class Simulation {
           const scrub =
             (sideSpeed - lateralSpeed) * cornering +
             passive +
-            Math.min(1, driving * 6 + braking) * (lateralSpeed * (shape.axles === 1 ? cornering : 21) - passive)
+            Math.min(1, driving * 6 + braking) *
+              (lateralSpeed * (shape.axles === 1 ? cornering : 21) - passive)
           const lateral = (-scrub * shape.mass) / shape.wheelZ.length
           const grip = wheelGrip * (withinRing ? 1 : 0.65)
           // Reserve part of the friction circle for cornering even at motor stall.
@@ -347,6 +367,39 @@ export class Simulation {
     }
   }
 
+  // Project the higher Aitumega nose out of the opposing ramp after collision resolution.
+  // Pitch about the rear contact patch so the wheels stay supported without adding launch speed.
+  private supportBlade(upper: Bot, lower: Bot) {
+    const a = upper.body,
+      b = lower.body
+    const q = new Quaternion().copy(a.rotation())
+    const inv = new Quaternion().copy(b.rotation()).invert()
+    const relative = inv.clone().multiply(q)
+    if (
+      new Vector3(0, 0, -1).applyQuaternion(relative).z < 0.6 ||
+      up.clone().applyQuaternion(relative).y < 0.65
+    )
+      return
+    const offset = new Vector3().copy(a.translation()).sub(b.translation()).applyQuaternion(inv)
+    let lift = 0
+    for (const x of [-0.089, -0.045, 0, 0.045, 0.089]) {
+      const tip = new Vector3(x, 0.0012, -0.09).applyQuaternion(relative).add(offset)
+      const depth = tip.z + 0.09
+      if (depth <= 0 || depth > 0.08 || Math.abs(tip.x) > 0.0895 || tip.y < -0.002) continue
+      const surface = 0.0024 + Math.min(depth, 0.034) * lipSlope + Math.max(0, depth - 0.034) * faceSlope
+      lift = Math.max(lift, surface - tip.y)
+    }
+    if (lift <= 0) return
+    const rear = upper.shape.wheelZ[1]
+    const pivot = new Vector3(0, 0, rear)
+    const next = q
+      .clone()
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.min(0.09, lift / (rear + 0.09))))
+    const position = pivot.clone().applyQuaternion(q).add(a.translation()).sub(pivot.applyQuaternion(next))
+    a.setRotation(next, true)
+    a.setTranslation(position, true)
+  }
+
   tick(commands: readonly [Drive, Drive]) {
     const phase = this.status.phase
     if (phase === "ready" || phase === "finished") return
@@ -367,10 +420,54 @@ export class Simulation {
       return
     }
     const [a, b] = this.bots
-    if (!this.bladeContact(a, b)) this.bladeContact(b, a)
+    const heavyPair = a.shape.axles === 2 && b.shape.axles === 2
+    if (!heavyPair && !this.bladeContact(a, b)) this.bladeContact(b, a)
+    const second = this.think?.(this) ?? commands[1]
     this.drive(this.bots[0], commands[0])
-    this.drive(this.bots[1], this.think?.(this) ?? commands[1])
+    this.drive(this.bots[1], second)
     this.world.step()
+    if (heavyPair) {
+      const nose = (bot: Bot) =>
+        new Vector3(0, 0.0012, -0.09)
+          .applyQuaternion(new Quaternion().copy(bot.body.rotation()))
+          .add(bot.body.translation())
+      const left = nose(a),
+        right = nose(b)
+      if (left.distanceToSquared(right) < 0.2 ** 2) {
+        const thrust = commands[0][0] + commands[0][1] - second[0] - second[1]
+        const level = Math.abs(left.y - right.y) <= 0.002
+        // A square, level tie is a head-on stop. Neither player gets the lower blade by slot.
+        const axis = new Vector3().copy(b.body.translation()).sub(a.body.translation())
+        axis.y = 0
+        axis.normalize()
+        const overlap = left.clone().sub(right).dot(axis)
+        const aligned = (bot: Bot, side: number) =>
+          new Vector3(0, 0, -side).applyQuaternion(new Quaternion().copy(bot.body.rotation())).dot(axis) >
+          0.9999
+        if (
+          level &&
+          Math.abs(thrust) < 0.001 &&
+          overlap > 0 &&
+          overlap < 0.025 &&
+          aligned(a, 1) &&
+          aligned(b, -1)
+        ) {
+          const closing = new Vector3().copy(a.body.linvel()).sub(b.body.linvel()).dot(axis)
+          for (const bot of [a, b]) {
+            const sign = bot === a ? -0.5 : 0.5
+            bot.body.setTranslation(
+              new Vector3().copy(bot.body.translation()).addScaledVector(axis, sign * overlap),
+              true,
+            )
+            bot.body.setLinvel(
+              new Vector3().copy(bot.body.linvel()).addScaledVector(axis, sign * Math.max(0, closing)),
+              true,
+            )
+          }
+        } else if (level ? thrust < 0 : left.y > right.y) this.supportBlade(a, b)
+        else this.supportBlade(b, a)
+      }
+    }
     const practice = this.setup.bot === "Practice"
     if (!practice) this.remaining -= stepTime
     const time = Math.max(0, Math.ceil(this.remaining))
