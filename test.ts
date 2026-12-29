@@ -1,3 +1,4 @@
+import { touchDrive } from "./src/input"
 import { bladeOutline } from "./src/blade"
 import { strict as assert } from "node:assert"
 import { Simulation, initPhysics, stepTime } from "./src/simulation"
@@ -108,6 +109,7 @@ function turnResponse(
   power: number,
   moving = true,
   priorGas = gas,
+  touch = false,
 ) {
   const profile = defaultProfile(weight)
   const sim = new Simulation({ profiles: [profile, profile], diameter: 150, surface: "melamine" }, () => {})
@@ -120,7 +122,7 @@ function turnResponse(
   const start = body.translation()
   let angle = 0
   for (let i = 0; i < 24; i++) {
-    sim.tick([analog(-gas, turn, power), idle])
+    sim.tick([touch ? touchDrive(gas, turn, power, true) : analog(-gas, turn, power), idle])
     angle -= body.angvel().y * stepTime * Math.sign(turn)
   }
   const end = body.translation()
@@ -137,6 +139,11 @@ for (const weight of classes)
     for (const turn of [-1, 1]) {
       const pivot = turnResponse(weight, 0, turn, power)
       const arc = turnResponse(weight, 1, turn, power)
+      if (power === 0.8) {
+        const mobile = turnResponse(weight, 1, turn, power, true, 1, true)
+        console.log("HP", weight, mobile / arc)
+        assert.ok(mobile > arc && mobile < arc * 1.3)
+      }
       console.log(
         weight,
         power,

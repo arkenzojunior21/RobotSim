@@ -29,6 +29,18 @@ export function mix(forward: number, turn: number, power: number): Drive {
   return turn ? [speed, speed, turn * power] : [speed, speed]
 }
 
+// A circular thumb pad shares travel across axes. Map its rim to full
+// diagonal input while keeping the visual knob inside the circle.
+export function touchDrive(gas: number, turn: number, power: number, split: boolean): Drive {
+  if (!gas || !turn) return mix(gas, turn, power)
+  const reach = split ? 1 : Math.min(1, Math.hypot(gas, turn)) / Math.max(Math.abs(gas), Math.abs(turn))
+  const throttle = clamp(gas * reach)
+  const steer = clamp(turn * reach)
+  // Ease into steering assist only while moving. Keep fine inputs near linear.
+  const gain = 1 + Math.abs(throttle) * (0.14 + 0.36 * (1 - Math.abs(steer))) * Math.min(1, Math.abs(steer) * 3)
+  return [throttle * power, throttle * power, clamp(steer * power * gain)]
+}
+
 export function keyboardDrive(keys: ReadonlySet<string>, player: number, power: number): Drive {
   const [up, down, left, right, boost] = keyboardLayouts[player]
   return mix(

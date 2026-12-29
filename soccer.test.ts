@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert"
 import { initPhysics } from "./src/simulation"
 import { SoccerGame, goalAt, dt, rest, pitch } from "./src/soccer"
-import { keyboardDrive, padDrive, mix } from "./src/input"
+import { keyboardDrive, padDrive, mix, touchDrive } from "./src/input"
 await initPhysics()
 const g = new SoccerGame()
 const neutral = [rest, rest, rest, rest]
@@ -124,7 +124,7 @@ assert.deepEqual(keyboardDrive(new Set(["KeyG"]), 3, 1), [-1, -1])
 duel.dispose()
 console.log("Soccer 1v1, bot, goals, reactivation and four human controls passed")
 
-function soccerTurn(gas: number, steer: number, power: number) {
+function soccerTurn(gas: number, steer: number, power: number, touch = false) {
   const game = new SoccerGame()
   game.start()
   game.ball.setTranslation({ x: 1, y: 0, z: 0 }, true)
@@ -134,7 +134,7 @@ function soccerTurn(gas: number, steer: number, power: number) {
   const start = robot.translation()
   let angle = 0
   for (let i = 0; i < 24; i++) {
-    game.tick([{ drive: mix(gas, steer, power), kick: false }, rest, rest, rest])
+    game.tick([{ drive: touch ? touchDrive(gas, steer, power, true) : mix(gas, steer, power), kick: false }, rest, rest, rest])
     angle -= robot.angvel().y * dt * steer
   }
   const end = robot.translation()
@@ -146,5 +146,6 @@ for (const power of [0.83, 1])
   for (const steer of [-1, 1]) {
     const pivot = soccerTurn(0, steer, power)
     assert.ok(pivot > 0.9)
+    if (power === 0.83) assert.ok(soccerTurn(1, steer, power, true) > pivot)
     for (const gas of [-1, 1]) assert.ok(Math.abs(soccerTurn(gas, steer, power) - pivot) < 0.01)
   }

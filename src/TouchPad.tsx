@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 import { ChevronsUp, Gauge } from "lucide-react"
-import { mix, type Drive } from "./input"
+import { touchDrive, type Drive } from "./input"
 
 import { display } from "./preferences"
 const landscape = matchMedia("(orientation: landscape)")
@@ -26,7 +26,7 @@ export function TouchPad({
   const state = useRef({ ids: [-1, -1], x: 0, y: 0, boost: -1, slow: -1 })
   const s = state.current
   function send() {
-    output[player] = mix(s.y, s.x, s.slow !== -1 ? power * slow : s.boost !== -1 ? 1 : power)
+    output[player] = touchDrive(s.y, s.x, s.slow !== -1 ? power * slow : s.boost !== -1 ? 1 : power, split)
   }
   function center(i: number) {
     s.ids[i] = -1
