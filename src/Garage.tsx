@@ -1,3 +1,4 @@
+import {graphics} from "./preferences"
 import { podium } from "./podium"
 import { useEffect, useRef, useState } from "react"
 import * as T from "three"
@@ -32,8 +33,9 @@ export function Garage({ profile, exhibit = false }: { profile: MotorProfile; ex
       return
     }
 
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-    renderer.shadowMap.enabled = true
+    const quality = graphics()
+    renderer.setPixelRatio(Math.min(devicePixelRatio,quality.ratio))
+    renderer.shadowMap.enabled = quality.shadows
     renderer.shadowMap.type = T.PCFShadowMap
     renderer.toneMapping = T.ACESFilmicToneMapping
     renderer.toneMappingExposure = kilo && !variant ? 0.82 : 1.08

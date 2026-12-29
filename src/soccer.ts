@@ -1,4 +1,5 @@
-import R from "@dimforge/rapier3d-compat"
+import type Physics from "@dimforge/rapier3d-compat"
+import { RAPIER as R } from "./simulation"
 import { clamp, type Drive } from "./input"
 
 // Metres, seconds, kg. The printed board constrains play to the XZ plane.
@@ -25,7 +26,7 @@ for (const sign of [-1, 1]) {
 function rotation(angle: number) {
   return { x: 0, y: -Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) }
 }
-export function heading(body: R.RigidBody) {
+export function heading(body: Physics.RigidBody) {
   const q = body.rotation()
   return -2 * Math.atan2(q.y, q.w)
 }
@@ -38,8 +39,8 @@ export function soccerDrive(gas: number, turn: number, power = 1): Drive {
 
 export class SoccerGame {
   world = new R.World(zero)
-  ball: R.RigidBody
-  robots: R.RigidBody[] = []
+  ball: Physics.RigidBody
+  robots: Physics.RigidBody[] = []
   phase: SoccerState = "ready"
   score = [0, 0]
   time = 180

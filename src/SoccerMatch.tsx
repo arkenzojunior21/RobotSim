@@ -1,3 +1,4 @@
+import { calibrate, graphics } from "./preferences"
 import { MatchAudio } from "./matchAudio"
 import { useEffect, useState, useRef, type ReactNode } from "react"
 import {
@@ -125,6 +126,9 @@ export function Soccer({
         match.current = g
         const view = soccerScene(host.current!, g)
         scene.current = view
+        const { fps } = graphics()
+        let rendered = 0,
+          drawTime = 0
         let previous = performance.now(),
           elapsed = 0,
           last = ""
@@ -163,7 +167,7 @@ export function Soccer({
                       c?.binding,
                     )
                   : keyboard
-              return { drive, kick: !!pad?.buttons[2]?.pressed || kick.current[i] }
+              return { drive: calibrate(drive, c), kick: !!pad?.buttons[2]?.pressed || kick.current[i] }
             })
             local = commands[0]!
             if (!remote) {
@@ -191,7 +195,12 @@ export function Soccer({
             publish(state)
             last = state
           }
-          view.draw(playing ? delta : 0)
+          drawTime += playing ? delta : 0
+          if (!playing || now - rendered >= 1000 / fps - 1) {
+            view.draw(drawTime)
+            rendered = now
+            drawTime = 0
+          }
         }
         frame = requestAnimationFrame(animate)
       })
@@ -518,11 +527,13 @@ export function Soccer({
             <p>
               {online
                 ? message || "Slot kosong diisi bot. P1 & P3 biru, P2 & P4 ungu."
-                : solo
-                  ? "WASD + Spasi · Stik □ untuk tendang"
-                  : "P1 WASD + Spasi · P2 Panah + Enter" +
-                    (players > 2 ? " · P3 IJKL + U" : "") +
-                    (players > 3 ? " · P4 TFGH + R" : "")}
+                : matchMedia("(pointer: coarse)").matches
+                  ? "Geser stik untuk bergerak · Ketuk Tendang di depan bola"
+                  : solo
+                    ? "WASD + Spasi · Stik □ untuk tendang"
+                    : "P1 WASD + Spasi · P2 Panah + Enter" +
+                      (players > 2 ? " · P3 IJKL + U" : "") +
+                      (players > 3 ? " · P4 TFGH + R" : "")}
             </p>
             <button onClick={help}>Panduan Soccer ↗</button>
           </section>

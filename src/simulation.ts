@@ -1,6 +1,7 @@
 import { bladeOutline } from "./blade"
 import { opponent, type Level } from "./bot"
-import RAPIER from "@dimforge/rapier3d-compat"
+import type Physics from "@dimforge/rapier3d-compat"
+export let RAPIER: typeof Physics
 import { Quaternion, Vector3 } from "three"
 import { robots, surfaces, type Diameter, type MotorProfile, type Surface } from "./config"
 import { clamp, type Drive } from "./input"
@@ -14,7 +15,16 @@ const maxRound = 60
 const up = new Vector3(0, 1, 0)
 const wheelRotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
 let initialized: Promise<void> | undefined
-export const initPhysics = () => (initialized ??= RAPIER.init())
+export const initPhysics = () =>
+  (initialized ??= import("@dimforge/rapier3d-compat")
+    .then(async (m) => {
+      RAPIER = m.default
+      await RAPIER.init()
+    })
+    .catch((e) => {
+      initialized = undefined
+      throw e
+    }))
 
 export interface Setup {
   bot?: Level | "Practice"
@@ -62,10 +72,10 @@ export function layout(profile: MotorProfile) {
 }
 
 interface Bot {
-  body: RAPIER.RigidBody
+  body: Physics.RigidBody
   shape: ReturnType<typeof layout>
   profile: MotorProfile
-  colliders: RAPIER.Collider[]
+  colliders: Physics.Collider[]
   input: [number, number]
   turn: number
   wheelAngles: [number, number]
@@ -74,8 +84,8 @@ interface Bot {
 export class Simulation {
   readonly world = new RAPIER.World({ x: 0, y: -gravity, z: 0 })
   readonly bots: [Bot, Bot]
-  readonly platform: RAPIER.Collider
-  readonly ground: RAPIER.Collider
+  readonly platform: Physics.Collider
+  readonly ground: Physics.Collider
   impacts = 0
   private touching = false
   status = initialStatus()

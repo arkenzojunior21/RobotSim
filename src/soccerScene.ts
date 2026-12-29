@@ -1,3 +1,4 @@
+import { graphics } from "./preferences"
 import { soccerVenue } from "./soccerVenue"
 import * as T from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
@@ -51,8 +52,9 @@ function artwork() {
 export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   const scene = new T.Scene()
   const renderer = new T.WebGLRenderer({ antialias: true })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65))
-  renderer.shadowMap.enabled = true
+  const quality = graphics()
+  renderer.setPixelRatio(Math.min(devicePixelRatio, quality.ratio))
+  renderer.shadowMap.enabled = quality.shadows
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.domElement.setAttribute("aria-label", "Harpastum Arena dengan robot dan bola")
   host.append(renderer.domElement)
@@ -335,9 +337,10 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   const reset = () => {
     inspecting = false
     orbit.minDistance = 1
+    orbit.maxDistance = 24
     const aspect = host.clientWidth / Math.max(1, host.clientHeight)
-    const d = Math.max(4.32, 5.75 / aspect)
-    camera.position.set(0, d * 0.83, d * 0.558)
+    const d = Math.max(4.32, (aspect < 0.8 ? 5.38 : 5.75) / aspect)
+    camera.position.set(0, d * (aspect < 0.8 ? 0.97 : 0.83), d * (aspect < 0.8 ? 0.24 : 0.558))
     orbit.target.set(0, 0, -0.125)
     orbit.update()
     dirty = true
@@ -368,9 +371,11 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
     const view = overhead ? top : camera
     const pos = game.ball.translation(),
       vel = game.ball.linvel()
+    ball.scale.setScalar(camera.aspect < 0.8 ? 1.15 : 1)
     ball.position.set(pos.x, radius, pos.z)
     ball.rotation.z -= (vel.x * seconds) / radius
     ball.rotation.x += (vel.z * seconds) / radius
+    const labels: { x: number; y: number }[] = []
     models.forEach(({ root, wheels, tag, marker }, i) => {
       marker.visible = !inspecting
       root.visible = i < game.count
@@ -394,9 +399,12 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
         game.humans & (1 << i)
           ? "P" + (i + 1) + (i === game.localSlot && game.localSlot > 0 ? " · Kamu" : "")
           : "BOT"
-      tag.style.left = (label.x + 1) * 50 + "%"
-      tag.style.top =
-        "calc(" + (1 - label.y) * 50 + "% - " + (overhead ? Math.round(host.clientHeight * 0.045) : 5) + "px)"
+      const x = ((label.x + 1) * host.clientWidth) / 2
+      let y = ((1 - label.y) * host.clientHeight) / 2
+      while (labels.some((l) => Math.abs(l.x - x) < 42 && Math.abs(l.y - y) < 20)) y -= 21
+      labels.push({ x, y })
+      tag.style.left = x + "px"
+      tag.style.top = "calc(" + y + "px - " + (overhead ? Math.round(host.clientHeight * 0.045) : 5) + "px)"
     })
     venue(game, view, inspecting)
     renderer.render(scene, view)

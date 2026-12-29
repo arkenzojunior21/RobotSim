@@ -1,3 +1,4 @@
+import {graphics} from "./preferences"
 import * as T from "three"
 import { freeCamera } from "./freeCamera"
 import { robotModel } from "./robot"
@@ -61,8 +62,9 @@ function surfaceTexture(surface: Surface) {
 
 export function createScene(element: HTMLDivElement, setup: Setup) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: false })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7))
-  renderer.shadowMap.enabled = true
+  const quality = graphics()
+  renderer.setPixelRatio(Math.min(devicePixelRatio,quality.ratio))
+  renderer.shadowMap.enabled = quality.shadows
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.toneMapping = T.ACESFilmicToneMapping

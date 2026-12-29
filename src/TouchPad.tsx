@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react"
 import { ChevronsUp, Gauge } from "lucide-react"
 import { mix, type Drive } from "./input"
 
+import { display } from "./preferences"
 const landscape = matchMedia("(orientation: landscape)")
 
 export function TouchPad({
@@ -19,6 +20,7 @@ export function TouchPad({
   slow: number
   kick?: () => void
 }) {
+  const [prefs] = useState(display)
   const [split, setSplit] = useState(landscape.matches)
   const sticks = useRef<(HTMLDivElement | null)[]>([])
   const state = useRef({ ids: [-1, -1], x: 0, y: 0, boost: -1, slow: -1 })
@@ -70,11 +72,16 @@ export function TouchPad({
     send()
   }
   return (
-    <div className={"touch-pad p" + team} onContextMenu={(e) => e.preventDefault()}>
+    <div
+      className={"touch-pad p" + team}
+      style={{ opacity: prefs.opacity / 100, paddingInline: prefs.inset }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
       {(split ? ["Gas", "Belok"] : ["P" + (team + 1)]).map((label, i) => (
         <div
           key={label}
           className="stick"
+          style={{ scale: prefs.size / 100, transformOrigin: "bottom center" }}
           aria-label={label + " · Stik pemain " + (team + 1)}
           onPointerDown={(e) => {
             if (s.ids[i] !== -1) return

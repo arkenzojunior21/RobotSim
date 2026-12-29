@@ -1,6 +1,10 @@
 import { muted, setMuted } from "./matchAudio"
 import { Dashboard } from "./Dashboard"
-import { Soccer } from "./SoccerMatch"
+import { lazy, Suspense } from "react"
+import { steering, save } from "./preferences"
+import { Guide } from "./Guide"
+import { Settings } from "./Settings"
+const Soccer = lazy(() => import("./SoccerMatch").then((m) => ({ default: m.Soccer })))
 import { Profiles, returning } from "./Profiles"
 import { newCode, Room } from "./online"
 import { useMenu } from "./menu"
@@ -61,6 +65,7 @@ import { getPads, mount, type Controller } from "./runtime"
 import "@fontsource-variable/inter/index.css"
 import "@fontsource-variable/space-grotesk/index.css"
 import "./style.css"
+import "./extras.css"
 
 function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -238,16 +243,17 @@ function App() {
   const [pads, setPads] = useState(getPads)
   const [controls, setControls] = useState<Controller[]>(() =>
     players.map((_, i) => ({
-      mode: "Analog",
-      binding: loadBinding(i, "Analog"),
-      deadzone: 0.12,
-      invert: false,
+      ...steering(i),
+      binding: loadBinding(i, steering(i).mode),
       pad: pads[i]?.index ?? null,
     })),
   )
   const current = useRef(controls)
   useEffect(() => {
     current.current = controls
+    controls.forEach(({ arc, pivot, fine, deadzone, mode, invert }, i) =>
+      save("control" + i, { arc, pivot, fine, deadzone, mode, invert }),
+    )
   }, [controls])
   useEffect(() => {
     const update = () => {
@@ -458,7 +464,9 @@ function App() {
         </button>
       </header>
       {soccer ? (
-        <Soccer controls={controls} fullButton={fullButton} help={() => show("help")} />
+        <Suspense fallback={<p role="status">Menyiapkan lapangan…</p>}>
+          <Soccer controls={controls} fullButton={fullButton} help={() => show("help")} />
+        </Suspense>
       ) : home ? (
         <Dashboard
           selected={setup.profiles[0].weight}
@@ -474,6 +482,11 @@ function App() {
         <main className={busy ? "in-match" : "preparation"}>
           <section className="stage">
             <div ref={host} className="canvas" data-view={camera} />
+            {!sim && !error && (
+              <span className="rs-loading" role="status">
+                Menyiapkan arena…
+              </span>
+            )}
             <div className="stage-actions">
               {room && (
                 <>
@@ -1011,6 +1024,7 @@ function App() {
               </button>
             ))}
           </div>
+          <Settings control={active} change={(patch) => update(padEditor, patch)} />
           {soccer ? (
             <p>Tendang dengan tombol kotak atau {padEditor ? "Enter" : "Spasi"}.</p>
           ) : (
@@ -1234,6 +1248,7 @@ function App() {
       )}
       {modal === "help" && soccer && (
         <Modal title="Panduan Soccer" close={close}>
+          <Guide soccer />
           <h3>Harpastum Arena · 1 vs 1 dan 2 vs 2</h3>
           <p>
             Biru (P1 dan P3) menyerang ke kanan dan ungu (P2 dan P4) ke kiri pada kamera Atas. Robot mulai
@@ -1260,6 +1275,7 @@ function App() {
       )}
       {modal === "help" && !soccer && (
         <Modal title="Panduan tanding" close={close}>
+          <Guide />
           <h3>Pertama kali main?</h3>
           <p>
             Pilih Latihan, lalu Mulai latihan. Kamu mengendalikan P1. Dekati bot diam dari depan dan dorong

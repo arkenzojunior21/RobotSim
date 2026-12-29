@@ -7,7 +7,8 @@ import type { Mode } from "./config"
 import type { Room } from "./online"
 import { Quaternion, Vector3 } from "three"
 
-export interface Controller {
+import { calibrate, graphics, steering } from "./preferences"
+export interface Controller extends ReturnType<typeof steering> {
   binding: Binding
   mode: Mode
   deadzone: number
@@ -80,6 +81,8 @@ export function mount(
       refresh()
     })
     .catch(fail)
+  let rendered = 0
+  const { fps } = graphics()
   function animate(now: number) {
     frame = requestAnimationFrame(animate)
     const delta = Math.min(0.1, (now - last) / 1000)
@@ -125,7 +128,8 @@ export function mount(
         const soloKeyboard = room || setup.bot || controllers.current[1 - i].pad !== null
         return soloKeyboard && !keyboard.some(Boolean) ? keyboardDrive(keys, 1 - i, power) : keyboard
       }
-      const input = [read(0), room ? room.remote() : read(1)] as const
+      const drive = (i: number) => calibrate(read(i), controllers?.current[i])
+      const input = [drive(0), room ? room.remote() : drive(1)] as const
       if ((!room || room.host) && sim.status.phase !== "ready" && sim.status.phase !== "finished") {
         elapsed += delta
         while (elapsed >= stepTime) {
@@ -148,6 +152,8 @@ export function mount(
     if (!paused) scene.free.tick(delta)
     if (!dirty && !smooth) return
     const alpha = smooth ? 1 - Math.exp(-Math.max(delta, 0) / 0.018) : 1
+    if (!paused && sim.status.phase === "running" && now - rendered < 1000 / fps - 1) return
+    rendered = now
     dirty = false
     sim.bots.forEach((bot, i) => {
       const model = scene.models[i]
