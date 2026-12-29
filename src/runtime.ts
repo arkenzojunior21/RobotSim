@@ -202,9 +202,15 @@ export function mount(
     if (!paused && sim.status.phase === "running" && now - rendered < 1000 / fps - 1) return
     rendered = now
     dirty = false
+    const lead = smooth ? room.lead(now) : 0
     sim.bots.forEach((bot, i) => {
       const model = scene.models[i]
-      model.group.position.lerp(position.copy(bot.body.translation()), alpha)
+      position.copy(bot.body.translation())
+      if (lead && room) {
+        position.x += lead * room.velocity[i][0]
+        position.z += lead * room.velocity[i][1]
+      }
+      model.group.position.lerp(position, alpha)
       model.group.quaternion.slerp(rotation.copy(bot.body.rotation()), alpha)
       model.wheels.forEach((wheels, side) =>
         wheels.forEach((wheel) => (wheel.rotation.x += (-bot.wheelAngles[side] - wheel.rotation.x) * alpha)),

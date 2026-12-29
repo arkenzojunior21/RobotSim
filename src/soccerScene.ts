@@ -368,7 +368,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   }
   window.addEventListener("rs-redraw", redraw)
   orbit.addEventListener("change", redraw)
-  function draw(seconds: number, force = false) {
+  function draw(seconds: number, force = false, lead = 0) {
     if (inspecting && game.phase !== "ready") reset()
     if (!dirty && !seconds && !force) return
     dirty = false
@@ -376,7 +376,8 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
     const pos = game.ball.translation(),
       vel = game.ball.linvel()
     ball.scale.setScalar(camera.aspect < 0.8 ? 1.15 : 1)
-    ball.position.set(pos.x, radius, pos.z)
+    const alpha = lead ? 1 - Math.exp(-seconds / 0.018) : 1
+    ball.position.lerp(new T.Vector3(pos.x + vel.x * lead, radius, pos.z + vel.z * lead), alpha)
     ball.rotation.z -= (vel.x * seconds) / radius
     ball.rotation.x += (vel.z * seconds) / radius
     const labels: { x: number; y: number }[] = []
@@ -388,9 +389,9 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
       const robot = game.robots[i],
         p = robot.translation(),
         angle = heading(robot)
-      root.position.set(p.x, 0, p.z)
-      root.rotation.y = -angle
       const v = robot.linvel()
+      root.position.lerp(new T.Vector3(p.x + v.x * lead, 0, p.z + v.z * lead), alpha)
+      root.rotation.y = -angle + robot.angvel().y * lead
       wheels.forEach(
         (wheel, j) =>
           (wheel.rotation.z -=
@@ -398,7 +399,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
               seconds) /
             0.035),
       )
-      const label = new T.Vector3(p.x, 0.165, p.z).project(view)
+      const label = new T.Vector3(root.position.x, 0.165, root.position.z).project(view)
       tag.textContent =
         game.humans & (1 << i)
           ? "P" + (i + 1) + (i === game.localSlot && game.localSlot > 0 ? " · Kamu" : "")

@@ -1,3 +1,4 @@
+import { LinkStats, leadSeconds } from "./quality"
 import type { DataConnection, Peer } from "peerjs"
 import {
   validColors,
@@ -55,6 +56,16 @@ export const newCode = () =>
     (n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32],
   ).join("")
 export class Room {
+  stats = new LinkStats()
+  private receivedAt = 0
+  private lastPos: number[][] = []
+  velocity = [
+    [0, 0],
+    [0, 0],
+  ]
+  lead(now: number) {
+    return leadSeconds(now - this.receivedAt, this.stats.read().rtt)
+  }
   private resumeId = crypto.randomUUID() as string
   private retry = 0
   private retryUntil = 0
@@ -111,7 +122,9 @@ export class Room {
         if (this.channel?.open) {
           if (now - this.lastSeen > 15000 || now - this.lastPacket > 20000)
             return this.fail("Koneksi lawan terputus.")
-          this.send({ ping: now })
+          const ping = performance.now()
+          this.stats.sent(ping)
+          this.send({ ping })
         } else if (now - started > (this.host && peer.open ? 300000 : 25000))
           this.fail("Waktu koneksi habis. Buat room baru atau coba jaringan lain.")
       }, 1000)
@@ -164,6 +177,8 @@ export class Room {
     )
   }
   private attach(c: DataConnection) {
+    this.stats = new LinkStats()
+    this.lastPos = []
     this.channel = c
     c.on("open", () => {
       if (this.channel !== c) return
@@ -203,7 +218,11 @@ export class Room {
       this.lastSeen = Date.now()
       if (m.leave) return this.fail("Lawan meninggalkan room.")
       if (Number.isFinite(m.ping)) return this.send({ pong: m.ping })
-      if (Number.isFinite(m.pong)) return this.events.ping(Math.max(0, Date.now() - m.pong))
+      if (Number.isFinite(m.pong)) {
+        const ms = this.stats.reply(m.pong, performance.now())
+        if (ms !== undefined) this.events.ping(ms)
+        return
+      }
       if (!this.joined) {
         const a = this.host ? this.setup : m.arena
         const motor = withBladeAngle(this.host ? m.motor : a?.profiles?.[0])
@@ -242,6 +261,17 @@ export class Room {
         this.lastDrive = performance.now()
       } else if (!this.host && validFrame(m.frame)) {
         this.lastPacket = Date.now()
+        const now = performance.now(),
+          dt = (now - this.receivedAt) / 1000
+        this.velocity = m.frame.poses.map(([x, , z], i) => {
+          const prior = this.lastPos[i]
+          if (!prior || dt < 0.008 || dt > 0.09 || m.frame.status.phase !== "running") return [0, 0]
+          const vx = (x - prior[0]) / dt,
+            vz = (z - prior[2]) / dt
+          return Math.hypot(vx, vz) < 2.5 ? [vx, vz] : [0, 0]
+        })
+        this.lastPos = m.frame.poses
+        this.receivedAt = now
         this.frame = m.frame
       }
     })

@@ -1,3 +1,4 @@
+import { LinkStats, leadSeconds } from "./quality"
 import { validDrive } from "./input"
 import type { Peer, DataConnection } from "peerjs"
 import { Audience, prefixes } from "./watch"
@@ -76,6 +77,13 @@ export class SoccerRoom {
   private audience = new Audience()
   private previous = ""
   private sentPing = 0
+  private probes = new Map<number, LinkStats>()
+  get stats() {
+    return [...this.probes.values()].map((p) => p.read()).sort((a, b) => (b.rtt ?? 0) - (a.rtt ?? 0))[0]
+  }
+  lead(now: number) {
+    return leadSeconds(now - this.seen, this.samples.get(0))
+  }
   private samples = new Map<number, number>()
   get rtt() {
     return this.samples.size ? Math.max(...this.samples.values()) : undefined
@@ -87,7 +95,9 @@ export class SoccerRoom {
       return true
     }
     if (typeof d?.pong === "number" && Number.isFinite(d.pong)) {
-      this.samples.set(slot, Math.round(Math.max(0, performance.now() - d.pong)))
+      const ms = this.probes.get(slot)?.reply(d.pong, performance.now())
+      if (ms === undefined) return true
+      this.samples.set(slot, ms)
       this.update()
       return true
     }
@@ -158,6 +168,7 @@ export class SoccerRoom {
             this.guests.delete(slot)
             this.held.delete(slot)
             this.inputs.delete(slot)
+            this.probes.delete(slot)
             this.samples.delete(slot)
             this.game.humans &= ~(1 << slot)
             this.update()
@@ -208,6 +219,7 @@ export class SoccerRoom {
           if (this.closed || this.uplink !== c) return
           this.uplink = undefined
           if (!this.connected) return error()
+          this.probes.clear()
           this.samples.clear()
           this.update()
           this.retry = window.setTimeout(dial, 900)
@@ -268,7 +280,14 @@ export class SoccerRoom {
       }))
     if (now - this.sentPing > 1000) {
       this.sentPing = now
-      for (const c of this.host ? this.guests.values() : [this.uplink]) if (c?.open) c.send({ ping: now })
+      const peers = this.host ? this.guests : new Map([[0, this.uplink]])
+      for (const [slot, c] of peers)
+        if (c?.open) {
+          const stats = this.probes.get(slot) ?? new LinkStats()
+          this.probes.set(slot, stats)
+          stats.sent(now)
+          c.send({ ping: now })
+        }
     }
     const key = this.host ? g.phase + g.humans + g.paused : cmd.drive.join() + cmd.kick
     if (key === this.previous && now - this.last < (g.phase === "ready" ? 180 : this.host ? 16 : 80)) return

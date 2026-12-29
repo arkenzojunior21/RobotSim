@@ -23,6 +23,7 @@ import { initPhysics } from "./simulation"
 import { SoccerGame, dt, type Command } from "./soccer"
 import { soccerScene } from "./soccerScene"
 import { SoccerRoom } from "./soccerRoom"
+import { Quick } from "./Quick"
 import { Lobby } from "./Lobby"
 import { Watch, Invite, invitation } from "./watch"
 import { newCode } from "./online"
@@ -230,7 +231,7 @@ export function Soccer({
           }
           drawTime += playing ? delta : 0
           if (!playing || now - rendered >= 1000 / fps - 1) {
-            view.draw(drawTime)
+            view.draw(drawTime, false, remote && g.phase === "live" && !g.paused ? net.lead(now) : 0)
             rendered = now
             drawTime = 0
           }
@@ -279,19 +280,19 @@ export function Soccer({
     setMessage(reason)
     refresh((v) => v + 1)
   }
-  function connect(host: boolean) {
+  function connect(host: boolean, autoCode?: string) {
     if (!g || network.current) return
     setMessage("")
     const session = new SoccerRoom(
       host,
-      host ? newCode() : code,
+      autoCode ?? (host ? newCode() : code),
       g,
       () => {
         refresh((v) => v + 1)
         scene.current?.draw(0, true)
       },
       leave,
-      team,
+      autoCode ? "purple" : team,
     )
     network.current = session
     refresh((v) => v + 1)
@@ -335,7 +336,12 @@ export function Soccer({
           <b>{g?.score[1] ?? 0}</b>
           <strong>Ungu</strong>
           {room && (
-            <small className="rs-ping" data-high={room.rtt !== undefined && room.rtt >= 120}>
+            <small
+              className="rs-ping"
+              data-link={room.stats?.level}
+              title={room.stats?.detail}
+              data-high={room.rtt !== undefined && room.rtt >= 120}
+            >
               {room.rtt === undefined ? "Online" : room.rtt + " ms"}
             </small>
           )}
@@ -531,6 +537,7 @@ export function Soccer({
                   ) : (
                     "Menghubungkan…"
                   )}{" "}
+                  {room.stats && <small data-link={room.stats.level}>{room.stats.detail}</small>}
                   <button onClick={() => leave()}>Keluar</button>
                 </p>
               ) : (
@@ -558,6 +565,7 @@ export function Soccer({
                       <option value="purple">Ungu</option>
                     </select>
                   </label>
+                  {g && <Quick pool={"soccer-" + size} join={connect} />}
                   <Lobby game="Soccer" pick={setCode} />
                 </div>
               )

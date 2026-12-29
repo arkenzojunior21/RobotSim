@@ -2,6 +2,7 @@ import { muted, setMuted } from "./matchAudio"
 import { Dashboard } from "./Dashboard"
 import { lazy, Suspense } from "react"
 import { steering, save, read } from "./preferences"
+import { Quick } from "./Quick"
 import { Lobby } from "./Lobby"
 import { Watch, Invite, invitation } from "./watch"
 import { Replay } from "./Replay"
@@ -269,10 +270,10 @@ function App() {
       link.current?.close()
     }
   }, [])
-  function openRoom(hosting: boolean) {
+  function openRoom(hosting: boolean, autoCode?: string) {
     if (link.current) return
     notify("Menghubungkan…")
-    const r = new Room(hosting, hosting ? newCode() : code, setup, {
+    const r = new Room(hosting, autoCode ?? (hosting ? newCode() : code), setup, {
       waiting: () => {
         wait(true)
         notify("Menunggu teman bergabung…")
@@ -499,7 +500,9 @@ function App() {
           <button aria-current={soccer ? "page" : undefined} onClick={() => (location.hash = "soccer")}>
             Soccer
           </button>
-          <button disabled={busy} onClick={() => show("cup")}>Piala</button>
+          <button disabled={busy} onClick={() => show("cup")}>
+            Piala
+          </button>
           {!soccer && (
             <button data-hint="Putar dan periksa robot dari dekat" disabled={playing} onClick={garage}>
               <Box />
@@ -557,7 +560,12 @@ function App() {
             <div className="stage-actions">
               {room && (
                 <>
-                  <span className="latency" data-high={ping !== undefined && ping >= 120}>
+                  <span
+                    className="latency"
+                    data-link={room.stats.read().level}
+                    title={room.stats.read().detail}
+                    data-high={ping !== undefined && ping >= 120}
+                  >
                     {ping === undefined ? "Online" : ping < 0 ? "Menyambung…" : ping + " ms"}
                   </span>
                   <button aria-label="Keluar room" data-hint="Keluar room" onClick={leaveRoom}>
@@ -753,6 +761,7 @@ function App() {
                 <p>
                   Ø {match.diameter} cm · {surfaces[match.surface].label}
                 </p>
+                <small data-link={room.stats.read().level}>{room.stats.read().detail}</small>
                 {room.host ? (
                   <button className="primary" disabled={!sim || !remoteReady} onClick={() => sim?.start()}>
                     {remoteReady ? "Mulai duel" : "Menunggu lawan…"}
@@ -1056,6 +1065,7 @@ function App() {
                 </button>
                 <Watch code={code} game="Sumo" />
               </form>
+              <Quick pool={"sumo-" + setup.profiles[0].weight.replace(" ", "")} join={openRoom} />
               <Lobby game="Sumo" pick={setCode} />
             </>
           ) : (

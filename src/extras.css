@@ -335,3 +335,8 @@
 .hero .practice-enter + .practice-enter {
   margin-left: 12px;
 }
+
+[data-link]:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#98a2b4;margin-right:5px}
+[data-link=good]:before{background:#1abc82}
+[data-link=fair]:before{background:#f4ad39}
+[data-link=weak]:before{background:#fc5757}

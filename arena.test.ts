@@ -25,5 +25,21 @@ for (const deadzone of [0.05, 0.12, 0.3])
     for (const gas of [-1, -0.5, 0, 0.1, 0.5, Math.SQRT1_2, 1])
       for (const turn of [-1, -0.85, -0.5, 0, 0.1, 0.5, Math.SQRT1_2, 0.95, 1]) {
         const pad = { axes: [0, -gas, turn, 0], buttons: [] } as unknown as Gamepad
-        assert.deepEqual(touchDrive(gas, turn, power, deadzone), padDrive(pad, "Analog", power, deadzone, false))
+        assert.deepEqual(
+          touchDrive(gas, turn, power, deadzone),
+          padDrive(pad, "Analog", power, deadzone, false),
+        )
       }
+
+import { LinkStats, leadSeconds } from "./src/quality"
+const link = new LinkStats()
+for (let i = 0; i < 4; i++) {
+  link.sent(i * 1000)
+  link.reply(i * 1000, i * 1000 + 40 + i)
+}
+assert.equal(link.read(3100).jitter, 1)
+assert.equal(link.read(3100).level, "good")
+link.sent(4000)
+assert.equal(link.read(6100).level, "weak")
+assert.equal(leadSeconds(150, 130), 0)
+assert.equal(leadSeconds(30, 90), 0.045)
