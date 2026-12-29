@@ -67,6 +67,7 @@ interface Bot {
   profile: MotorProfile
   colliders: RAPIER.Collider[]
   input: [number, number]
+  turn: number
   wheelAngles: [number, number]
 }
 
@@ -222,7 +223,7 @@ export class Simulation {
         )
       }
     }
-    return { body, shape, profile, colliders, input: [0, 0], wheelAngles: [0, 0] }
+    return { body, shape, profile, colliders, input: [0, 0], turn: 0, wheelAngles: [0, 0] }
   }
 
   private place() {
@@ -236,6 +237,7 @@ export class Simulation {
       bot.body.resetForces(true)
       bot.body.resetTorques(true)
       bot.input = [0, 0]
+      bot.turn = 0
       bot.wheelAngles = [0, 0]
     })
   }
@@ -312,18 +314,40 @@ export class Simulation {
     const freeOmega = (profile.rpm * Math.PI) / (30 * profile.gearing)
     const freeSpeed = freeOmega * shape.radius
     const stallForce = (profile.torque * kgfCmToNm * profile.gearing) / shape.radius
-    const driving = Math.max(Math.abs(command[0]), Math.abs(command[1]))
+    const turn = command[2] ?? 0
+    const driving = Math.max(Math.abs(command[0]), Math.abs(command[1]), Math.abs(turn))
     // Residual motor braking decays after the driver releases the throttle.
     const braking = driving === 0 ? Math.min(1, Math.max(...bot.input.map(Math.abs)) * 18) : 0
-    const steering = Math.abs(command[0] - command[1]) * 0.5
+    const steering = Math.abs(command[2] ?? (command[0] - command[1]) * 0.5)
     const lateralSpeed = across.dot(body.linvel())
     const traction = surfaces[this.setup.surface].grip * profile.grip * 1.25
     const wheelGrip = (traction * shape.mass * gravity) / (2 * shape.wheelZ.length)
     // Cap each side's motor force to avoid overshooting wheel speed in a single step.
     const forceLimit = Math.min(stallForce, (shape.mass * freeSpeed) / (2 * stepTime))
+    const response = 1 - Math.exp(-stepTime / profile.response)
+    // Let the wheels gain forward traction when both sticks leave neutral
+    // together. Once rolling, steering has the same response as a pivot.
+    const throttle = command[0]
+    const throttleFraction =
+      turn && throttle ? clamp((bot.input[0] + bot.input[1]) / (2 * throttle), 0, 1) : 1
+    const turnRequest = turn * Math.min(1, 0.18 + throttleFraction * 1.3)
+    // Brake the differential promptly when the steering stick recentres.
+    const steeringResponse = turn ? response : 1 - Math.exp(-stepTime / Math.min(0.025, profile.response))
+    bot.turn += (turnRequest - bot.turn) * steeringResponse
+    // Light steering on a single axle loses forward speed to tire scrub.
+    // Fade the correction out at full lock, where the turn is intentionally tight.
+    const correction =
+      shape.axles === 1 && turn
+        ? Math.sqrt(throttleFraction) *
+          Math.min(0.066, Math.abs(command[0]) * 0.43) *
+          Math.min(1, steering * 20) *
+          Math.max(0, 1 - steering * 2)
+        : 0
     for (let side = 0; side < 2; side++) {
-      bot.input[side] += (command[side] - bot.input[side]) * (1 - Math.exp(-stepTime / profile.response))
+      const target = side === 0 ? command[0] : command[1]
+      bot.input[side] += (target - bot.input[side]) * response
       const duty = bot.input[side]
+      const speedTarget = duty + (side === 0 ? bot.turn : -bot.turn) + Math.sign(duty) * correction
       let speedSum = 0
       for (const z of shape.wheelZ) {
         const contact = new Vector3((side === 0 ? -1 : 1) * shape.axleX, 0.002, z)
@@ -331,16 +355,16 @@ export class Simulation {
           .add(origin)
         const velocity = new Vector3().copy(body.velocityAtPoint(contact))
         const speed = velocity.dot(forward)
-        let visualSpeed = duty * freeSpeed
+        let visualSpeed = clamp(speedTarget) * freeSpeed
         const withinRing = Math.hypot(contact.x, contact.z) <= this.safeRadius
         const surfaceY = withinRing ? 0 : -ringHeight[this.setup.diameter]
         if (upright > 0.25 && Math.abs(contact.y - surfaceY) < 0.005) {
           // Dampen small impacts even at zero throttle. Cap passive resistance per
           // side so continuous thrust can still overcome rolling and lateral drag.
-          const motorForce = clamp(duty - speed / freeSpeed) * forceLimit
+          const motorForce = clamp(speedTarget - speed / freeSpeed) * forceLimit
           const rolling = clamp(speed * 26, -1.35, 1.35)
           const coast = -shape.mass * (rolling + speed * braking * 22)
-          const engaged = Math.min(1, Math.abs(duty) * 10, Math.abs(command[side]) * 10)
+          const engaged = turn ? 1 : Math.min(1, Math.abs(duty) * 10, Math.abs(target) * 10)
           const desired = (motorForce * engaged + coast * (1 - engaged)) / shape.wheelZ.length
           const sideSpeed = velocity.dot(across)
           const passive = clamp(lateralSpeed * 28, -1.65, 1.65)
@@ -552,6 +576,7 @@ export class Simulation {
         a.shape.radius === b.shape.radius &&
         Math.abs(a.body.userForce().x + b.body.userForce().x) < 0.01 &&
         Math.abs(a.body.userForce().z + b.body.userForce().z) < 0.01 &&
+        a.turn === b.turn &&
         a.input[0] === b.input[0] &&
         a.input[1] === b.input[1] &&
         Math.hypot(left.nose.x + right.nose.x, left.nose.z + right.nose.z, left.height - right.height) <

@@ -196,7 +196,8 @@ export class SoccerGame {
       true,
     )
     const yaw = body.angvel().y
-    body.setAngvel({ x: 0, y: yaw + clamp((r - l) * 3.7 - yaw, -0.65, 0.65), z: 0 }, true)
+    const desiredYaw = (cmd.drive[2] ?? (l - r) / 2) * -7.4
+    body.setAngvel({ x: 0, y: yaw + clamp(desiredYaw - yaw, -0.65, 0.65), z: 0 }, true)
     const ball = this.ball.translation(),
       p = body.translation(),
       dx = ball.x - p.x,

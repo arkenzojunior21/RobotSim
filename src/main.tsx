@@ -633,7 +633,6 @@ function App() {
                       team={room && !room.host ? 1 : i}
                       output={touch.current}
                       power={(room && !room.host ? match.profiles[1] : profile).power / 100}
-                      weight={(room && !room.host ? match.profiles[1] : profile).weight}
                       slow={controls[i].binding.percent / 100}
                     />
                   ),

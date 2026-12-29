@@ -1,3 +1,4 @@
+import { validDrive } from "./input"
 import type { Peer, DataConnection } from "peerjs"
 import { heading, rest, type Command, type SoccerGame } from "./soccer"
 
@@ -125,10 +126,17 @@ export class SoccerRoom {
           c.on("close", remove)
           c.on("error", remove)
           c.on("data", (d) => {
-            if (this.closed || this.guests.get(slot) !== c || !Array.isArray(d) || d.length !== 3) return
-            const [l, r, k] = d
-            if (![l, r].every((n) => Number.isFinite(n) && Math.abs(n) <= 1) || typeof k !== "boolean") return
-            this.inputs.set(slot, { cmd: { drive: [l, r], kick: k }, seen: performance.now() })
+            if (
+              this.closed ||
+              this.guests.get(slot) !== c ||
+              !Array.isArray(d) ||
+              (d.length !== 3 && d.length !== 4)
+            )
+              return
+            const drive = d.slice(0, -1),
+              kick = d[d.length - 1]
+            if (!validDrive(drive) || typeof kick !== "boolean") return
+            this.inputs.set(slot, { cmd: { drive, kick }, seen: performance.now() })
           })
         })
       })

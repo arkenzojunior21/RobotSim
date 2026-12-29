@@ -100,13 +100,11 @@ export function mount(
         const c = controllers.current[i]
         if (c.pad !== null) {
           const pad = pads.find((p) => p.index === c.pad)
-          return pad ? padDrive(pad, c.mode, power, c.deadzone, c.invert, c.binding, profile.weight) : [0, 0]
+          return pad ? padDrive(pad, c.mode, power, c.deadzone, c.invert, c.binding) : [0, 0]
         }
-        const keyboard = keyboardDrive(keys, i, power, profile.weight)
+        const keyboard = keyboardDrive(keys, i, power)
         const soloKeyboard = room || setup.bot || controllers.current[1 - i].pad !== null
-        return soloKeyboard && !keyboard.some(Boolean)
-          ? keyboardDrive(keys, 1 - i, power, profile.weight)
-          : keyboard
+        return soloKeyboard && !keyboard.some(Boolean) ? keyboardDrive(keys, 1 - i, power) : keyboard
       }
       const input = [read(0), room ? room.remote() : read(1)] as const
       if ((!room || room.host) && sim.status.phase !== "ready" && sim.status.phase !== "finished") {

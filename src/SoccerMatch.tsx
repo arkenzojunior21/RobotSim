@@ -146,10 +146,10 @@ export function Soccer({
               if (!(g.humans & (1 << i))) return undefined
               const c = controls[i]
               const pad = c ? pads.find((p) => p.index === c.pad) : extras[i - 2]
-              const kb = keyboardDrive(keys.current, i, 0.83, "soccer")
+              const kb = keyboardDrive(keys.current, i, 0.83)
               const keyboard =
                 i < 2 && (net || g.humans === 1 || controls[1 - i].pad !== null) && !kb.some(Boolean)
-                  ? keyboardDrive(keys.current, 1 - i, 0.83, "soccer")
+                  ? keyboardDrive(keys.current, 1 - i, 0.83)
                   : kb
               const drive = touch.current[i]?.some(Boolean)
                 ? touch.current[i]
@@ -161,7 +161,6 @@ export function Soccer({
                       c?.deadzone ?? 0.12,
                       c?.invert ?? false,
                       c?.binding,
-                      "soccer",
                     )
                   : keyboard
               return { drive, kick: !!pad?.buttons[2]?.pressed || kick.current[i] }

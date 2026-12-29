@@ -48,7 +48,7 @@ Duel lokal mendukung dua pemain melalui keyboard atau gamepad. Target gamepad ad
 | Tombol | R2 dan L2 mengatur maju dan mundur. R1 dan L1 memutar robot. |
 | Custom | Gas dan belok proporsional, dengan setelan respons stik yang bisa diubah. |
 
-Tiga preset mengikuti logika firmware PS4 yang diberikan untuk proyek ini, termasuk prioritas input belok dan fungsi boost sesuai mode. Keyboard tetap menyediakan kendali dasar maju, mundur, belok, dan boost.
+Tiga preset mengikuti logika firmware PS4 yang diberikan untuk proyek ini, dengan fungsi boost sesuai mode. Pada kontrol gabungan Sumo dan Soccer, gas dan belok mengikuti besar input masing-masing. Belok penuh saat maju atau mundur meminta respons putar setara belok di tempat. Gesekan, beban dan kontak tetap memengaruhi hasil. Motor individual tetap dikendalikan per roda. Keyboard tetap menyediakan kendali dasar maju, mundur, belok, dan boost.
 
 ## Lawan bot
 

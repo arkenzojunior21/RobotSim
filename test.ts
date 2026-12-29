@@ -11,7 +11,7 @@ import {
   type WeightClass,
 } from "./src/config"
 import { Quaternion, Vector3 } from "three"
-import { padDrive, keyboardDrive, mix } from "./src/input"
+import { padDrive, keyboardDrive, mix, validDrive } from "./src/input"
 for (const weight of classes)
   for (const degrees of [2, 7, 14]) {
     const [toe, base, shoulder, fold, edge] = bladeOutline(weight, degrees)
@@ -87,31 +87,61 @@ const pad = {
 } as Gamepad
 assert.deepEqual(padDrive(pad, "Motor individual", 0.7, 0.1, false), [0.7, -0.7])
 assert.deepEqual(padDrive(pad, "Analog", 0.7, 0.1, false), [0.7, 0.7])
-const analog = (y: number, x: number, weight: WeightClass = "3 kg", power = 0.8) =>
-  padDrive({ ...pad, axes: [0, y, x] }, "Analog", power, 0.12, false, undefined, weight)
+const analog = (y: number, x: number, power = 0.8) =>
+  padDrive({ ...pad, axes: [0, y, x] }, "Analog", power, 0.12, false)
+for (const bad of [[0, 0, 2], [0, 1, 1], [0, 0, NaN], [1, 1, 0, 1], null]) assert.ok(!validDrive(bad))
 for (const y of [-1, -0.4, 0.4, 1])
   for (const x of [-1, 1]) {
-    const [left, right] = analog(y, x)
-    assert.ok(left * y < 0 && right * y < 0)
-    assert.equal(Math.sign(left - right), x)
-    const gentle = analog(y, x / 2)
-    assert.ok(Math.abs(gentle[0] - gentle[1]) < Math.abs(left - right))
+    const combined = analog(y, x)
+    assert.ok(validDrive(combined))
+    assert.deepEqual(combined.slice(0, 2), analog(y, 0))
+    assert.equal(combined[2], analog(0, x)[0])
+    assert.ok(Math.abs(analog(y, x / 2)[2]!) < Math.abs(combined[2]!))
   }
+// Measure a brief steering input after accelerating. Holding full steering
+// for 600 ms can complete an entire circle on the smallest robot.
+function turnResponse(weight: WeightClass, gas: number, turn: number, power: number, moving = true) {
+  const profile = defaultProfile(weight)
+  const sim = new Simulation({ profiles: [profile, profile], diameter: 150, surface: "melamine" }, () => {})
+  sim.start()
+  while (sim.status.phase === "countdown") sim.tick([idle, idle])
+  const body = sim.bots[0].body
+  sim.bots[1].body.setTranslation({ x: 0.5, y: 0, z: -0.45 }, true)
+  body.setTranslation({ x: 0, y: body.translation().y, z: 0 }, true)
+  for (let i = 0; moving && i < 28; i++) sim.tick([analog(-gas, 0, power), idle])
+  const start = body.translation()
+  let angle = 0
+  for (let i = 0; i < 24; i++) {
+    sim.tick([analog(-gas, turn, power), idle])
+    angle -= body.angvel().y * stepTime * Math.sign(turn)
+  }
+  const end = body.translation()
+  if (gas > 0)
+    assert.ok(
+      end.x - start.x > (moving ? 0.04 : 0.03) && (end.z - start.z) * Math.sign(turn) > 0.03 * Math.abs(turn),
+      weight + " must move diagonally",
+    )
+  sim.dispose()
+  return angle
+}
 for (const weight of classes)
-  for (const turn of [-1, 1]) {
-    const profile = defaultProfile(weight)
-    const sim = new Simulation({ profiles: [profile, profile], diameter: 150, surface: "melamine" }, () => {})
-    sim.start()
-    while (sim.status.phase === "countdown") sim.tick([idle, idle])
-    const body = sim.bots[0].body
-    const start = body.translation()
-    const command = analog(-1, turn, weight)
-    // P1 faces +X. After 0.6s it should be ahead of its start and off to the requested side.
-    for (let i = 0; i < 72; i++) sim.tick([command, idle])
-    const end = body.translation()
-    assert.ok(end.x - start.x > 0.12 && (end.z - start.z) * turn > 0.08, weight + " steering " + turn)
-    sim.dispose()
-  }
+  for (const power of [0.8, 1])
+    for (const turn of [-1, 1]) {
+      const pivot = turnResponse(weight, 0, turn, power)
+      const arc = turnResponse(weight, 1, turn, power)
+      console.log(
+        weight,
+        power,
+        turn,
+        "degrees in 200 ms, moving / pivot",
+        Math.round((arc * 180) / Math.PI),
+        Math.round((pivot * 180) / Math.PI),
+      )
+      assert.ok(turnResponse(weight, 1, turn, power, false) > 0.6)
+      assert.ok(arc > 0.75 * pivot && arc < 1.15 * pivot && arc > 0.9)
+      assert.ok(turnResponse(weight, -1, turn, power) > 0.75 * pivot)
+      assert.ok(turnResponse(weight, 1, turn * 0.5, power) < arc * 0.8)
+    }
 // Compare distance along the arc, not displacement along the initial heading.
 function travel(weight: WeightClass, steer: number, contact: boolean, gas = 1, power = 0.8) {
   const p = defaultProfile(weight)
@@ -124,7 +154,7 @@ function travel(weight: WeightClass, steer: number, contact: boolean, gas = 1, p
     b.body.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (110 * Math.PI) / 180), true)
   }
   while (sim.status.phase === "countdown") sim.tick([idle, idle])
-  const command = analog(-gas, steer, weight, power)
+  const command = analog(-gas, steer, power)
   let distance = 0
   for (let i = 0; i < 48; i++) {
     sim.tick([command, idle])
@@ -137,19 +167,19 @@ function travel(weight: WeightClass, steer: number, contact: boolean, gas = 1, p
 }
 for (const weight of classes) {
   for (const power of [0.8, 1]) {
-    const combined = analog(-1, 1, weight, power)
-    assert.deepEqual(keyboardDrive(new Set(["KeyW", "KeyD"]), 0, power, weight), combined)
-    assert.deepEqual(mix(1, 1, power, weight), combined)
+    const combined = analog(-1, 1, power)
+    assert.deepEqual(keyboardDrive(new Set(["KeyW", "KeyD"]), 0, power), combined)
+    assert.deepEqual(mix(1, 1, power), combined)
     for (const gas of [0.3, 0.65, 1]) {
-      const ratio = travel(weight, 1, false, gas, power) / travel(weight, 0, false, gas, power)
+      const ratio =
+        travel(weight, 0.12 + 0.12 * gas, false, gas, power) / travel(weight, 0, false, gas, power)
       console.log("Steering", weight, power, gas, ratio)
       assert.ok(ratio > 0.85 && ratio < 1.15)
     }
   }
-  const [outer, inner] = analog(-1, 1, weight, 1)
-  assert.ok(outer <= 1 && inner > 0 && inner < outer)
+  // Use a shallow correction to keep pushing. At full lock the blade turns away.
   for (const contact of [false, true]) {
-    const ratio = travel(weight, 1, contact) / travel(weight, 0, contact)
+    const ratio = travel(weight, contact ? 0.24 : 1, contact) / travel(weight, 0, contact)
     console.log(weight, contact ? "angled push" : "free turn", ratio)
     assert.ok(ratio > (contact ? 0.9 : 0.95) && ratio < 1.06)
   }

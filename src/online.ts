@@ -1,6 +1,6 @@
 import type { DataConnection, Peer } from "peerjs"
 import { classes, diameters, profileFields, surfaces, withBladeAngle, type MotorProfile } from "./config"
-import type { Drive } from "./input"
+import { validDrive, type Drive } from "./input"
 import type { MatchStatus, Setup, Simulation } from "./simulation"
 
 export function validMotor(p: MotorProfile) {
@@ -170,13 +170,8 @@ export class Room {
       if (this.host && m.ready === true) return this.events.ready()
       if (!Number.isSafeInteger(m.seq) || m.seq <= this.lastSeq) return
       this.lastSeq = m.seq
-      if (
-        this.host &&
-        Array.isArray(m.drive) &&
-        m.drive.length === 2 &&
-        m.drive.every((n) => Number.isFinite(n) && Math.abs(n) <= 1)
-      ) {
-        this.drive = [m.drive[0], m.drive[1]]
+      if (this.host && validDrive(m.drive)) {
+        this.drive = m.drive
         this.lastPacket = Date.now()
         this.lastDrive = performance.now()
       } else if (!this.host && validFrame(m.frame)) {
