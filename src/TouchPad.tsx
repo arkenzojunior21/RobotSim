@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 import { ChevronsUp, Gauge } from "lucide-react"
 import { mix, type Drive } from "./input"
+import type { WeightClass } from "./config"
 
 const landscape = matchMedia("(orientation: landscape)")
 
@@ -10,19 +11,28 @@ export function TouchPad({
   output,
   power,
   slow,
+  kick,
+  weight,
 }: {
   player: number
   team?: number
   output: Drive[]
   power: number
   slow: number
+  kick?: () => void
+  weight?: WeightClass
 }) {
   const [split, setSplit] = useState(landscape.matches)
   const sticks = useRef<(HTMLDivElement | null)[]>([])
   const state = useRef({ ids: [-1, -1], x: 0, y: 0, boost: -1, slow: -1 })
   const s = state.current
   function send() {
-    output[player] = mix(s.y, s.x, s.slow !== -1 ? power * slow : s.boost !== -1 ? 1 : power)
+    output[player] = mix(
+      s.y,
+      s.x,
+      s.slow !== -1 ? power * slow : s.boost !== -1 ? 1 : power,
+      kick ? "soccer" : weight,
+    )
   }
   function center(i: number) {
     s.ids[i] = -1
@@ -95,34 +105,37 @@ export function TouchPad({
         </div>
       ))}
       <div className="throttle">
-        {(["slow", "boost"] as const).map((key) => (
-          <button
-            key={key}
-            onPointerDown={(e) => {
-              if (s[key] !== -1) return
-              e.currentTarget.setPointerCapture(e.pointerId)
-              s[key] = e.pointerId
-              send()
-            }}
-            onLostPointerCapture={(e) => {
-              if (s[key] !== e.pointerId) return
-              s[key] = -1
-              send()
-            }}
-          >
-            {key === "slow" ? (
-              <>
-                {split ? <b>L1</b> : <Gauge />}
-                Pelan
-              </>
-            ) : (
-              <>
-                {split ? <b>R1</b> : <ChevronsUp />}
-                Boost
-              </>
-            )}
-          </button>
-        ))}
+        {kick && <button onPointerDown={kick}>Tendang</button>}
+        {(["slow", "boost"] as const).map((key) =>
+          kick && key === "slow" ? null : (
+            <button
+              key={key}
+              onPointerDown={(e) => {
+                if (s[key] !== -1) return
+                e.currentTarget.setPointerCapture(e.pointerId)
+                s[key] = e.pointerId
+                send()
+              }}
+              onLostPointerCapture={(e) => {
+                if (s[key] !== e.pointerId) return
+                s[key] = -1
+                send()
+              }}
+            >
+              {key === "slow" ? (
+                <>
+                  {split ? <b>L1</b> : <Gauge />}
+                  Pelan
+                </>
+              ) : (
+                <>
+                  {split ? <b>R1</b> : <ChevronsUp />}
+                  Boost
+                </>
+              )}
+            </button>
+          ),
+        )}
       </div>
     </div>
   )

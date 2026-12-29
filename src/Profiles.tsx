@@ -94,7 +94,7 @@ export function Profiles({
     link.href = URL.createObjectURL(
       new Blob([JSON.stringify(profiles.map(clean))], { type: "application/json" }),
     )
-    link.download = "sumo-sim-profil.json"
+    link.download = "robotsim-profil.json"
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }

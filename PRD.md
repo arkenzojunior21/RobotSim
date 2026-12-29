@@ -1,10 +1,20 @@
-# Sumo Sim
+# RobotSim
 
 ## Tujuan produk
 
-Sumo Sim adalah simulator robot sumo berbasis web untuk duel dan latihan. Pengguna bisa memainkan pertandingan secara lokal, mencoba strategi melawan bot, dan membandingkan setelan motor sebelum mengujinya pada robot nyata. Target simulasi adalah skala geometris 1:1 dan respons gerak yang dikalibrasi dari pengukuran.
+RobotSim adalah simulator robot 3D berbasis web untuk Sumo dan Soccer. Pengguna dapat bermain secara lokal, mencoba strategi melawan bot dan membandingkan setelan motor Sumo. Geometri mengikuti acuan yang tersedia. Gerak dan tendangan masih berupa perkiraan simulasi.
 
-Dokumen ini menetapkan kebutuhan versi pertama. Status implementasi dan hasil pengujian dicatat saat perubahan dirilis.
+## Fase 2 — Soccer RC
+
+- Beranda menyediakan pilihan Sumo dan Soccer. Pertahankan jalur Sumo, profil lokal, akses online dan kontrol yang sudah digunakan. Soccer dimainkan lokal selama satu periode tiga menit. Dalam mode Berdua tiap pemain mengendalikan satu robot bersama satu rekan bot. Mode Solo menghadapi dua bot dengan satu rekan bot.
+- Harpastum Arena berukuran 3 × 1,75 m dengan permukaan hijau polos. Kontak dimodelkan sebagai banner di atas tripleks 8 mm. Gawang tengah selebar 35 cm, tinggi 20 cm dan kedalaman 15 cm. Bola berdiameter 65 mm. Pertahankan garis, zona sudut dan zona putih 30 × 30 cm tanpa ornamen atau logo pihak lain.
+- Model orisinal berukuran sekitar 18 × 19,1 × 15,4 cm, massa 1,2 kg, nominal 12 V, dua motor roda dan satu aktuator penendang. Ceruk depan sedalam 24 mm. Gerak dan putaran dihitung pada bidang lapangan. Tidak ada penguncian bola, lintasan udara, simulasi baterai atau klaim pengukuran motor.
+- Empat robot memulai pertandingan di sudut masing-masing dengan punggung menghadap bola. Tendang hanya saat bola berada dekat bagian depan. Bola memantul di batas dan tiang. Gol memerlukan seluruh bola melintasi garis di dalam mulut gawang. Setelah gol, kembalikan semua robot ke sudut dan bola ke tengah lalu lakukan hitung mundur.
+- Perebutan buntu kedua tim lebih dari lima detik memicu restart dari zona putih dengan waktu tetap berjalan. Simulator juga memulihkan bola yang macet di dinding selama enam detik. Skor tertinggi menang dan skor sama berakhir seri. Turnamen multi-babak, penalti serta wasit manual di luar cakupan pertandingan lokal ini.
+- Kontrol mendukung keyboard, dua gamepad, layar sentuh, kamera Orbit dan Atas. Tes meliputi posisi awal, tendangan, tiang, garis gol, perebutan, pengulangan, timer, hasil, dan regresi Sumo.
+- Acuan berupa [panduan Harpastum Arena](https://drive.google.com/file/d/1Xbo9-ok1FDju9UriERNBfJHt2232KesQ/view) halaman 6–10 dan 14–18, [gambar teknis](https://drive.google.com/file/d/1Y64VaCI5aZrgKosoNni-AhkeNvNoE-NR/view), serta foto dan video yang diberikan pengguna. Robot bukan replika produk.
+
+## Fase 1 — Sumo
 
 ## Alur bermain
 

@@ -1,10 +1,10 @@
-Rancang dashboard utama untuk SUMO SIM, simulator duel robot sumo 3D berbahasa Indonesia. Ini layar pertama sebelum pengguna masuk ke simulator. Gunakan screenshot persiapan pertandingan dan screenshot saat laga yang saya lampirkan sebagai acuan identitas, kualitas material, dan bentuk robot. Buat komposisi baru khusus beranda. Semua teks UI berbahasa Indonesia.
+Rancang dashboard utama untuk ROBOTSIM, simulator duel robot sumo 3D berbahasa Indonesia. Ini layar pertama sebelum pengguna masuk ke simulator. Gunakan screenshot persiapan pertandingan dan screenshot saat laga yang saya lampirkan sebagai acuan identitas, kualitas material, dan bentuk robot. Buat komposisi baru khusus beranda. Semua teks UI berbahasa Indonesia.
 
 Keluaran
 Buat satu desain final desktop 1440 × 900 dan adaptasi HP 390 × 844 dalam frame terpisah. Buat komponen dan Auto Layout yang bisa diedit, lengkap dengan prototipe interaktif. Siapkan ekspor PNG setiap frame pada 2x. Tampilkan antarmuka langsung tanpa bingkai perangkat atau browser.
 
 Arah visual
-Bayangkan halaman pembuka siaran kompetisi robot dengan tipografi editorial dan detail mekanik yang nyata. Gunakan logo biru dari lampiran sumo.svg diikuti wordmark SUMO SIM persis seperti di simulator. Gunakan Space Grotesk Bold untuk judul, Inter untuk navigasi dan isi, angka tabular untuk spesifikasi. Warna utama biru kobalt #203FD1, navy #151E34, putih dingin #F4F5FB dan garis tipis #C9D2EC. Grid desktop 12 kolom, margin luar 56 px. Pilih sudut tegas dan jarak yang konsisten. Hindari kumpulan kartu statistik, gradient neon, efek kaca berlebihan, badge acak, dan teks pemasaran generik.
+Bayangkan halaman pembuka siaran kompetisi robot dengan tipografi editorial dan detail mekanik yang nyata. Gunakan logo biru dari lampiran robotsim.svg diikuti wordmark ROBOTSIM persis seperti di simulator. Gunakan Space Grotesk Bold untuk judul, Inter untuk navigasi dan isi, angka tabular untuk spesifikasi. Warna utama biru kobalt #203FD1, navy #151E34, putih dingin #F4F5FB dan garis tipis #C9D2EC. Grid desktop 12 kolom, margin luar 56 px. Pilih sudut tegas dan jarak yang konsisten. Hindari kumpulan kartu statistik, gradient neon, efek kaca berlebihan, badge acak, dan teks pemasaran generik.
 
 Desktop
 1. Header putih setinggi 70 px. Logo di kiri, Beranda aktif dengan garis bawah biru, lalu Garasi, Kendali, dan Panduan. Di kanan tampilkan ikon gamepad dan status perangkat yang masuk akal, misalnya “2 stik terhubung”. Beri opsi status alternatif “Gunakan keyboard”.

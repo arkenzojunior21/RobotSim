@@ -571,3 +571,8 @@
   .home .hero-buttons .primary { height: 44px; padding: 0 12px; font-size: 14px }
   .orbit-bar span { display: none }
 }
+.hero .soccer-enter {border:1px solid #afc5ff8a;min-height:52px;padding:0 15px;background:#1d325f}
+.hero .practice-enter {font-size:13px;color:#c5d8ff;margin-top:17px;min-height:30px}
+@media(max-width:1100px){.hero .soccer-enter{min-height:44px;padding:0 9px}}
+@media(max-width:660px){.practice-enter{order:4;align-self:center}.hero .practice-enter{margin-top:6px}}
+@media(max-height:560px) and (orientation:landscape){.hero .practice-enter{margin-top:4px}}

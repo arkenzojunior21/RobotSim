@@ -1,4 +1,5 @@
 import { Dashboard } from "./Dashboard"
+import { Soccer } from "./SoccerMatch"
 import { Profiles, returning } from "./Profiles"
 import { newCode, Room } from "./online"
 import { useMenu } from "./menu"
@@ -97,7 +98,9 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
 }
 function App() {
   useMenu()
-  const [home, setHome] = useState(location.hash !== "#tanding")
+  const [routeHash, setRouteHash] = useState(location.hash)
+  const soccer = routeHash === "#soccer"
+  const home = !soccer && routeHash !== "#tanding"
   const [expanded, expand] = useState(!matchMedia("(max-width: 660px)").matches)
   const enter = () => {
     location.hash = "tanding"
@@ -106,7 +109,7 @@ function App() {
   useEffect(() => {
     const changePage = () => {
       leaveRoom()
-      setHome(location.hash !== "#tanding")
+      setRouteHash(location.hash)
       show(null)
       window.scrollTo(0, 0)
     }
@@ -267,7 +270,7 @@ function App() {
     setSim(undefined)
     setError(false)
     publish(initialStatus())
-    if (home) return
+    if (home || soccer) return
     try {
       engine.current = mount(
         host.current!,
@@ -286,15 +289,17 @@ function App() {
     } catch {
       setError(true)
     }
-  }, [match, home, room])
+  }, [match, home, room, soccer])
   useEffect(() => {
     engine.current?.view(top, locked, camera === "free")
   }, [camera, top, locked, match, home])
-  const names = room
-    ? room.host
-      ? ["Kamu · P1", "P2"]
-      : ["P1", "Kamu · P2"]
-    : ["Pemain 1", practice ? "Bot diam" : setup.bot ? "Bot" : "Pemain 2"]
+  const names = soccer
+    ? ["Pemain 1", "Pemain 2"]
+    : room
+      ? room.host
+        ? ["Kamu · P1", "P2"]
+        : ["P1", "Kamu · P2"]
+      : ["Pemain 1", practice ? "Bot diam" : setup.bot ? "Bot" : "Pemain 2"]
   const weight = modal === "tune" && draft ? draft.weight : setup.profiles[padEditor].weight
   const robot = robots[weight]
   const { phase, score, time, winner, reason, rounds } = status
@@ -368,11 +373,11 @@ function App() {
   }, [modal])
   const busy = playing || result || !!room
   function deviceName(i: number) {
-    if (i === 1 && setup.bot) return "Atur motor"
+    if (i === 1 && setup.bot && !soccer) return "Atur motor"
     const pad = controls[i].pad
     if (pad !== null) return "Stik " + (pad + 1)
     if (touchscreen) return "Layar sentuh"
-    return setup.bot || controls[1 - i].pad !== null
+    return !soccer && (setup.bot || controls[1 - i].pad !== null)
       ? "Keyboard · WASD / ↑↓"
       : i === 0
         ? "Keyboard · WASD"
@@ -385,8 +390,8 @@ function App() {
     <>
       <header className="nav" data-expanded={expanded}>
         <h1>
-          <img src="./sumo.svg" alt="" />
-          SUMO <em>SIM</em>
+          <img src="./robotsim.svg" alt="" />
+          ROBOT<em>SIM</em>
         </h1>
         <button
           className="nav-trigger"
@@ -407,14 +412,19 @@ function App() {
           >
             Beranda
           </button>
-          <button aria-current={!home ? "page" : undefined} onClick={enter}>
+          <button aria-current={!home && !soccer ? "page" : undefined} onClick={enter}>
             <CircleSlash />
-            Tanding
+            Sumo
           </button>
-          <button data-hint="Putar dan periksa robot dari dekat" disabled={playing} onClick={garage}>
-            <Box />
-            Garasi
+          <button aria-current={soccer ? "page" : undefined} onClick={() => (location.hash = "soccer")}>
+            Soccer
           </button>
+          {!soccer && (
+            <button data-hint="Putar dan periksa robot dari dekat" disabled={playing} onClick={garage}>
+              <Box />
+              Garasi
+            </button>
+          )}
           <button data-hint="Atur stik, tombol, dan profil motor" disabled={busy} onClick={settings}>
             <Gamepad2 />
             <span>Kendali</span>{" "}
@@ -430,7 +440,9 @@ function App() {
           Panduan
         </button>
       </header>
-      {home ? (
+      {soccer ? (
+        <Soccer controls={controls} fullButton={fullButton} help={() => show("help")} />
+      ) : home ? (
         <Dashboard
           selected={setup.profiles[0].weight}
           enter={(w) => fromHome(w, false)}
@@ -604,6 +616,7 @@ function App() {
                       team={room && !room.host ? 1 : i}
                       output={touch.current}
                       power={(room && !room.host ? match.profiles[1] : profile).power / 100}
+                      weight={(room && !room.host ? match.profiles[1] : profile).weight}
                       slow={controls[i].binding.percent / 100}
                     />
                   ),
@@ -959,14 +972,18 @@ function App() {
         </Modal>
       )}
       {modal === "pad" && (
-        <Modal title="Kendali & motor" close={close}>
+        <Modal title={soccer ? "Kendali Soccer" : "Kendali & motor"} close={close}>
           <p role="status">
             {controls
               .map(
                 (c, i) =>
                   names[i] +
                   " · " +
-                  (i === 1 && setup.bot ? "Otomatis" : c.pad === null ? "Keyboard" : "Stik " + (c.pad + 1)),
+                  (i === 1 && setup.bot && !soccer
+                    ? "Otomatis"
+                    : c.pad === null
+                      ? "Keyboard"
+                      : "Stik " + (c.pad + 1)),
               )
               .join("　/　")}
           </p>
@@ -977,58 +994,64 @@ function App() {
               </button>
             ))}
           </div>
-          <h3>Motor & blade · {weight}</h3>
-          <div className="motor">
-            <select
-              aria-label={"Profil motor " + names[padEditor]}
-              value={motor.id}
-              onChange={(e) =>
-                changeProfile(
-                  padEditor,
-                  e.target.value === "reference"
-                    ? referenceProfile(weight)
-                    : (profiles.find((m) => m.id === e.target.value) ?? defaultProfile(weight)),
-                )
-              }
-            >
-              <option value="default">Torsi tinggi · {defaultProfile(weight).torque} kgf·cm</option>
-              <option value="reference">Acuan · {robot.torque} kgf·cm</option>
-              {profiles
-                .filter((m) => m.weight === weight)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-            </select>
-            <button
-              aria-label={"Atur motor " + names[padEditor]}
-              title="Atur motor"
-              onClick={() => {
-                show(padEditor)
-                edit(motor)
-              }}
-            >
-              <Settings2 />
-            </button>
-          </div>
+          {soccer ? (
+            <p>Tendang dengan tombol kotak atau {padEditor ? "Enter" : "Spasi"}.</p>
+          ) : (
+            <>
+              <h3>Motor & blade · {weight}</h3>
+              <div className="motor">
+                <select
+                  aria-label={"Profil motor " + names[padEditor]}
+                  value={motor.id}
+                  onChange={(e) =>
+                    changeProfile(
+                      padEditor,
+                      e.target.value === "reference"
+                        ? referenceProfile(weight)
+                        : (profiles.find((m) => m.id === e.target.value) ?? defaultProfile(weight)),
+                    )
+                  }
+                >
+                  <option value="default">Torsi tinggi · {defaultProfile(weight).torque} kgf·cm</option>
+                  <option value="reference">Acuan · {robot.torque} kgf·cm</option>
+                  {profiles
+                    .filter((m) => m.weight === weight)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  aria-label={"Atur motor " + names[padEditor]}
+                  title="Atur motor"
+                  onClick={() => {
+                    show(padEditor)
+                    edit(motor)
+                  }}
+                >
+                  <Settings2 />
+                </button>
+              </div>
 
-          <label className="blade-setting">
-            Sudut blade terhadap arena
-            <select
-              aria-label={"Sudut blade " + names[padEditor]}
-              value={motor.bladeAngle}
-              onChange={(e) => changeProfile(padEditor, { ...motor, bladeAngle: Number(e.target.value) })}
-            >
-              {Array.from({ length: 13 }, (_, i) => (
-                <option key={i} value={i + 2}>
-                  {i + 2}°{i === 5 ? " · Bawaan" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>Berlaku untuk {names[padEditor]}. Buka pengaturan motor untuk menyimpan sudut ke profil.</p>
-          {setup.bot && padEditor === 1 ? (
+              <label className="blade-setting">
+                Sudut blade terhadap arena
+                <select
+                  aria-label={"Sudut blade " + names[padEditor]}
+                  value={motor.bladeAngle}
+                  onChange={(e) => changeProfile(padEditor, { ...motor, bladeAngle: Number(e.target.value) })}
+                >
+                  {Array.from({ length: 13 }, (_, i) => (
+                    <option key={i} value={i + 2}>
+                      {i + 2}°{i === 5 ? " · Bawaan" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>Berlaku untuk {names[padEditor]}. Buka pengaturan motor untuk menyimpan sudut ke profil.</p>
+            </>
+          )}
+          {!soccer && setup.bot && padEditor === 1 ? (
             <button className="primary" onClick={close}>
               Selesai
             </button>
@@ -1192,7 +1215,31 @@ function App() {
           </section>
         </Modal>
       )}
-      {modal === "help" && (
+      {modal === "help" && soccer && (
+        <Modal title="Panduan Soccer" close={close}>
+          <h3>Harpastum Arena · 2 vs 2</h3>
+          <p>
+            P1 merah menyerang ke kanan dan P2 biru ke kiri pada kamera Atas. Robot mulai membelakangi bola.
+            Putar dulu, lalu kejar bola bersama rekan bot.
+          </p>
+          <h3>Kendali</h3>
+          <p>
+            P1 memakai WASD dan Spasi, P2 memakai tombol panah dan Enter. Pada stik, gunakan analog kiri untuk
+            gas, analog kanan untuk belok, kotak untuk menendang dan R1 untuk boost. Di HP gunakan tombol
+            Tendang.
+          </p>
+          <p>
+            Dekati bola dari belakang dan arahkan bagian depan robot ke gawang. Hanya bola yang sepenuhnya
+            melewati garis di antara tiang yang menghasilkan gol.
+          </p>
+          <p>
+            Setelah gol, robot kembali ke pojok. Jika kedua tim menahan bola lebih dari 5 detik atau bola
+            macet di dinding selama 6 detik, permainan dimulai lagi dari zona putih. Skor tertinggi setelah 3
+            menit menang.
+          </p>
+        </Modal>
+      )}
+      {modal === "help" && !soccer && (
         <Modal title="Panduan tanding" close={close}>
           <h3>Pertama kali main?</h3>
           <p>

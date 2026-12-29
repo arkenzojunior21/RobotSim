@@ -996,7 +996,7 @@ dialog .studio button:not(.primary) {
     bottom: max(8px, env(safe-area-inset-bottom));
   }
   .in-match .tools:before,
-  .in-match .tools button:nth-child(n+4):nth-child(-n+6) {
+  .in-match:where(:not(.football)) .tools button:nth-child(n+4):nth-child(-n+6) {
     display: none;
   }
   .in-match .tools button { min-width: 40px; padding: 0 9px; height: 36px }
@@ -1197,7 +1197,7 @@ dialog .studio button:not(.primary) {
 }
 @media (max-width: 480px), (max-height: 560px) {
   .tools { white-space: nowrap }
-  .tools button:nth-child(n+4):nth-child(-n+6),
+  :where(main:not(.football)) .tools button:nth-child(n+4):nth-child(-n+6),
   .tools button:nth-child(-n+3) svg { display: none }
   .tools button, .in-match .tools button { font-size: 12px; padding-inline: 7px; min-width: 35px }
 }
@@ -1597,4 +1597,13 @@ dialog .blade-setting select { width: 140px; flex-shrink: 0 }
   button:active:enabled { scale: .97 }
   @keyframes show-panel { from { opacity: 0; translate: 0 6px } }
   @keyframes leave-page { to { opacity: 0 } }
+}
+@media(max-width:860px){
+  .nav #site-nav {gap:2px}
+  .nav #site-nav button {padding-inline:4px}
+  .nav #site-nav svg {display:none}
+}
+@media(max-width:380px){
+  .nav h1{font-size:14px}
+  .nav #site-nav button {font-size:10px;padding-inline:2px}
 }

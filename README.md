@@ -1,6 +1,8 @@
-# Sumo Sim
+# RobotSim
 
-Simulator duel robot sumo lokal di browser. Gunakan Node.js 22.12+ dan browser dengan WebGL 2.
+Simulator robot Sumo dan Soccer 2 vs 2 di browser. Gunakan Node.js 22.12+ dan browser dengan WebGL 2.
+
+Pilih Sumo (`#tanding`) atau Soccer (`#soccer`). Soccer memakai satu periode tiga menit, dimainkan lokal secara solo atau berdua dengan rekan bot. P1 memakai WASD dan Spasi, P2 memakai tombol panah dan Enter. Gunakan kotak pada stik atau Tendang di HP. Robot membelakangi bola saat mulai, jadi putar lebih dulu. Lihat [PRD](PRD.md) untuk aturan dan batas model fisika.
 
 ```sh
 npm ci
@@ -34,7 +36,7 @@ PeerJS Cloud mempertemukan kedua browser. WebRTC memakai konfigurasi ICE bawaan 
 
 Gunakan **Garasi → Cadangan profil** untuk memindahkan profil kustom melalui JSON. Impor mempertahankan data lokal. Cadangan akun bersifat manual agar pemain dapat memilih kapan mengunggah profil dari komputer bersama.
 
-Untuk login Google, aktifkan provider Google di Supabase Auth dan tambahkan URL situs lengkap dengan garis miring akhir ke daftar redirect. Daftarkan URL callback Auth dari Supabase pada klien OAuth Google. Simpan client secret hanya di Supabase. Workflow Pages membaca variabel repository `SUMO_SUPABASE_PUBLIC` untuk kunci publishable. Untuk pengembangan lokal gunakan `VITE_SUPABASE_PUBLIC` dalam `.env.local`. Tanpa kunci atau provider aktif, duel dan transfer berkas tetap berfungsi. Migrasi di `supabase/migrations` sudah diterapkan ke proyek Sumo Sim.
+Untuk login Google, aktifkan provider Google di Supabase Auth dan tambahkan URL situs lengkap dengan garis miring akhir ke daftar redirect. Daftarkan URL callback Auth dari Supabase pada klien OAuth Google. Simpan client secret hanya di Supabase. Workflow Pages membaca variabel repository `SUMO_SUPABASE_PUBLIC` untuk kunci publishable. Untuk pengembangan lokal gunakan `VITE_SUPABASE_PUBLIC` dalam `.env.local`. Tanpa kunci atau provider aktif, duel dan transfer berkas tetap berfungsi. Migrasi di `supabase/migrations` sudah diterapkan ke proyek Supabase lama.
 
 ## Batas model
 

@@ -1,4 +1,4 @@
-name: Deploy Sumo Sim
+name: Deploy RobotSim
 
 on:
   push:

@@ -11,7 +11,7 @@ import {
   type WeightClass,
 } from "./src/config"
 import { Quaternion, Vector3 } from "three"
-import { padDrive, keyboardDrive } from "./src/input"
+import { padDrive, keyboardDrive, mix } from "./src/input"
 for (const weight of classes)
   for (const degrees of [2, 7, 14]) {
     const [toe, base, shoulder, fold, edge] = bladeOutline(weight, degrees)
@@ -113,7 +113,7 @@ for (const weight of classes)
     sim.dispose()
   }
 // Compare distance along the arc, not displacement along the initial heading.
-function travel(weight: WeightClass, steer: number, contact: boolean) {
+function travel(weight: WeightClass, steer: number, contact: boolean, gas = 1, power = 0.8) {
   const p = defaultProfile(weight)
   const sim = new Simulation({ profiles: [p, p], diameter: 150, surface: "melamine" }, () => {})
   sim.start()
@@ -124,7 +124,7 @@ function travel(weight: WeightClass, steer: number, contact: boolean) {
     b.body.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (110 * Math.PI) / 180), true)
   }
   while (sim.status.phase === "countdown") sim.tick([idle, idle])
-  const command = analog(-1, steer, weight)
+  const command = analog(-gas, steer, weight, power)
   let distance = 0
   for (let i = 0; i < 48; i++) {
     sim.tick([command, idle])
@@ -136,6 +136,16 @@ function travel(weight: WeightClass, steer: number, contact: boolean) {
   return distance
 }
 for (const weight of classes) {
+  for (const power of [0.8, 1]) {
+    const combined = analog(-1, 1, weight, power)
+    assert.deepEqual(keyboardDrive(new Set(["KeyW", "KeyD"]), 0, power, weight), combined)
+    assert.deepEqual(mix(1, 1, power, weight), combined)
+    for (const gas of [0.3, 0.65, 1]) {
+      const ratio = travel(weight, 1, false, gas, power) / travel(weight, 0, false, gas, power)
+      console.log("Steering", weight, power, gas, ratio)
+      assert.ok(ratio > 0.85 && ratio < 1.15)
+    }
+  }
   const [outer, inner] = analog(-1, 1, weight, 1)
   assert.ok(outer <= 1 && inner > 0 && inner < outer)
   for (const contact of [false, true]) {
@@ -146,12 +156,20 @@ for (const weight of classes) {
 }
 assert.deepEqual(padDrive({ ...pad, axes: [0, -1, 0.09] }, "Analog", 0.7, 0.12, false), [0.7, 0.7])
 assert.deepEqual(padDrive(pad, "Tombol", 0.7, 0.1, false), [0.7, 0.7])
-assert.deepEqual(padDrive(pad, "Custom", 0.7, 0.1, false), [0.7, 0])
+assert.deepEqual(padDrive(pad, "Custom", 0.7, 0.1, false), keyboardDrive(new Set(["KeyW", "KeyD"]), 0, 0.7))
 assert.deepEqual(keyboardDrive(new Set(["ArrowUp", "ShiftRight"]), 1, 0.7), [1, 1])
 console.log("Passed: 3 classes, 9 arenas, scoring, timeout and controls")
 import { levels } from "./src/bot"
+import { mock } from "node:test"
+// Replay the same sequence of reaction delays for each robot class.
+let seed = 0
+const reactions = mock.method(Math, "random", () => {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+  return seed / 2 ** 32
+})
 for (const bot of levels)
   for (const weight of classes) {
+    seed = 42
     const motor = defaultProfile(weight)
     const sim = new Simulation(
       { profiles: [motor, motor], diameter: robots[weight].diameter, surface: "hpl", bot },
@@ -179,6 +197,8 @@ for (const bot of levels)
     )
     sim.dispose()
   }
+
+reactions.mock.restore()
 
 function sprint(surface: Surface, rpm: number, frames: number) {
   const sim = new Simulation({ profiles: [{ ...p, rpm }, p], diameter: 150, surface }, () => {})

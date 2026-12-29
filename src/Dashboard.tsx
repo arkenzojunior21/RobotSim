@@ -117,22 +117,22 @@ export function Dashboard({
     <main className="home">
       <section className="hero">
         <div className="hero-copy">
-          <div className="eyebrow">Simulator robot sumo</div>
+          <div className="eyebrow">RobotSim · Simulator robot 3D</div>
           <h2>
             Kuasai <br />
-            ring<span>.</span>
+            arena<span>.</span>
           </h2>
-          <p>Dorong lawan keluar dari ring. Coba dulu dengan bot diam, atau tanding melawan teman.</p>
+          <p>Dorong lawan keluar ring di Sumo atau cetak gol bersama rekan di Soccer 2 vs 2.</p>
           <div className="hero-buttons">
             <button className="primary enter" onClick={() => enter(weight)}>
-              Mulai bermain
+              Main Sumo
               <ArrowRight />
             </button>
-            <button onClick={() => practice(weight)}>
-              <Play />
-              Latihan bot diam
+            <button className="soccer-enter" onClick={() => location.hash="soccer"}>
+              Soccer 2 vs 2 <ArrowRight/>
             </button>
           </div>
+          <button className="practice-enter" onClick={()=>practice(weight)}><Play/>Latihan bot diam</button>
         </div>
         <div className="exhibit">
           <Garage profile={profile} exhibit />
@@ -217,8 +217,8 @@ export function Dashboard({
         <Demo />
       </section>
       <section className="about-sim">
-        <div className="eyebrow">Tentang Sumo Sim</div>
-        <h2>Satu ring, banyak strategi.</h2>
+        <div className="eyebrow">Tentang RobotSim</div>
+        <h2>Dua arena, dua strategi.</h2>
         <div className="topics">
           <article>
             <b>01</b>
@@ -238,16 +238,16 @@ export function Dashboard({
           </article>
           <article>
             <b>03</b>
-            <h3>60 detik per ronde</h3>
+            <h3>Soccer 2 vs 2</h3>
             <p>
-              Di Sumo Sim, lawan yang menyentuh lantai di luar ring memberi kamu satu poin. Raih dua poin
-              untuk menang. Jika waktu habis, ronde berakhir seri.
+              Di Harpastum Arena, temukan celah bersama bot rekanmu. Cetak gol sebanyak mungkin dalam
+              tiga menit sebelum waktu habis.
             </p>
           </article>
         </div>
         <div className="home-end">
           <p>
-            Sumo Sim memakai model fisika perkiraan untuk latihan. Hasilnya bisa berbeda dari robot fisik.
+            RobotSim memakai model fisika perkiraan untuk latihan. Hasilnya bisa berbeda dari robot fisik.
           </p>
           <button className="primary" onClick={() => enter(weight)}>
             Atur pertandingan <ChevronsRight />

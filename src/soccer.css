@@ -1,0 +1,236 @@
+.football {
+  --dock: 154px;
+}
+.football .stage:after {
+  background: linear-gradient(#10192b88, transparent 18%, transparent 82%, #10192b66);
+}
+.football-label {
+  position: absolute;
+  color: white;
+  font-weight: 800;
+  font-size: 10px;
+  padding: 3px 6px;
+  transform: translate(-50%, -105%);
+  pointer-events: none;
+  border: 1px solid #fff8;
+}
+.football-score {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  background: #0b1227e8;
+  border: 1px solid #95adcb70;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.football-score strong {
+  padding: 0 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 12px;
+}
+.football-score b {
+  background: #d5373c;
+  padding: 5px 14px;
+  font: 700 26px var(--display);
+}
+.football-score b:last-of-type {
+  background: #2356c4;
+}
+.football-score time {
+  padding: 0 18px;
+  font: 700 23px var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.football aside {
+  grid-template-columns: 26% 28% 26% 20%;
+  align-items: center;
+}
+.football aside section {
+  padding-inline: 1.5vw;
+}
+.football aside section:first-child {
+  padding: 0;
+}
+.football aside h2 {
+  font: 700 clamp(19px, 2vw, 34px) var(--display);
+  letter-spacing: -0.05em;
+  margin: 4px 0;
+}
+.football aside section button,
+.football aside small {
+  color: var(--blue);
+  font-weight: 700;
+}
+.football aside p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+  color: #495674;
+}
+.football .launch {
+  padding-top: 0;
+}
+.football-modes {
+  display: flex;
+  gap: 6px;
+}
+.football-modes button {
+  flex: 1;
+  border: 1px solid var(--line);
+  min-height: 42px;
+}
+.football-modes [aria-pressed="true"] {
+  border-color: var(--blue);
+  background: #e6ecff;
+  box-shadow: inset 0 -3px var(--blue);
+}
+.football .tools button {
+  display: flex;
+}
+.football .tools button[aria-label] svg {
+  display: flex;
+}
+.football .stage-actions {
+  z-index: 5;
+}
+.football .verdict {
+  z-index: 6;
+}
+.football.in-match .tools {
+  bottom: 8px;
+}
+@media (max-width: 900px) {
+  .football aside {
+    grid-template-columns: 1fr 1fr;
+    padding: 16px;
+    gap: 16px;
+  }
+  .football .stage:not(.in-match .stage) {
+    height: 45dvh;
+    min-height: 270px;
+  }
+  .football .launch {
+    border: 0;
+    padding: 0;
+  }
+  .football-label {
+    font-size: 9px;
+    padding: 2px 4px;
+  }
+  .football-score {
+    top: 7px;
+  }
+  .football-score strong {
+    font-size: 10px;
+    padding: 0 8px;
+  }
+  .football-score b,
+  .football-score time {
+    font-size: 17px;
+    padding: 4px 9px;
+  }
+  .football .tools {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 6px;
+  }
+  .football .tools button {
+    height: 32px;
+  }
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  .football aside {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .football aside section {
+    padding: 0;
+  }
+  .football aside h2 {
+    display: inline;
+    margin-left: 10px;
+  }
+  .football .launch {
+    padding: 8px 0;
+  }
+  .football.in-match .tools {
+    bottom: 155px;
+  }
+  .football-label {
+    transform: translate(-50%, -145%);
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .football-ready {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(34vw, 300px);
+    height: calc(100dvh - var(--nav));
+  }
+  .football-ready .stage:not(.in-match .stage) {
+    height: 100%;
+    min-height: 0;
+  }
+  .football aside {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    height: 100%;
+    overflow: auto;
+    padding: 12px;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .football aside section {
+    padding: 0;
+  }
+  .football .launch {
+    position: sticky;
+    bottom: 0;
+    background: #f4f5fb;
+    padding: 5px 0;
+  }
+  .football .launch button:first-child {
+    height: 42px;
+    font-size: 16px;
+  }
+  .football.in-match .canvas {
+    inset: 22px 8vw 36px;
+  }
+  .football.in-match .duo .touch-pad {
+    width: 20vw;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .football.in-match .duo .stick {
+    width: min(20dvh, 14vw);
+  }
+  .football.in-match .duo .throttle {
+    top: 14%;
+    gap: 5px;
+    flex-direction: column;
+    align-items: center;
+  }
+  .football.in-match .duo .throttle button {
+    width: min(14vw, 90px);
+    height: 10dvh;
+    min-height: 32px;
+  }
+  .football .tools:before {
+    display: none;
+  }
+  .football .tools button {
+    padding: 0 5px;
+    height: 30px;
+    min-width: 32px;
+  }
+  .football .stage-actions {
+    top: 6px;
+  }
+  .football-label {
+    font-size: 8px;
+  }
+}

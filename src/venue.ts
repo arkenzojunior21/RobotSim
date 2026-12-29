@@ -98,7 +98,7 @@ function tournament(base: T.Group) {
     }
     g.font = "italic 900 68px Arial"
     g.fillStyle = "white"
-    g.fillText("SUMO SIM", 245, 88)
+    g.fillText("ROBOTSIM", 245, 88)
     g.font = "bold 42px Arial"
     g.fillStyle = "#a4bbff"
     g.fillText("ARENA   /   01", 665, 82)
