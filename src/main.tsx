@@ -9,7 +9,7 @@ import { Player } from "./Hub"
 import { Bench, Preview } from "./Bench"
 import { Guide } from "./Guide"
 import { Settings } from "./Settings"
-const Lab = lazy(() => import("./Lab").then((m) => ({ default: m.Lab })))
+import { Cup } from "./Cup"
 const Soccer = lazy(() => import("./SoccerMatch").then((m) => ({ default: m.Soccer })))
 import { Profiles, returning } from "./Profiles"
 import { newCode, Room, validMotor } from "./online"
@@ -113,7 +113,6 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
 function App() {
   useMenu()
   const [routeHash, setRouteHash] = useState(location.hash)
-  const lab = routeHash === "#lab"
   const soccer = routeHash.split("?")[0] === "#soccer"
   const home = !soccer && routeHash.split("?")[0] !== "#tanding"
   const [expanded, expand] = useState(!matchMedia("(max-width: 660px)").matches)
@@ -223,7 +222,7 @@ function App() {
   const setInspect = (w: typeof inspect) =>
     setPreview(setup.profiles.find((p) => p.weight === w) ?? defaultProfile(w))
   const [modal, show] = useState<
-    "player" | "profiles" | "online" | "pause" | "garage" | "tune" | "help" | "pad" | number | null
+    "cup" | "player" | "profiles" | "online" | "pause" | "garage" | "tune" | "help" | "pad" | number | null
   >(returning ? "profiles" : null)
   const link = useRef<Room | null>(null)
   const [session, connect] = useState<{ room: Room; setup: Setup }>()
@@ -485,7 +484,7 @@ function App() {
         </button>
         <nav id="site-nav" aria-label="Navigasi utama" hidden={!expanded}>
           <button
-            aria-current={home && !lab ? "page" : undefined}
+            aria-current={home ? "page" : undefined}
             onClick={() => {
               location.hash = "beranda"
               window.scrollTo(0, 0)
@@ -500,9 +499,7 @@ function App() {
           <button aria-current={soccer ? "page" : undefined} onClick={() => (location.hash = "soccer")}>
             Soccer
           </button>
-          <button aria-current={lab ? "page" : undefined} onClick={() => (location.hash = "lab")}>
-            Arena+
-          </button>
+          <button disabled={busy} onClick={() => show("cup")}>Piala</button>
           {!soccer && (
             <button data-hint="Putar dan periksa robot dari dekat" disabled={playing} onClick={garage}>
               <Box />
@@ -525,11 +522,7 @@ function App() {
           Panduan
         </button>
       </header>
-      {lab ? (
-        <Suspense fallback={<p>Menyiapkan lintasan…</p>}>
-          <Lab />
-        </Suspense>
-      ) : soccer ? (
+      {soccer ? (
         <Suspense fallback={<p role="status">Menyiapkan lapangan…</p>}>
           <Soccer controls={controls} fullButton={fullButton} help={() => show("help")} />
         </Suspense>
@@ -1284,6 +1277,11 @@ function App() {
           )}
         </Modal>
       )}
+      {modal === "cup" && (
+        <Modal title="Piala lokal" close={close}>
+          <Cup onOpen={close} />
+        </Modal>
+      )}
       {modal === "player" && (
         <Modal title="Profil pemain" close={close}>
           <Player
@@ -1386,22 +1384,7 @@ function App() {
           </p>
         </Modal>
       )}
-      {modal === "help" && lab && (
-        <Modal title="Panduan Arena+" close={close}>
-          <section className="rs">
-            <h3>Uji lintasan</h3>
-            <p>
-              Gunakan WASD atau tombol arah. Di HP, tahan ↑ sambil menekan ← atau →. Tombol aksi untuk
-              tendangan dan uji reaksi.
-            </p>
-            <h3>Piala</h3>
-            <p>
-              Masukkan empat nama, lalu mainkan pertandingan lokal dan sahkan hasil setiap babak dari Arena+.
-            </p>
-          </section>
-        </Modal>
-      )}
-      {modal === "help" && !lab && !soccer && (
+      {modal === "help" && !soccer && (
         <Modal title="Panduan tanding" close={close}>
           <Guide />
           <h3>Pertama kali main?</h3>

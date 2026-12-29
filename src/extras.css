@@ -184,28 +184,6 @@
   white-space: nowrap;
 }
 
-.home-lab {
-  background: #e7edff;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 32px max(5vw, 22px);
-  flex-wrap: wrap;
-  color: #121f44;
-}
-.home-lab h2 {
-  margin: 9px 0;
-  font-size: clamp(24px, 3vw, 42px);
-  letter-spacing: -0.05em;
-}
-.home-lab p {
-  margin: 0;
-  line-height: 1.55;
-}
-.home-lab button {
-  padding: 16px 22px;
-}
 @media (max-width: 980px) {
   .nav #site-nav {
     gap: 6px;
@@ -273,11 +251,6 @@
 .latency[data-high="true"],
 .rs-ping[data-high="true"] {
   color: #ffd084;
-}
-@media (max-width: 760px) {
-  .nav[data-expanded="true"] + .lab {
-    height: calc(100dvh - var(--nav) - 42px);
-  }
 }
 
 .lost-context:after {

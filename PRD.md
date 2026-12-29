@@ -141,7 +141,7 @@ Versi pertama berjalan secara lokal di browser dengan TypeScript, React, Vite, T
 - Kamera Orbit Soccer memperlihatkan tribun modular, penonton, lampu, meja petugas serta papan skor dengan waktu, fase dan skor kedua tim. Sisi terdekat disembunyikan. Kamera Atas dan inspeksi robot menyembunyikan tribun agar pandangan tetap jelas.
 
 
-## Rilis Arena+ dan pengalaman bermain
+## Pengalaman bermain
 
 1. **Perangkat dan pengenalan.** Panduan tiga langkah per game. Kendali menyimpan mode, zona mati, inversi dan respons maju-serong serta putar per pemain. Ukuran, jarak dan opasitas stik, volume dan kualitas grafis berlaku pada perangkat. Batas render 30/60 FPS terpisah dari langkah fisika 120 Hz. Rapier dimuat saat arena dibutuhkan.
 2. **Robot dan bot.** Gaya Sumo meliputi Adaptif, Agresif, Bertahan, Serang sisi dan Balas serang. Bot pendamping Soccer memperkirakan titik bola melintasi area gawang. Simulasi Sumo mempertahankan massa kelas, membagi ulang massa pelat dan bodi serta mengalikan torsi dan kecepatan bebas dengan rasio tegangan tetap. Ini perkiraan untuk eksperimen, belum mencakup siklus pengosongan baterai.
@@ -149,8 +149,7 @@ Versi pertama berjalan secara lokal di browser dengan TypeScript, React, Vite, T
 4. **Pemain.** Tanpa login, data tetap lokal. Profil dan respons kendali dapat dicadangkan secara manual menggunakan Supabase Auth. Profil motor memakai tabel privat lama. Tidak ada perubahan skema. Riwayat dan statistik untuk perangkat ini.
 5. **Online.** Bawaan privat. Kode sembilan karakter, undangan, lobi publik opsional melalui Supabase Presence, pilihan tim tamu Soccer, penonton peta atas maksimum empat per room. Host tetap otoritatif. Kirim perubahan input segera, ulangi input konstan tiap 80 ms saat aktif, batasi antrean frame dan hentikan gerak tamu jika paket tidak diterima selama 350 ms. Upaya menyambung kembali berlaku pada tab yang masih hidup. Tidak ada migrasi host. Ping adalah RTT pesan aplikasi, bukan waktu dari input ke layar. Tidak ada jaminan batas ping atau ketersediaan layanan pihak ketiga.
 6. **Evaluasi.** Tayangan ulang skematis dari atas, hingga 200 sampel terbaru sekitar 20 Hz, laju 0,25× sampai 1×. Rekaman sementara hilang ketika sesi diganti. Statistik jarak dan puncak kecepatan teramati dari posisi layar simulasi, dapat dipengaruhi jeda koneksi. Riwayat menyimpan 100 hasil lokal terakhir dan menampilkan 20 terbaru. P1 sebagai acuan lokal. Untuk Sumo, jarak dan puncak akhir adalah akumulasi pertandingan, sedangkan replay berasal dari ronde terakhir.
-7. **Piala.** Bagan empat peserta di satu perangkat. Penyelenggara mengesahkan pertandingan lokal terakhir untuk dua semifinal lalu final. Peringkat sepuluh waktu terbaik per lintasan disimpan di perangkat. Belum ada peringkat lintas akun yang diverifikasi server.
-8. **Arena+.** Lintasan 2D berlangkah tetap. Line Follower mengikuti titik pada garis, Maze Solver menghitung jalur dari celah dinding. Bisa dikendalikan manual atau otomatis. Slalom, Robo Rugby, Sprint, Reaksi, Penalti dan Kiper adalah latihan singkat individu. Belum memakai dinamika 3D atau sensor robot fisik.
+7. **Piala.** Bagan empat peserta di satu perangkat. Penyelenggara mengesahkan pertandingan lokal terakhir untuk dua semifinal lalu final. Belum ada peringkat lintas akun yang diverifikasi server.
 
 ## Operasi
 

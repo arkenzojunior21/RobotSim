@@ -200,7 +200,6 @@ export function Dashboard({
           <ArrowDown />
         </button>
       </section>
-      <section className="home-lab"><div><div className="eyebrow">Arena+ · Kompetisi lokal</div><h2>Uji robotmu di lintasan.</h2><p>Ikuti garis, pecahkan labirin, atau selenggarakan turnamen Sumo dan Soccer.</p></div><button className="primary" onClick={()=>location.hash="lab"}>Buka Arena+ <ArrowRight/></button></section>
       <section id="sumo" className="lesson">
         <div>
           <div className="eyebrow">Dasar pertandingan</div>

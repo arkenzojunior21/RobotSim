@@ -6,7 +6,7 @@ export function pair(c: CupState) {
   const n = c.winners.length
   return n < 2 ? [n * 2, n * 2 + 1] : c.winners.slice(0, 2)
 }
-export function Cup() {
+export function Cup({ onOpen }: { onOpen: () => void }) {
   const [cup, set] = useState<CupState | null>(() => read("cup", null))
   const [names, edit] = useState(["Tim A", "Tim B", "Tim C", "Tim D"])
   const [sport, select] = useState<Sport>("Sumo")
@@ -82,6 +82,7 @@ export function Cup() {
           <div className="rs-grid">
             <button
               onClick={() => {
+                onOpen()
                 location.hash = cup.sport === "Sumo" ? "tanding" : "soccer"
               }}
             >

@@ -189,7 +189,7 @@ export function useMenu() {
         if (!changed && (now < last.repeat || !key || ["ok", "back", "start"].includes(key))) continue
         previous.set(pad.index, { key, repeat: now + (changed ? 430 : 160) })
         if (!key || !document.hasFocus() || !last) continue
-        const playing = !!document.querySelector(".in-match .pause,.lab-body[data-running=true]")
+        const playing = !!document.querySelector(".in-match .pause")
         if (playing && key === "start") {
           const action =
             document.querySelector<HTMLButtonElement>(".resume") ??
