@@ -1,35 +1,220 @@
-.rs { border:1px solid #bdc8e6; padding:16px; margin:14px 0; background:#f2f5ff; color:#152142; font:500 14px/1.5 "Inter Variable",sans-serif; text-align:left }
-.rs summary {cursor:pointer;font-weight:700;min-height:30px;align-content:center}
-.rs h3{font-size:17px;margin:10px 0 4px}
-.rs p {color:#405071;margin:6px 0 12px}
-.rs-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(116px,100%),1fr));gap:8px;margin:10px 0}
-.rs button,.rs select,.rs input:not([type=checkbox]) {min-height:40px;max-width:100%;padding:6px 10px;background:white;color:#162758;border:1px solid #b0bfdf}
-.rs button:hover,.rs button:focus-visible,.rs button[aria-pressed=true]{background:#2443cf;color:white}
-.rs input[type=range],.rs select,.rs progress{display:block;width:100%;accent-color:#2545dc}
-.rs small{color:#2648cc;letter-spacing:.08em;font-weight:700}
-.rs-loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#121b35;color:white;padding:10px 16px;pointer-events:none}
-@media(orientation:landscape) and (max-height:560px){
- .preparation:not(.football) aside{gap:9px}
- .preparation:not(.football) .mode-grid button{min-height:43px}
- .preparation:not(.football) .launch{box-shadow:0 -5px 12px #1521421a}
- .preparation:not(.football) .launch:before{content:"Geser panel untuk setelan arena";font-size:10px;color:#506080;display:block;margin-bottom:4px}
+.rs {
+  border: 1px solid #bdc8e6;
+  padding: 16px;
+  margin: 14px 0;
+  background: #f2f5ff;
+  color: #152142;
+  font:
+    500 14px/1.5 "Inter Variable",
+    sans-serif;
+  text-align: left;
 }
-@media(pointer:coarse) and (orientation:portrait){
- .in-match .tools button{min-height:40px}
- .preparation .launch p{font-size:12px}
+.rs summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 30px;
+  align-content: center;
 }
-.bot-strategy{display:flex;align-items:center;justify-content:space-between;font-size:12px;margin-top:5px}.bot-strategy select{width:64%;height:33px}.fields input[type=color]{padding:2px;width:100%;height:36px}
+.rs h3 {
+  font-size: 17px;
+  margin: 10px 0 4px;
+}
+.rs p {
+  color: #405071;
+  margin: 6px 0 12px;
+}
+.rs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(116px, 100%), 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.rs button,
+.rs select,
+.rs input:not([type="checkbox"]) {
+  min-height: 40px;
+  max-width: 100%;
+  padding: 6px 10px;
+  background: white;
+  color: #162758;
+  border: 1px solid #b0bfdf;
+}
+.rs button:hover,
+.rs button:focus-visible,
+.rs button[aria-pressed="true"] {
+  background: #2443cf;
+  color: white;
+}
+.rs input[type="range"],
+.rs select,
+.rs progress {
+  display: block;
+  width: 100%;
+  accent-color: #2545dc;
+}
+.rs small {
+  color: #2648cc;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+.rs-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #121b35;
+  color: white;
+  padding: 10px 16px;
+  pointer-events: none;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .preparation:not(.football) aside {
+    gap: 9px;
+  }
+  .preparation:not(.football) .mode-grid button {
+    min-height: 43px;
+  }
+  .preparation:not(.football) .launch {
+    box-shadow: 0 -5px 12px #1521421a;
+  }
+  .preparation:not(.football) .launch:before {
+    content: "Geser panel untuk setelan arena";
+    font-size: 10px;
+    color: #506080;
+    display: block;
+    margin-bottom: 4px;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .in-match .tools button {
+    min-height: 40px;
+  }
+  .preparation .launch p {
+    font-size: 12px;
+  }
+}
+.bot-strategy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-top: 5px;
+}
+.bot-strategy select {
+  width: 64%;
+  height: 33px;
+}
+.fields input[type="color"] {
+  padding: 2px;
+  width: 100%;
+  height: 36px;
+}
 
-.verdict .replay{color:#182545;background:#f7faff;text-align:left;width:min(94vw,560px);max-height:90dvh;overflow:auto}
-.verdict .replay button{width:auto;min-width:50px;color:#13244d;background:white;border:1px solid #c5cfea}
-.verdict .replay input{width:100%}
-.verdict .replay button[aria-pressed=true]{color:white;background:#2743ca}
-.verdict .replay p,.verdict .replay h2{color:#152248;font-size:16px}
-.verdict{max-height:94dvh;overflow:auto}
-.nav #site-nav{overflow-x:auto;min-width:0;scrollbar-width:thin}
-.nav #site-nav button{flex:none}
-@media(max-width:660px){.nav #site-nav{justify-content:flex-start;gap:10px}}
+.verdict .replay {
+  color: #182545;
+  background: #f7faff;
+  text-align: left;
+  width: min(94vw, 560px);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.verdict .replay button {
+  width: auto;
+  min-width: 50px;
+  color: #13244d;
+  background: white;
+  border: 1px solid #c5cfea;
+}
+.verdict .replay input {
+  width: 100%;
+}
+.verdict .replay button[aria-pressed="true"] {
+  color: white;
+  background: #2743ca;
+}
+.verdict .replay p,
+.verdict .replay h2 {
+  color: #152248;
+  font-size: 16px;
+}
+.verdict {
+  max-height: 94dvh;
+  overflow: auto;
+}
+.nav #site-nav {
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+.nav #site-nav button {
+  flex: none;
+}
+@media (max-width: 660px) {
+  .nav #site-nav {
+    justify-content: flex-start;
+    gap: 10px;
+  }
+}
 
-.watch {position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);background:#111e3e;color:white;padding:16px;z-index:35;width:min(390px,90vw);max-height:85dvh;overflow:auto;text-align:center}
-.room-code,.join-soc{flex-wrap:wrap}
-.rs-ping{position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#0b172bcd;padding:3px 10px;color:white;white-space:nowrap}
+.watch {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  background: #111e3e;
+  color: white;
+  padding: 16px;
+  z-index: 35;
+  width: min(390px, 90vw);
+  max-height: 85dvh;
+  overflow: auto;
+  text-align: center;
+}
+.room-code,
+.join-soc {
+  flex-wrap: wrap;
+}
+.rs-ping {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0b172bcd;
+  padding: 3px 10px;
+  color: white;
+  white-space: nowrap;
+}
+
+.home-lab {
+  background: #e7edff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 32px max(5vw, 22px);
+  flex-wrap: wrap;
+  color: #121f44;
+}
+.home-lab h2 {
+  margin: 9px 0;
+  font-size: clamp(24px, 3vw, 42px);
+  letter-spacing: -0.05em;
+}
+.home-lab p {
+  margin: 0;
+  line-height: 1.55;
+}
+.home-lab button {
+  padding: 16px 22px;
+}
+@media (max-width: 980px) {
+  .nav #site-nav {
+    gap: 6px;
+  }
+  .nav #site-nav button {
+    font-size: 12px;
+    padding: 3px;
+  }
+  .nav #site-nav svg {
+    display: none;
+  }
+}

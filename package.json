@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "tsx test.ts && tsx push.test.ts && tsx traction.test.ts && tsx bump.test.ts && tsx lift.test.ts && tsx fairness.test.ts && tsx soccer.test.ts"
+    "test": "tsx test.ts && tsx push.test.ts && tsx traction.test.ts && tsx bump.test.ts && tsx lift.test.ts && tsx fairness.test.ts && tsx soccer.test.ts && tsx arena.test.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
