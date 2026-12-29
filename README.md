@@ -22,6 +22,20 @@ Untuk bermain dengan satu stik dan satu keyboard, buka **Kendali**, pilih pemain
 - Gunakan mode bot untuk berlatih. Easy memperbarui arah setiap 300 ms, Medium setiap 125 ms dan Hard setiap 50 ms. Semua bot mengamati lawan saat mulai, mengubah tempo dan bisa mundur saat dorongan buntu. Easy memberi jeda panjang dan tidak memakai boost. Hard memperkirakan arah lawan. Ketiganya memakai penggerak yang sama dengan pemain.
 - Sentuhan lantai luar mengakhiri ronde. Pertandingan selesai saat salah satu pihak meraih dua poin.
 
+## Duel online
+
+Di dua perangkat, pilih **Tanding** dan atur robot serta kendali **Pemain 1** masing-masing. Pilih **Duel online**. Host memilih **Buat room** lalu mengirim kode sembilan karakter secara pribadi. Teman memasukkan kode dan memilih **Gabung**. Host memakai arena pilihannya, menjalankan simulasi dan memulai setiap ronde. Tamu mengendalikan P2 menggunakan pengaturan P1 di perangkatnya. Kedua tab harus tetap aktif.
+
+Kode berlaku hingga lima menit saat menunggu. Setelah satu tamu masuk, koneksi lain ditolak. Tutup room dengan tombol silang untuk kembali ke setelan lokal. Jika gagal terhubung, buat room baru atau ganti jaringan. Ping di layar mengukur perjalanan pesan bolak-balik. Jaringan, lokasi relay dan kecepatan perangkat memengaruhi respons.
+
+PeerJS Cloud mempertemukan kedua browser. WebRTC memakai konfigurasi ICE bawaan PeerJS. Koneksi langsung bisa memperlihatkan IP kepada lawan. Bagikan kode hanya dengan teman tepercaya. Lawan menerima spesifikasi robot yang dipilih, bukan nama profil atau koleksi profil. Host menentukan hasil sehingga duel ditujukan untuk latihan. Tidak ada server pertandingan independen.
+
+## Cadangan profil
+
+Gunakan **Garasi → Cadangan profil** untuk memindahkan profil kustom melalui JSON. Impor mempertahankan data lokal. Cadangan akun bersifat manual agar pemain dapat memilih kapan mengunggah profil dari komputer bersama.
+
+Untuk login Google, aktifkan provider Google di Supabase Auth dan tambahkan URL situs lengkap dengan garis miring akhir ke daftar redirect. Daftarkan URL callback Auth dari Supabase pada klien OAuth Google. Simpan client secret hanya di Supabase. Workflow Pages membaca variabel repository `SUMO_SUPABASE_PUBLIC` untuk kunci publishable. Untuk pengembangan lokal gunakan `VITE_SUPABASE_PUBLIC` dalam `.env.local`. Tanpa kunci atau provider aktif, duel dan transfer berkas tetap berfungsi. Migrasi di `supabase/migrations` sudah diterapkan ke proyek Sumo Sim.
+
 ## Batas model
 
 Lihat [PRD](PRD.md) untuk ukuran, asumsi, sumber spesifikasi dan rencana kalibrasi. Nilai RPM dan torsi mengikuti keluaran gearbox. Motor 3 kg memakai [Pololu 25D HP 20,4:1](https://www.pololu.com/product/3203) sebagai pembanding dengan torsi stall hasil ekstrapolasi. Diameter roda, tinggi Aitumega, respons dan traksi masih estimasi. Model visual dibuat secara prosedural.

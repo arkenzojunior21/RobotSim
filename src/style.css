@@ -459,6 +459,43 @@ aside select:hover:enabled {
 .launch button + button {
   height: 48px;
 }
+.launch .online-entry, .backup-link {
+  color: var(--blue);
+  font-weight: 700;
+  gap: 8px;
+}
+.backup-link { width:100%; margin-top:12px }
+.room-code, .latency {
+  display: flex;
+  align-items: center;
+  background: #131d36ee;
+  color: white;
+  font-weight: 700;
+  padding: 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+.room-code {
+  justify-content: space-between;
+  padding: 12px;
+  margin-top: 18px;
+}
+.room-code strong {
+  font: 700 clamp(16px, 4vw, 25px) monospace;
+  letter-spacing: .08em;
+  user-select: all;
+}
+.room-code button { color: #131d36; background: white }
+.saves h3 { margin-top: 16px }
+.saves p { overflow-wrap: anywhere }
+dialog[aria-label="Duel online"] form {
+  display:grid;
+  grid-template-columns: 1fr auto;
+  align-items:end;
+  gap:10px;
+  margin:16px 0;
+}
+dialog[aria-label="Duel online"] form label { margin:0 }
+dialog[aria-label="Duel online"] form input { min-width:0; letter-spacing:.1em }
 .launch .primary svg {
   width: 21px;
   height: 21px;

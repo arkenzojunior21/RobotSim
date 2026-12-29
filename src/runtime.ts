@@ -3,6 +3,8 @@ import { createScene } from "./scene"
 import { keyboardDrive, keyboardLayouts, padDrive, type Drive } from "./input"
 import { initPhysics, Simulation, stepTime, type Setup, type MatchStatus } from "./simulation"
 import type { Mode } from "./config"
+import type { Room } from "./online"
+import { Quaternion, Vector3 } from "three"
 
 export interface Controller {
   binding: Binding
@@ -23,6 +25,7 @@ export function mount(
   publish: (s: MatchStatus) => void,
   ready: (s: Simulation) => void,
   fail: () => void,
+  room?: Room,
 ) {
   const scene = createScene(host, setup)
   let paused = false
@@ -48,6 +51,8 @@ export function mount(
     elapsed = 0,
     frame = 0
   let dirty = true
+  const position = new Vector3()
+  const rotation = new Quaternion()
   const refresh = () => {
     dirty = true
   }
@@ -62,6 +67,7 @@ export function mount(
         publish(state)
       })
       ready(sim)
+      room?.ready()
       refresh()
     })
     .catch(fail)
@@ -71,36 +77,47 @@ export function mount(
     last = now
     if (!sim) return
     const demoEnded = !controllers && sim.status.phase === "round"
-    if (!paused && !demoEnded && sim.status.phase !== "ready" && sim.status.phase !== "finished") {
+    if (room && !room.host && room.receive(sim, publish)) dirty = true
+    if (
+      !paused &&
+      !demoEnded &&
+      (room || (sim.status.phase !== "ready" && sim.status.phase !== "finished"))
+    ) {
       const pads = controllers ? getPads() : []
       const read = (i: number): Drive => {
         if (!controllers || touch[i]?.some(Boolean)) return touch[i]
-        const power = setup.profiles[i].power / 100
+        const power = setup.profiles[room && !room.host ? 1 : i].power / 100
         const c = controllers.current[i]
         if (c.pad !== null) {
           const pad = pads.find((p) => p.index === c.pad)
           return pad ? padDrive(pad, c.mode, power, c.deadzone, c.invert, c.binding) : [0, 0]
         }
         const keyboard = keyboardDrive(keys, i, power)
-        const soloKeyboard = setup.bot || controllers.current[1 - i].pad !== null
+        const soloKeyboard = room || setup.bot || controllers.current[1 - i].pad !== null
         return soloKeyboard && !keyboard.some(Boolean) ? keyboardDrive(keys, 1 - i, power) : keyboard
       }
-      const input = [read(0), read(1)] as const
-      elapsed += delta
-      while (elapsed >= stepTime) {
-        sim.tick(input)
-        elapsed -= stepTime
+      const input = [read(0), room ? room.remote() : read(1)] as const
+      if ((!room || room.host) && sim.status.phase !== "ready" && sim.status.phase !== "finished") {
+        elapsed += delta
+        while (elapsed >= stepTime) {
+          sim.tick(input)
+          elapsed -= stepTime
+        }
+        dirty = true
       }
-      dirty = true
+      room?.update(now, sim, input[0])
     }
-    if (!dirty) return
+    // Smooth the guest display between snapshots without changing authoritative physics.
+    const smooth = room && !room.host && sim.status.phase === "running"
+    if (!dirty && !smooth) return
+    const alpha = smooth ? 1 - Math.exp(-Math.max(delta, 0) / 0.018) : 1
     dirty = false
     sim.bots.forEach((bot, i) => {
       const model = scene.models[i]
-      model.group.position.copy(bot.body.translation())
-      model.group.quaternion.copy(bot.body.rotation())
+      model.group.position.lerp(position.copy(bot.body.translation()), alpha)
+      model.group.quaternion.slerp(rotation.copy(bot.body.rotation()), alpha)
       model.wheels.forEach((wheels, side) =>
-        wheels.forEach((wheel) => (wheel.rotation.x = -bot.wheelAngles[side])),
+        wheels.forEach((wheel) => (wheel.rotation.x += (-bot.wheelAngles[side] - wheel.rotation.x) * alpha)),
       )
     })
     scene.signals(sim)

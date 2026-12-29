@@ -1,4 +1,6 @@
 import { Dashboard } from "./Dashboard"
+import { Profiles, returning } from "./Profiles"
+import { newCode, Room } from "./online"
 import { useMenu } from "./menu"
 import { Garage } from "./Garage"
 import { TouchPad } from "./TouchPad"
@@ -29,9 +31,9 @@ import {
   RotateCcw,
   Scan,
   Settings2,
-  SlidersHorizontal,
   X,
   Trophy,
+  Globe,
 } from "lucide-react"
 import {
   classes,
@@ -80,6 +82,7 @@ function App() {
   }
   useEffect(() => {
     const route = () => {
+      leaveRoom()
       setHome(location.hash !== "#tanding")
       show(null)
       window.scrollTo(0, 0)
@@ -125,7 +128,60 @@ function App() {
   const inspect = preview.weight
   const setInspect = (w: typeof inspect) =>
     setPreview(setup.profiles.find((p) => p.weight === w) ?? defaultProfile(w))
-  const [modal, show] = useState<"pause" | "garage" | "tune" | "help" | "pad" | number | null>(null)
+  const [modal, show] = useState<
+    "profiles" | "online" | "pause" | "garage" | "tune" | "help" | "pad" | number | null
+  >(returning ? "profiles" : null)
+  const link = useRef<Room | null>(null)
+  const [session, connect] = useState<{ room: Room; setup: Setup }>()
+  const [code, setCode] = useState("")
+  const [message, notify] = useState("")
+  const [waiting, wait] = useState(false)
+  const [remoteReady, acknowledge] = useState(false)
+  const [ping, report] = useState<number>()
+  const room = session?.room
+  const match = session?.setup ?? setup
+  function leaveRoom() {
+    link.current?.close()
+    link.current = null
+    connect(undefined)
+    report(undefined)
+    wait(false)
+    acknowledge(false)
+    notify("")
+    show(null)
+  }
+  useEffect(() => {
+    const stop = () => leaveRoom()
+    window.addEventListener("pagehide", stop)
+    return () => {
+      window.removeEventListener("pagehide", stop)
+      link.current?.close()
+    }
+  }, [])
+  function openRoom(hosting: boolean) {
+    if (link.current) return
+    notify("Menghubungkan…")
+    const r = new Room(hosting, hosting ? newCode() : code, setup, {
+      waiting: () => {
+        wait(true)
+        notify("Menunggu teman bergabung…")
+      },
+      connected: (s) => {
+        show(null)
+        connect({ room: r, setup: s })
+        window.scrollTo(0, 0)
+      },
+      ready: () => acknowledge(true),
+      ping: report,
+      error: (msg) => {
+        leaveRoom()
+        show("online")
+        notify(msg)
+      },
+    })
+    link.current = r
+    void r.open()
+  }
   const [padEditor, setPadEditor] = useState(0)
   const [draft, edit] = useState<MotorProfile>()
   const [storageError, warn] = useState(false)
@@ -169,8 +225,15 @@ function App() {
     publish(initialStatus())
     if (home) return
     try {
-      engine.current = mount(host.current!, setup, current, touch.current, publish, setSim, () =>
-        setError(true),
+      engine.current = mount(
+        host.current!,
+        match,
+        current,
+        touch.current,
+        publish,
+        setSim,
+        () => setError(true),
+        room,
       )
       return () => {
         engine.current?.dispose()
@@ -179,11 +242,15 @@ function App() {
     } catch {
       setError(true)
     }
-  }, [setup, home])
+  }, [match, home, room])
   useEffect(() => {
     engine.current?.view(top, locked)
-  }, [top, locked, setup, home])
-  const names = ["Pemain 1", setup.bot ? "Bot" : "Pemain 2"]
+  }, [top, locked, match, home])
+  const names = room
+    ? room.host
+      ? ["Kamu · P1", "P2"]
+      : ["P1", "Kamu · P2"]
+    : ["Pemain 1", setup.bot ? "Bot" : "Pemain 2"]
   const weight = modal === "tune" && draft ? draft.weight : setup.profiles[padEditor].weight
   const robot = robots[weight]
   const { phase, score, time, winner, reason, rounds } = status
@@ -256,7 +323,7 @@ function App() {
   useEffect(() => {
     engine.current?.pause(modal === "pause")
   }, [modal])
-  const busy = playing || result
+  const busy = playing || result || !!room
   function deviceName(i: number) {
     if (i === 1 && setup.bot) return "Bot"
     const pad = controls[i].pad
@@ -324,7 +391,15 @@ function App() {
           <section className="stage">
             <div ref={host} className="canvas" data-view={top ? "top" : "orbit"} />
             <div className="stage-actions">
-              {playing && (
+              {room && (
+                <>
+                  <span className="latency">{ping === undefined ? "Online" : ping + " ms"}</span>
+                  <button aria-label="Keluar room" data-hint="Keluar room" onClick={leaveRoom}>
+                    <X />
+                  </button>
+                </>
+              )}
+              {playing && !room && (
                 <button
                   className="pause"
                   data-options={
@@ -434,14 +509,14 @@ function App() {
               </button>
             </div>
             {playing && (
-              <div className={"touch-controls " + (setup.bot ? "solo" : "duo")}>
-                {setup.profiles.map((profile, i) =>
-                  i === 1 && setup.bot ? null : (
+              <div className={"touch-controls " + (setup.bot || room ? "solo" : "duo")}>
+                {match.profiles.map((profile, i) =>
+                  i === 1 && (setup.bot || room) ? null : (
                     <TouchPad
                       key={i}
                       player={i}
                       output={touch.current}
-                      power={profile.power / 100}
+                      power={(room && !room.host ? match.profiles[1] : profile).power / 100}
                       slow={controls[i].binding.percent / 100}
                     />
                   ),
@@ -452,6 +527,24 @@ function App() {
             {phase === "countdown" && (
               <div key={status.countdown} className="count">
                 {status.countdown}
+              </div>
+            )}
+            {room && phase === "ready" && !error && (
+              <div className="overlay verdict">
+                <small>DUEL ONLINE · {room.host ? "KAMU P1" : "KAMU P2"}</small>
+                <h2>
+                  {match.profiles[0].weight} vs {match.profiles[1].weight}
+                </h2>
+                <p>
+                  Ø {match.diameter} cm · {surfaces[match.surface].label}
+                </p>
+                {room.host ? (
+                  <button className="primary" disabled={!sim || !remoteReady} onClick={() => sim?.start()}>
+                    {remoteReady ? "Mulai duel" : "Menunggu lawan…"}
+                  </button>
+                ) : (
+                  <p>Menunggu host memulai duel…</p>
+                )}
               </div>
             )}
             {result && (
@@ -469,14 +562,20 @@ function App() {
                 <p>
                   {reason} · {score.join(" – ")}
                 </p>
-                <button
-                  className="primary"
-                  disabled={final && phase === "round"}
-                  onClick={() => sim?.start()}
-                >
-                  {final ? "Main lagi" : "Mulai ronde selanjutnya"} <ArrowRight />
+                {room && !room.host ? (
+                  <p>Menunggu host…</p>
+                ) : (
+                  <button
+                    className="primary"
+                    disabled={final && phase === "round"}
+                    onClick={() => sim?.start()}
+                  >
+                    {final ? "Main lagi" : "Mulai ronde selanjutnya"} <ArrowRight />
+                  </button>
+                )}
+                <button onClick={() => (room ? leaveRoom() : sim?.reset())}>
+                  {room ? "Tinggalkan duel" : "Kembali ke persiapan"}
                 </button>
-                <button onClick={() => sim?.reset()}>Kembali ke persiapan</button>
               </div>
             )}
           </section>
@@ -617,8 +716,8 @@ function App() {
                   {!sim ? "Memuat arena" : "Mulai tanding"}
                   <ArrowRight />
                 </button>
-                <button onClick={settings}>
-                  <SlidersHorizontal /> Kendali &amp; motor
+                <button disabled={!sim || error} className="online-entry" onClick={() => show("online")}>
+                  <Globe /> Duel online
                 </button>
               </div>
               <button className="help" aria-label="Bantuan" onClick={() => show("help")}>
@@ -627,6 +726,74 @@ function App() {
             </aside>
           )}
         </main>
+      )}
+      {modal === "online" && (
+        <Modal title="Duel online" close={leaveRoom}>
+          <p>
+            Gunakan robot dan kendali P1 di perangkatmu. Host memilih arena. Bagikan kode hanya kepada teman
+            yang kamu percaya.
+          </p>
+          <h3>
+            {setup.profiles[0].weight} · {setup.profiles[0].name} · {setup.profiles[0].rpm} rpm
+          </h3>
+          {waiting && (
+            <div className="room-code">
+              <strong>{link.current?.code}</strong>
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(link.current!.code)
+                    notify("Kode disalin. Menunggu teman…")
+                  } catch {
+                    notify("Pilih dan salin kode di atas.")
+                  }
+                }}
+              >
+                Salin kode
+              </button>
+            </div>
+          )}
+          {message && <p role="status">{message}</p>}
+          {!link.current ? (
+            <>
+              <button className="primary" onClick={() => openRoom(true)}>
+                Buat room
+              </button>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (code.length === 9) openRoom(false)
+                }}
+              >
+                <label>
+                  Kode room
+                  <input
+                    autoComplete="off"
+                    placeholder="9 karakter"
+                    value={code}
+                    onChange={(e) =>
+                      setCode(
+                        e.target.value
+                          .toUpperCase()
+                          .replace(/[^A-HJ-NP-Z2-9]/g, "")
+                          .slice(0, 9),
+                      )
+                    }
+                  />
+                </label>
+                <button className="primary" disabled={code.length !== 9}>
+                  Gabung
+                </button>
+              </form>
+            </>
+          ) : (
+            <button onClick={leaveRoom}>Batalkan</button>
+          )}
+          <p>
+            WebRTC mengutamakan koneksi langsung. Alamat IP bisa terlihat oleh lawan. Biarkan
+            tab aktif selama duel.
+          </p>
+        </Modal>
       )}
       {modal === "pause" && (
         <Modal title="Pertandingan dijeda" close={close}>
@@ -811,6 +978,11 @@ function App() {
           )}
         </Modal>
       )}
+      {modal === "profiles" && (
+        <Modal title="Cadangan profil" close={() => show("garage")}>
+          <Profiles profiles={profiles} update={setProfiles} />
+        </Modal>
+      )}
       {modal === "garage" && (
         <Modal title={robots[inspect].name + " · " + inspect} close={close}>
           <div className="tabs">
@@ -856,6 +1028,9 @@ function App() {
               )
             })}
           </div>
+          <button className="backup-link" onClick={() => show("profiles")}>
+            Cadangan profil <ArrowRight />
+          </button>
         </Modal>
       )}
       {modal === "help" && (
