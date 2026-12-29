@@ -154,9 +154,12 @@ for (const weight of classes)
         Math.round((launch * 180) / Math.PI),
         Math.round((release * 180) / Math.PI),
       )
-      assert.ok(launch > 0.85 * release && launch > 0.6)
-      assert.ok(arc > 0.75 * pivot && arc < 1.15 * pivot && arc > 0.9)
-      assert.ok(turnResponse(weight, -1, turn, power) > 0.75 * pivot)
+      // A driving turn should remain decisive but visibly wider than a pivot.
+      const reverse = turnResponse(weight, -1, turn, power)
+      assert.ok(launch > 0.6 * release && launch < 0.9 * release)
+      for (const angle of [arc, reverse]) {
+        assert.ok(angle > 0.6 * pivot && angle < 0.9 * pivot && angle > 0.65)
+      }
       assert.ok(turnResponse(weight, 1, turn * 0.5, power) < arc * 0.8)
     }
 // Compare distance along the arc, not displacement along the initial heading.

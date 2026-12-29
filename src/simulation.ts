@@ -337,7 +337,9 @@ export class Simulation {
     const singleLock = shape.axles === 1 ? lock : 0
     const forwardResponse = 1 - Math.exp(-stepTime / (profile.response * (1 - 0.55 * singleLock)))
     const arcScale = 1 - 0.18 * singleLock * throttleFraction ** 3
-    bot.turn += (turn - bot.turn) * steeringResponse
+    // Widen tight driving arcs without delaying turn-in or affecting pivots.
+    const arcTurn = turn * (1 - 0.26 * lock)
+    bot.turn += (arcTurn - bot.turn) * steeringResponse
     // Light steering on a single axle loses forward speed to tire scrub.
     // Fade the correction out at full lock, where the turn is intentionally tight.
     const correction =

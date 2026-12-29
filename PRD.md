@@ -48,9 +48,9 @@ Duel lokal mendukung dua pemain melalui keyboard atau gamepad. Target gamepad ad
 | Tombol | R2 dan L2 mengatur maju dan mundur. R1 dan L1 memutar robot. |
 | Custom | Gas dan belok proporsional, dengan setelan respons stik yang bisa diubah. |
 
-Tiga preset mengikuti logika firmware PS4 yang diberikan untuk proyek ini, dengan fungsi boost sesuai mode. Pada kontrol gabungan Sumo dan Soccer, gas dan belok mengikuti besar input masing-masing. Belok penuh saat maju atau mundur meminta respons putar setara belok di tempat. Gesekan, beban dan kontak tetap memengaruhi hasil. Motor individual tetap dikendalikan per roda. Keyboard tetap menyediakan kendali dasar maju, mundur, belok, dan boost.
+Tiga preset mengikuti logika firmware PS4 yang diberikan untuk proyek ini, dengan fungsi boost sesuai mode. Pada kontrol gabungan Sumo dan Soccer, gas dan belok mengikuti besar input masing-masing. Pada Soccer, belok penuh saat maju atau mundur meminta respons putar setara belok di tempat. Gesekan, beban dan kontak tetap memengaruhi hasil. Motor individual tetap dikendalikan per roda. Keyboard tetap menyediakan kendali dasar maju, mundur, belok, dan boost.
 
-Pada Sumo, perintah belok penuh berlaku sejak gas dan belok ditekan bersamaan. Dalam 200 ms di melamin tanpa kontak, robot standar harus maju serong dan mencapai setidaknya 85% sudut belok yang dicapai saat gas dilepas sebelum berbelok. Latihan bot diam menampilkan persentase gas dan arah belok P1 untuk stik Analog dan Custom setelah kalibrasi, sebelum pembatas daya. Input stik mulai 95% dianggap penuh.
+Pada Sumo, robot langsung bergerak serong saat gas dan belok ditekan bersamaan. Belok tajam saat maju atau mundur membentuk lintasan lebih lebar. Dalam 200 ms di melamin tanpa kontak, robot standar pada daya 80% dan boost ditargetkan mencapai 60–90% sudut belok di tempat saat sudah melaju, atau 60–90% sudut belok setelah gas dilepas jika kedua analog ditekan dari diam. Latihan bot diam menampilkan persentase gas dan arah belok P1 untuk stik Analog dan Custom setelah kalibrasi, sebelum pembatas daya. Input stik mulai 95% dianggap penuh.
 
 ## Lawan bot
 
