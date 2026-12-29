@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "smoke": "node smoke.mjs",
     "test": "tsx test.ts && tsx push.test.ts && tsx traction.test.ts && tsx bump.test.ts && tsx lift.test.ts && tsx fairness.test.ts && tsx soccer.test.ts && tsx arena.test.ts"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.188.0",
+    "playwright": "1.66.1",
     "tsx": "^4.23.16",
     "typescript": "^5.9.0",
     "vite": "^8.4.6"

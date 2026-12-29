@@ -1,3 +1,4 @@
+import { display } from "./preferences"
 type Sound = "beep" | "whistle" | "motor" | "hit" | "kick" | "cheer"
 const key = "robotsim-muted"
 const change = "robotsim-audio"
@@ -27,6 +28,7 @@ export class MatchAudio {
   private clips = new Map<Sound, AudioBuffer>()
   private abort = new AbortController()
   private off = muted()
+  private settings = display()
   private paused = false
   private last = ""
   private impacts = 0
@@ -45,6 +47,13 @@ export class MatchAudio {
         this.off = (e as CustomEvent<boolean>).detail
         if (!this.off) this.unlock()
         this.volume()
+      },
+      options,
+    )
+    window.addEventListener(
+      "rs-screen",
+      () => {
+        this.settings = display()
       },
       options,
     )
@@ -117,7 +126,7 @@ export class MatchAudio {
       return
     const source = ctx.createBufferSource(),
       gain = ctx.createGain()
-    gain.gain.value = level
+    gain.gain.value = (level * (name === "cheer" ? this.settings.crowd : this.settings.fx)) / 100
     source.buffer = buffer
     source.playbackRate.value = rate
     source.connect(gain)
@@ -164,7 +173,11 @@ export class MatchAudio {
       source.start()
     }
     this.engine.playbackRate.setTargetAtTime(0.48 + 0.51 * this.speed, ctx.currentTime, 0.065)
-    this.power?.gain.setTargetAtTime(0.065 + 0.25 * this.speed, ctx.currentTime, 0.07)
+    this.power?.gain.setTargetAtTime(
+      ((0.065 + 0.25 * this.speed) * this.settings.motor) / 100,
+      ctx.currentTime,
+      0.07,
+    )
   }
   update(
     phase: string,
@@ -193,6 +206,7 @@ export class MatchAudio {
     }
     if (live && this.impacts !== impacts && performance.now() > this.nextHit) {
       this.play("hit", 0.75, 0.95 + (impacts % 4) * 0.06, pan)
+      if (this.settings.vibrate && !document.hidden && !paused) navigator.vibrate?.(25)
       this.nextHit = performance.now() + 145
     }
     if (live && this.kicks !== kicks) this.play("kick", 0.85, 1, pan)

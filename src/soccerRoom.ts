@@ -1,9 +1,9 @@
 import { validDrive } from "./input"
 import type { Peer, DataConnection } from "peerjs"
-import { Audience } from "./watch"
+import { Audience, prefixes } from "./watch"
 import { heading, rest, type Command, type SoccerGame } from "./soccer"
 
-const prefix = "robotsim-soccer-v1-"
+const prefix = prefixes.Soccer
 function frame(g: SoccerGame, slot: number) {
   return {
     slot,
@@ -99,6 +99,7 @@ export class SoccerRoom {
   private retry = 0
   private guests = new Map<number, DataConnection>()
   private uplink?: DataConnection
+  private held = new Set<number>()
   private inputs = new Map<number, { cmd: Command; seen: number }>()
   private closed = false
   private last = 0
@@ -111,6 +112,7 @@ export class SoccerRoom {
     private game: SoccerGame,
     private update: () => void,
     private fail: (s: string) => void,
+    private team = "auto",
   ) {}
   async open() {
     const error = (s = "Room tidak terhubung. Periksa kode dan jaringan.") => {
@@ -134,7 +136,9 @@ export class SoccerRoom {
         c.on("open", () => {
           const token = typeof c.metadata?.resume === "string" ? c.metadata.resume : ""
           const previous = this.seats.get(token)
-          const slot = previous ?? [1, 2, 3].find((i) => i < this.game.count && !this.guests.has(i))
+          const choices =
+            c.metadata?.team === "blue" ? [2] : c.metadata?.team === "purple" ? [1, 3] : [1, 2, 3]
+          const slot = previous ?? choices.find((i) => i < this.game.count && !this.guests.has(i))
           if (
             slot === undefined ||
             this.guests.has(slot) ||
@@ -152,6 +156,7 @@ export class SoccerRoom {
           const remove = () => {
             if (this.closed || this.guests.get(slot) !== c) return
             this.guests.delete(slot)
+            this.held.delete(slot)
             this.inputs.delete(slot)
             this.samples.delete(slot)
             this.game.humans &= ~(1 << slot)
@@ -171,7 +176,12 @@ export class SoccerRoom {
             const drive = d.slice(0, -1),
               kick = d[d.length - 1]
             if (!validDrive(drive) || typeof kick !== "boolean") return
-            this.inputs.set(slot, { cmd: { drive, kick }, seen: performance.now() })
+            const pulse = kick && !this.held.has(slot)
+            if (kick) this.held.add(slot)
+            else this.held.delete(slot)
+            const last = this.inputs.get(slot)
+            const pending = last?.cmd.kick && performance.now() - last.seen < 150
+            this.inputs.set(slot, { cmd: { drive, kick: pulse || !!pending }, seen: performance.now() })
           })
         })
       })
@@ -192,7 +202,7 @@ export class SoccerRoom {
         }
         const c = (this.uplink = peer.connect(prefix + this.code, {
           reliable: true,
-          metadata: { resume: this.resumeId },
+          metadata: { resume: this.resumeId, team: this.team },
         }))
         const lost = () => {
           if (this.closed || this.uplink !== c) return
@@ -208,7 +218,7 @@ export class SoccerRoom {
           if (this.closed) return
           if (this.uplink !== c || this.ping(c, 0, data)) return
           if (data === "full") {
-            error("Room penuh atau pertandingan sudah dimulai.")
+            error("Tim penuh atau laga sudah dimulai. Coba pilihan otomatis.")
             return
           }
           const f = data as Frame
@@ -233,7 +243,10 @@ export class SoccerRoom {
   command(slot: number) {
     if (!this.guests.has(slot)) return undefined
     const input = this.inputs.get(slot)
-    return input && performance.now() - input.seen < 350 ? input.cmd : rest
+    if (!input || performance.now() - input.seen >= 350) return rest
+    const command = input.cmd
+    if (command.kick) input.cmd = { ...command, kick: false }
+    return command
   }
   sync(cmd: Command) {
     if (!this.connected || this.closed) return
@@ -259,7 +272,7 @@ export class SoccerRoom {
     }
     const key = this.host ? g.phase + g.humans + g.paused : cmd.drive.join() + cmd.kick
     if (key === this.previous && now - this.last < (g.phase === "ready" ? 180 : this.host ? 16 : 80)) return
-    if (!this.host && this.uplink && this.uplink.dataChannel.bufferedAmount > 4096) return
+    if (!this.host && (!this.uplink?.open || this.uplink.dataChannel.bufferedAmount > 4096)) return
     this.previous = key
     this.last = now
     if (this.host) {

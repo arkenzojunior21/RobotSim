@@ -45,6 +45,10 @@ export function display() {
   return {
     quality: qualities.find((q) => q === v.quality) ?? qualities[0],
     fps: v.fps === 30 ? 30 : 60,
+    motor: range(v.motor, 0, 100, 100),
+    crowd: range(v.crowd, 0, 100, 100),
+    fx: range(v.fx, 0, 100, 100),
+    vibrate: v.vibrate === true,
     size: range(v.size, 80, 120, 100),
     opacity: range(v.opacity, 45, 100, 100),
     inset: range(v.inset, 0, 40, 0),

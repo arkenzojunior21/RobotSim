@@ -11,6 +11,15 @@ npm run dev
 
 Buka alamat localhost dari Vite. Jalankan `npm test` untuk menguji fisika, bot dan kontrol. Gunakan `npm run build` lalu `npm run preview` untuk memeriksa versi produksi.
 
+## Mulai cepat
+
+- [Main di RobotSim](https://robotsim-arena.vercel.app/) tanpa akun. Buka **Panduan** untuk kendali dasar, **Kendali → Respons belok & tampilan** untuk kalibrasi, dan **Profil** untuk riwayat atau cadangan.
+- [Arena+](https://robotsim-arena.vercel.app/#lab) memuat Piala lokal empat peserta dan delapan latihan 2D. Papan peringkat bersifat lokal, termasuk hasil navigasi otomatis yang diberi tanda Auto.
+- Di Garasi, buka **Bandingkan & uji dorong**. Tautan berbagi menyertakan nama dan spesifikasi robot. Jangan masukkan informasi pribadi.
+- **Online** menggunakan undangan privat secara default. Pilih tampilkan di lobi publik hanya jika bersedia menerima pemain lain. Lobi memakai Supabase Presence dan menampilkan kode hingga tiga menit. Tamu bisa memilih Tonton untuk peta 2D. Gunakan host dengan koneksi stabil, pertahankan tab aktif, dan cek ping sebelum pertandingan. Ketika host menutup room, buat ulang room.
+- Untuk uji browser sesudah build, jalankan `npx playwright install chromium` lalu `npm run smoke`. Variabel `CHROME_CHANNEL=chrome` bisa dipakai untuk Chrome terpasang. CI otomatis menguji main dan pull request. Deployment Pages bersifat manual.
+- Detail model, waktu sampling, batas akurasi serta penyimpanan ada di bagian akhir [PRD](PRD.md).
+
 ## Bermain
 
 Buka Beranda untuk memutar model 3D dan menjalankan demo dorongan. Pilih **Masuk simulator** atau buka langsung `/#tanding`. Kelas robot bisa dipilih terpisah untuk setiap pemain, termasuk bot. Setelah satu ronde, pilih **Mulai ronde selanjutnya** untuk tetap di arena.

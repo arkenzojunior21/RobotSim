@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 const url = "https://qhvbzduanaicpejcnunb.supabase.co"
 const key = import.meta.env.VITE_SUPABASE_PUBLIC
 let client: Promise<SupabaseClient> | undefined
-function cloud() {
+export function cloud() {
   return (client ??= import("@supabase/supabase-js").then(({ createClient }) =>
     createClient(url, key, { auth: { flowType: "pkce", storageKey: "sumo-profile-session" } }),
   ))

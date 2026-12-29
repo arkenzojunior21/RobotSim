@@ -71,6 +71,7 @@ export function mount(
   const refresh = () => {
     dirty = true
   }
+  window.addEventListener("rs-redraw", refresh)
   scene.controls.addEventListener("change", refresh)
   const resize = new ResizeObserver(refresh)
   resize.observe(host)
@@ -148,6 +149,7 @@ export function mount(
     if (controllers) {
       const { phase, score, winner, rounds } = sim.status
       const side = room && !room.host ? 1 : 0
+      if (phase === "ready") record.active = false
       if (phase === "countdown" && !record.active) {
         record.reset()
         if (!rounds) {
@@ -242,6 +244,7 @@ export function mount(
       window.removeEventListener("keydown", onKey)
       window.removeEventListener("keyup", onKey)
       window.removeEventListener("blur", blur)
+      window.removeEventListener("rs-redraw", refresh)
       resize.disconnect()
       sound?.dispose()
       scene.dispose()

@@ -35,7 +35,8 @@ export function Player({ backup }: { backup: () => void }) {
         <span role="status">{status}</span>
       </div>
       <h3>
-        {wins} menang · {rows.length} pertandingan
+        {wins} menang · {rows.length} pertandingan{" "}
+        {rows.length > 0 && " · " + Math.round((wins * 100) / rows.length) + "%"}
       </h3>
       <p>
         100 hasil terakhir di perangkat ini untuk P1 atau timmu saat online. Latihan bebas tidak dihitung.
@@ -46,6 +47,33 @@ export function Player({ backup }: { backup: () => void }) {
           ? "★ Dua arena"
           : "☆ Coba dua arena"}
       </div>
+      {rows.length > 0 && (
+        <button
+          onClick={async () => {
+            const item = rows[0],
+              text =
+                "RobotSim · " +
+                item.game +
+                " " +
+                item.mode +
+                " · " +
+                item.score.join(" – ") +
+                " · " +
+                location.origin
+            try {
+              if (navigator.share) await navigator.share({ text })
+              else {
+                await navigator.clipboard.writeText(text)
+                note("Hasil disalin")
+              }
+            } catch {
+              note(text)
+            }
+          }}
+        >
+          Bagikan hasil terakhir
+        </button>
+      )}
       {rows.slice(0, 20).map((r) => (
         <div className="rs" key={r.at}>
           <small>

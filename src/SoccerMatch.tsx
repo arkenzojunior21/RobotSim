@@ -23,6 +23,7 @@ import { initPhysics } from "./simulation"
 import { SoccerGame, dt, type Command } from "./soccer"
 import { soccerScene } from "./soccerScene"
 import { SoccerRoom } from "./soccerRoom"
+import { Lobby } from "./Lobby"
 import { Watch, Invite, invitation } from "./watch"
 import { newCode } from "./online"
 import "./soccer.css"
@@ -52,6 +53,7 @@ export function Soccer({
     scene = useRef<ReturnType<typeof soccerScene> | null>(null)
   const liveControls = useRef(controls)
   liveControls.current = controls
+  const [team, chooseTeam] = useState("auto")
   const [count, setCount] = useState(4),
     [players, setPlayers] = useState(1)
   const network = useRef<SoccerRoom | null>(null)
@@ -152,7 +154,7 @@ export function Soccer({
             const extras = pads.filter((p) => !controls.some((c) => c.pad === p.index))
             const commands = g.robots.map((_, i) => {
               if (i >= g.count) return undefined
-              if (net && i > 0) return net.command(i)
+              if (net && i > 0) return elapsed + delta >= dt ? net.command(i) : undefined
               if (!(g.humans & (1 << i))) return undefined
               const c = controls[i]
               const pad = c ? pads.find((p) => p.index === c.pad) : extras[i - 2]
@@ -289,6 +291,7 @@ export function Soccer({
         scene.current?.draw(0, true)
       },
       leave,
+      team,
     )
     network.current = session
     refresh((v) => v + 1)
@@ -315,8 +318,13 @@ export function Soccer({
   const names = ["Biru", "Ungu"]
   const time = Math.ceil(g?.time ?? 180)
   return (
-    <main className={"football " + (ready ? "football-ready" : "in-match")}>
+    <main data-online={online} className={"football " + (ready ? "football-ready" : "in-match")}>
       <section className="stage">
+        {!g && !error && (
+          <span className="rs-loading" role="status">
+            Menyiapkan arena…
+          </span>
+        )}
         <div className="canvas" ref={host} />
         <div className="football-score">
           <strong>Biru</strong>
@@ -326,7 +334,11 @@ export function Soccer({
           </time>
           <b>{g?.score[1] ?? 0}</b>
           <strong>Ungu</strong>
-          {room && <small className="rs-ping">{room.rtt === undefined ? "Online" : room.rtt + " ms"}</small>}
+          {room && (
+            <small className="rs-ping" data-high={room.rtt !== undefined && room.rtt >= 120}>
+              {room.rtt === undefined ? "Online" : room.rtt + " ms"}
+            </small>
+          )}
         </div>
         <div className="stage-actions">
           {!ready && !finished && !g?.paused && (
@@ -511,8 +523,9 @@ export function Soccer({
                       >
                         {room.code}
                       </button>{" "}
-                      <Invite game="Soccer" code={room.code} /> · Kamu P{g!.localSlot + 1} ·{" "}
-                      {g!.humans.toString(2).split("1").length - 1}/{size}
+                      <Invite game="Soccer" code={room.code} /> · Kamu P{g!.localSlot + 1}{" "}
+                      {g!.localSlot % 2 ? "Ungu" : "Biru"} · {g!.humans.toString(2).split("1").length - 1}/
+                      {size}
                     </>
                   ) : (
                     "Menghubungkan…"
@@ -532,6 +545,19 @@ export function Soccer({
                     Gabung
                   </button>
                   <Watch code={code} game="Soccer" />
+                  <label>
+                    Tim saat gabung{" "}
+                    <select
+                      aria-label="Pilihan tim"
+                      value={team}
+                      onChange={(e) => chooseTeam(e.target.value)}
+                    >
+                      <option value="auto">Otomatis</option>
+                      <option value="blue">Biru · 2v2</option>
+                      <option value="purple">Ungu</option>
+                    </select>
+                  </label>
+                  <Lobby game="Soccer" pick={setCode} />
                 </div>
               )
             ) : !solo && size === 4 ? (
@@ -547,6 +573,9 @@ export function Soccer({
                 {solo ? "P1 melawan bot" : "P1 melawan P2"}
                 {size === 4 ? " · Rekan bot" : ""}
               </p>
+            )}
+            {ready && room?.host && room.connected && g && g.humans !== (1 << size) - 1 && (
+              <Lobby game="Soccer" code={room.code} />
             )}
           </section>
           <section>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import type { Peer, DataConnection } from "peerjs"
 import { Radar } from "./Replay"
 import type { Sport } from "./record"
-const prefixes = { Sumo: "sumosim-v1-", Soccer: "robotsim-soccer-v1-" }
+export const prefixes = { Sumo: "sumosim-v1-", Soccer: "robotsim-soccer-v1-" }
 export function invitation(game: Sport) {
   const hash = location.hash.split("?")
   const params = new URLSearchParams(hash[1])

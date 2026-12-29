@@ -363,7 +363,11 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   resize()
-  orbit.addEventListener("change", () => (dirty = true))
+  const redraw = () => {
+    dirty = true
+  }
+  window.addEventListener("rs-redraw", redraw)
+  orbit.addEventListener("change", redraw)
   function draw(seconds: number, force = false) {
     if (inspecting && game.phase !== "ready") reset()
     if (!dirty && !seconds && !force) return
@@ -430,6 +434,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
     },
     dispose() {
       observer.disconnect()
+      window.removeEventListener("rs-redraw", redraw)
       orbit.dispose()
       models.forEach((m) => m.tag.remove())
       scene.traverse((obj) => {

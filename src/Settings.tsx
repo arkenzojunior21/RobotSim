@@ -13,6 +13,7 @@ export function Settings({
     const value = { ...s, ...p }
     set(value)
     save("screen", value)
+    window.dispatchEvent(new Event("rs-screen"))
   }
   return (
     <details className="rs">
@@ -45,6 +46,26 @@ export function Settings({
         <input type="checkbox" checked={c.fine} onChange={(e) => change({ fine: e.target.checked })} />{" "}
         Haluskan gerakan kecil
       </label>
+      <h3>Audio & getaran</h3>
+      {(["motor", "crowd", "fx"] as const).map((k) => (
+        <label key={k}>
+          {{ motor: "Motor", crowd: "Penonton", fx: "Efek" }[k]} · {s[k]}%
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={s[k]}
+            onChange={(e) => patch({ [k]: +e.target.value })}
+          />
+        </label>
+      ))}
+      {!!navigator.vibrate && (
+        <label>
+          <input type="checkbox" checked={s.vibrate} onChange={(e) => patch({ vibrate: e.target.checked })} />{" "}
+          Getar saat benturan
+        </label>
+      )}
       <h3>Tampilan perangkat</h3>
       <p>Grafis dan FPS diterapkan saat arena dimuat ulang.</p>
       <div className="rs-grid">

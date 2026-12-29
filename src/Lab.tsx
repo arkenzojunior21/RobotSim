@@ -144,7 +144,7 @@ function Trial({ mode }: { mode: EventName }) {
   const [running, run] = useState(false)
   const key = "rank:" + mode
   const [scores, update] = useState(() => read<Entry[]>(key, []))
-  const name = read("player", { name: "Pilot" }).name
+  const [name] = useState(() => read("player", { name: "Pilot" }).name)
   function start() {
     keys.current.clear()
     g.current = Object.assign(new Track(mode), { pace, gain, auto, status: "Jalan" })
@@ -158,6 +158,7 @@ function Trial({ mode }: { mode: EventName }) {
     const k = keys.current,
       game = g.current
     function input(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return
       if (
         ![
           "KeyW",
@@ -182,6 +183,7 @@ function Trial({ mode }: { mode: EventName }) {
       run(false)
     }
     function tick(t: number) {
+      if (document.querySelector("dialog[open]")) return stop()
       bank += Math.min(0.1, (t - last) / 1000)
       last = t
       const pad = Array.from(navigator.getGamepads?.() ?? []).find((p) => p?.connected)

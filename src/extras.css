@@ -218,3 +218,147 @@
     display: none;
   }
 }
+
+.public-list {
+  font-size: 12px;
+  width: 100%;
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.public-list small {
+  display: block;
+  line-height: 1.45;
+  letter-spacing: normal;
+}
+.public-list button,
+.join-soc select {
+  padding: 5px 10px;
+  min-height: 36px;
+  border: 1px solid #b7c3e5;
+  background: white;
+  color: #1739a2;
+}
+.public-list button:hover {
+  background: #e4ebff;
+}
+.public-list div {
+  width: 100%;
+  max-height: 96px;
+  overflow: auto;
+}
+.join-soc label {
+  font-size: 12px;
+}
+
+.about-footer {
+  background: #101b36;
+  color: #e4edff;
+  padding: 28px 6vw;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.about-footer a {
+  color: #b5c6ff;
+}
+.about-footer details {
+  margin-block: 12px;
+  max-width: 72ch;
+}
+.about-footer summary {
+  cursor: pointer;
+}
+.latency[data-high="true"],
+.rs-ping[data-high="true"] {
+  color: #ffd084;
+}
+@media (max-width: 760px) {
+  .nav[data-expanded="true"] + .lab {
+    height: calc(100dvh - var(--nav) - 42px);
+  }
+}
+
+.lost-context:after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: #182541eb;
+  color: white;
+  content: "Memulihkan tampilan 3D…";
+  z-index: 8;
+}
+@media (min-width: 901px) and (min-height: 561px) {
+  .football.football-ready[data-online="true"] {
+    --dock: clamp(245px, 35vh, 320px);
+  }
+  .football.football-ready[data-online="true"] aside section:nth-child(2) {
+    max-height: calc(var(--dock) - 40px);
+    overflow: auto;
+  }
+  .football.football-ready[data-online="true"] .join-soc input {
+    width: 45%;
+  }
+  .football.football-ready[data-online="true"] .join-soc label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+}
+.football .join-soc > button,
+.football .join-soc > span > button {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  min-height: 36px;
+}
+.football .join-soc > button:hover,
+.football .join-soc > span > button:hover {
+  background: #e6ebff;
+}
+.football .public-list {
+  margin-top: 5px;
+}
+.football .public-list small {
+  color: #506180;
+  font-size: 11px;
+  font-weight: 500;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .in-match .tools {
+    max-width: 96vw;
+  }
+  .football-ready[data-online="true"] aside {
+    height: auto;
+  }
+}
+
+@media (min-width: 901px) and (min-height: 561px) {
+  .football.football-ready[data-online="true"] .stage {
+    height: max(278px, calc(100dvh - var(--nav) - var(--dock)));
+  }
+  .football.football-ready[data-online="true"] aside {
+    grid-template-columns: 22% 35% 24% 19%;
+  }
+  .football.football-ready[data-online="true"] .join-soc label {
+    width: 100%;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .football.football-ready .launch p {
+    display: none;
+  }
+  .football.football-ready .join-soc input {
+    width: 40%;
+  }
+  .football.football-ready .join-soc {
+    gap: 4px;
+  }
+  .football.football-ready .join-soc label {
+    width: 100%;
+  }
+}
+.hero .practice-enter + .practice-enter {
+  margin-left: 12px;
+}

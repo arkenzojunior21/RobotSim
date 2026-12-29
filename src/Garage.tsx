@@ -141,6 +141,7 @@ export function Garage({ profile, exhibit = false }: { profile: MotorProfile; ex
       }
       frame = requestAnimationFrame(tick)
     }
+    window.addEventListener("rs-redraw",draw)
     orbit.addEventListener("change", draw)
     const resize = new ResizeObserver(() => {
       if (!host.clientWidth || !host.clientHeight) return
@@ -154,6 +155,7 @@ export function Garage({ profile, exhibit = false }: { profile: MotorProfile; ex
       observer.disconnect()
       cancelAnimationFrame(frame)
       resize.disconnect()
+      window.removeEventListener("rs-redraw",draw)
       orbit.dispose()
       const materials = new Set<T.Material>()
       scene.traverse((o) => {

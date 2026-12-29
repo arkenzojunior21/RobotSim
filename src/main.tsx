@@ -1,7 +1,8 @@
 import { muted, setMuted } from "./matchAudio"
 import { Dashboard } from "./Dashboard"
 import { lazy, Suspense } from "react"
-import { steering, save } from "./preferences"
+import { steering, save, read } from "./preferences"
+import { Lobby } from "./Lobby"
 import { Watch, Invite, invitation } from "./watch"
 import { Replay } from "./Replay"
 import { Player } from "./Hub"
@@ -122,7 +123,9 @@ function App() {
   }
   useEffect(() => {
     const changePage = () => {
+      if (matchMedia("(max-width:760px)").matches) expand(false)
       leaveRoom()
+      edit(undefined)
       setRouteHash(location.hash)
       show(null)
       window.scrollTo(0, 0)
@@ -138,6 +141,23 @@ function App() {
     }
     window.addEventListener("hashchange", route)
     return () => window.removeEventListener("hashchange", route)
+  }, [])
+  useEffect(() => {
+    const recover = (e: Event) => {
+      if (!(e.target instanceof HTMLCanvasElement) || !e.target.isConnected) return
+      e.preventDefault()
+      e.target.parentElement?.classList.add("lost-context")
+    }
+    const restored = (e: Event) => {
+      if (e.target instanceof HTMLCanvasElement) e.target.parentElement?.classList.remove("lost-context")
+      window.dispatchEvent(new Event("rs-redraw"))
+    }
+    document.addEventListener("webglcontextlost", recover, true)
+    document.addEventListener("webglcontextrestored", restored, true)
+    return () => {
+      document.removeEventListener("webglcontextlost", recover, true)
+      document.removeEventListener("webglcontextrestored", restored, true)
+    }
   }, [])
   const [full, setFull] = useState(!!document.fullscreenElement)
   const [fullError, setFullError] = useState(false)
@@ -168,6 +188,15 @@ function App() {
   const top = camera === "top"
   const [locked, setLock] = useState(false)
   const [profiles, setProfiles] = useState(loadProfiles)
+  const [lastSetup, setLastSetup] = useState(() => read<Setup | null>("recent", null))
+  const validLast =
+    lastSetup &&
+    Array.isArray(lastSetup.profiles) &&
+    lastSetup.profiles.length === 2 &&
+    lastSetup.profiles.every(validMotor) &&
+    diameters.includes(lastSetup.diameter) &&
+    Object.hasOwn(surfaces, lastSetup.surface) &&
+    (!lastSetup.bot || lastSetup.bot === "Practice" || levels.includes(lastSetup.bot))
   const [setup, setSetup] = useState<Setup>({
     bot: matchMedia("(pointer: coarse)").matches ? "Easy" : undefined,
     diameter: 150,
@@ -180,7 +209,9 @@ function App() {
       if (routeHash.length > 4096) throw Error()
       const p = JSON.parse(decodeURIComponent(routeHash.slice(7)))
       if (!validMotor(p) || !p.name.trim()) throw Error()
-      edit({ ...p, id: crypto.randomUUID(), name: p.name })
+      const clean = defaultProfile(p.weight)
+      for (const f of profileFields) clean[f.key] = p[f.key]
+      edit({ ...clean, id: crypto.randomUUID(), name: p.name, paint: p.paint, tireColor: p.tireColor })
       show("tune")
     } catch {
       window.alert("Tautan robot tidak valid.")
@@ -263,6 +294,7 @@ function App() {
     link.current = r
     void r.open()
   }
+  const [backupPage, setBackupPage] = useState<"player" | "garage">("garage")
   const [padEditor, setPadEditor] = useState(0)
   const [draft, edit] = useState<MotorProfile>()
   const [storageError, warn] = useState(false)
@@ -503,6 +535,14 @@ function App() {
         </Suspense>
       ) : home ? (
         <Dashboard
+          resume={
+            validLast
+              ? () => {
+                  setSetup(lastSetup!)
+                  enter()
+                }
+              : undefined
+          }
           selected={setup.profiles[0].weight}
           enter={(w) => fromHome(w, false)}
           practice={(w) => fromHome(w, true)}
@@ -524,7 +564,7 @@ function App() {
             <div className="stage-actions">
               {room && (
                 <>
-                  <span className="latency">
+                  <span className="latency" data-high={ping !== undefined && ping >= 120}>
                     {ping === undefined ? "Online" : ping < 0 ? "Menyambung…" : ping + " ms"}
                   </span>
                   <button aria-label="Keluar room" data-hint="Keluar room" onClick={leaveRoom}>
@@ -940,6 +980,8 @@ function App() {
                   }
                   disabled={!sim || error}
                   onClick={() => {
+                    save("recent", setup)
+                    setLastSetup(setup)
                     window.scrollTo(0, 0)
                     sim?.start()
                   }}
@@ -986,6 +1028,7 @@ function App() {
               </button>
             </div>
           )}
+          {waiting && <Lobby game="Sumo" code={link.current?.code} />}
           {message && <p role="status">{message}</p>}
           {!link.current ? (
             <>
@@ -1019,6 +1062,7 @@ function App() {
                 </button>
                 <Watch code={code} game="Sumo" />
               </form>
+              <Lobby game="Sumo" pick={setCode} />
             </>
           ) : (
             <button onClick={leaveRoom}>Batalkan</button>
@@ -1242,11 +1286,16 @@ function App() {
       )}
       {modal === "player" && (
         <Modal title="Profil pemain" close={close}>
-          <Player backup={() => show("profiles")} />
+          <Player
+            backup={() => {
+              setBackupPage("player")
+              show("profiles")
+            }}
+          />
         </Modal>
       )}
       {modal === "profiles" && (
-        <Modal title="Cadangan profil" close={() => show("garage")}>
+        <Modal title="Cadangan profil" close={() => show(backupPage)}>
           <Profiles profiles={profiles} update={setProfiles} />
         </Modal>
       )}
@@ -1298,7 +1347,13 @@ function App() {
                 )
               })}
             </div>
-            <button className="backup-link" onClick={() => show("profiles")}>
+            <button
+              className="backup-link"
+              onClick={() => {
+                setBackupPage("garage")
+                show("profiles")
+              }}
+            >
               Cadangan profil <ArrowRight />
             </button>
           </section>

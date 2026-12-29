@@ -98,12 +98,13 @@ function Demo() {
 
 export function Dashboard({
   enter,
-  selected,
+  selected,resume,
   practice,
   garage,
   help,
 }: {
   enter: (weight: WeightClass) => void
+  resume?:()=>void
   selected: WeightClass
   practice: (weight: WeightClass) => void
   garage: (w: WeightClass) => void
@@ -132,6 +133,7 @@ export function Dashboard({
               Soccer <ArrowRight/>
             </button>
           </div>
+          {resume&&<button className="practice-enter" onClick={resume}><RotateCcw/>Setelan terakhir</button>}
           <button className="practice-enter" onClick={()=>practice(weight)}><Play/>Latihan bot diam</button>
         </div>
         <div className="exhibit">
@@ -255,6 +257,10 @@ export function Dashboard({
           </button>
         </div>
       </section>
+      <footer className="about-footer"><strong>RobotSim</strong> · Simulator robot komunitas
+        <details><summary>Privasi & koneksi</summary><p>Setelan, profil, hasil dan peringkat disimpan di browser. Untuk cadangan akun, login Google diproses melalui Supabase. Nama, tim, negara, kontrol dan profil motor diunggah hanya saat kamu memilih cadangan. Keluar dari akun tidak menghapus setelan lokal.</p><p>PeerJS membantu menemukan lawan. WebRTC dapat memperlihatkan alamat IP ke pemain lain. Gunakan undangan pribadi untuk teman. Jika kamu memilih lobi publik, kode room terlihat oleh pengguna lobi selama maksimal tiga menit tiap kali ditampilkan. Host menjalankan simulasi dan menentukan hasil. Jangan gunakan data pribadi sebagai nama robot.</p></details>
+        <a href="https://github.com/arkenzojunior21/RobotSim/issues/new" target="_blank" rel="noreferrer">Laporkan masalah ↗</a>
+      </footer>
     </main>
   )
 }

@@ -1,8 +1,6 @@
 name: Deploy RobotSim
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +22,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run build -- --base=./
         env:
           VITE_SUPABASE_PUBLIC: ${{ vars.SUMO_SUPABASE_PUBLIC }}

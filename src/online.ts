@@ -8,7 +8,7 @@ import {
   withBladeAngle,
   type MotorProfile,
 } from "./config"
-import { Audience } from "./watch"
+import { Audience, prefixes } from "./watch"
 import { validDrive, type Drive } from "./input"
 import type { MatchStatus, Setup, Simulation } from "./simulation"
 
@@ -48,7 +48,7 @@ function validFrame(f: Frame) {
   )
 }
 
-const prefix = "sumosim-v1-"
+const prefix = prefixes.Sumo
 export const newCode = () =>
   Array.from(
     crypto.getRandomValues(new Uint8Array(9)),
