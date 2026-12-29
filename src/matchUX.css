@@ -1,0 +1,169 @@
+.rs-options {
+  display: contents;
+}
+.rs-retry,
+.rs-restore {
+  color: #192440;
+  background: #f9fbff;
+  padding: 16px;
+  border: 1px solid #b7c6f2;
+  box-shadow: 0 8px 24px #19244030;
+  font-size: 15px;
+  max-width: min(92vw, 420px);
+  text-align: center;
+}
+.rs-restore {
+  position: fixed;
+  z-index: 30;
+  top: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90vw;
+}
+.rs-restore strong {
+  display: block;
+  margin-bottom: 10px;
+}
+.rs-retry button,
+.rs-restore button {
+  padding: 10px 16px;
+  background: #2443d5;
+  color: white;
+  min-height: 44px;
+  margin: 2px;
+}
+.rs-restore button + button {
+  color: #1c2856;
+  background: #e4eafe;
+}
+body .in-match .tools[data-compact="true"] {
+  display: none;
+}
+.rs-camera {
+  position: absolute;
+  z-index: 8;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: #101d39cc;
+  color: white;
+  border: 1px solid #ffffff55;
+  padding: 0 12px;
+  font-size: 13px;
+  min-height: 44px;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .rs-camera {
+    bottom: 155px;
+  }
+}
+@media (max-width: 760px), (pointer: coarse), (orientation: landscape) and (max-height: 560px) {
+  body .preparation aside select,
+  body .preparation aside .model,
+  body .preparation .match-picks button {
+    min-height: 44px;
+  }
+  body .preparation .match-picks label {
+    padding-block: 3px;
+  }
+  body .preparation .match-picks select {
+    margin: 0;
+  }
+  body .preparation .level,
+  body .preparation .model {
+    top: -12px;
+  }
+  body .preparation aside .mode-grid,
+  body .preparation aside .match-picks {
+    margin-top: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 760px) {
+  body main:is(.football-ready, .preparation) aside {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+    min-height: 0;
+    gap: 0;
+  }
+  body main:is(.football-ready, .preparation) aside > .rs-options {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 16px 14px 22px;
+    gap: 18px;
+    flex: 1;
+    scroll-padding: 14px;
+  }
+  .rs-options > * {
+    flex-shrink: 0;
+  }
+  body main:is(.football-ready, .preparation) aside > .launch {
+    position: static;
+    flex: none;
+    padding: 8px 14px max(8px, env(safe-area-inset-bottom));
+    width: 100%;
+    box-shadow: 0 -1px #b9c6e2;
+  }
+  body .preparation:not(.football) .launch:before {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  body main:is(.football-ready, .preparation) {
+    display: grid;
+    grid-template-rows: minmax(168px, 40%) minmax(0, 1fr);
+    height: calc(100dvh - var(--nav));
+    min-height: 430px;
+  }
+  body main:is(.football-ready, .preparation) .stage {
+    min-height: 0;
+    height: 100%;
+  }
+  body main:is(.football-ready, .preparation) aside {
+    height: 100%;
+  }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  body .preparation .tools {
+    bottom: 4px;
+  }
+  body .preparation .hud {
+    top: 4px;
+  }
+  body .preparation .stage-actions {
+    top: 32px;
+  }
+}
+.rs-jump {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 560px), (orientation: portrait) and (max-width: 760px) {
+  body main.preparation aside .rs-jump {
+    display: flex;
+    gap: 6px;
+    padding-inline: 10px;
+    box-shadow: 0 1px #ccd4eb;
+    flex: none;
+  }
+  body main.preparation aside .rs-jump button {
+    font-weight: 600;
+    font-size: 12px;
+    color: #2541bc;
+    min-height: 44px;
+    flex: 1;
+    justify-content: center;
+    padding: 0;
+  }
+  .rs-options fieldset {
+    scroll-margin-top: 6px;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  body main:is(.football-ready, .preparation) aside:focus-within {
+    scroll-padding-bottom: 0;
+  }
+}

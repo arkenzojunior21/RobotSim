@@ -28,7 +28,7 @@ function frame(g: SoccerGame, slot: number) {
   }
 }
 type Frame = ReturnType<typeof frame>
-function valid(f: Frame) {
+function valid(f: Frame, local = false) {
   return (
     f &&
     (f.chassis === undefined || (Number.isInteger(f.chassis) && f.chassis >= 0 && f.chassis < 16)) &&
@@ -39,7 +39,7 @@ function valid(f: Frame) {
     [2, 4].includes(f.count) &&
     [f.kicks ?? 0, f.impacts ?? 0].every(Number.isSafeInteger) &&
     Number.isInteger(f.slot) &&
-    f.slot > 0 &&
+    (local ? f.slot === 0 : f.slot > 0) &&
     f.slot < f.count &&
     Number.isInteger(f.humans) &&
     (f.humans & 1) === 1 &&
@@ -84,6 +84,16 @@ function apply(g: SoccerGame, f: Frame) {
     b.setLinvel({ x: vx, y: 0, z: vz }, true)
     b.setAngvel({ x: 0, y: w, z: 0 }, true)
   })
+}
+export function localFrame(g: SoccerGame) {
+  return frame(g, 0)
+}
+export function resumeLocal(g: SoccerGame, f: Frame) {
+  if (!valid(f, true) || f.time <= 0 || f.time > 180 || f.phase === "finished" || f.phase === "ready")
+    return false
+  apply(g, f)
+  g.paused = true
+  return true
 }
 // Only the host simulates physics. Each connection owns one input, never a pose or score.
 export class SoccerRoom {

@@ -45,7 +45,7 @@ try {
       const canvas = await page.locator(".blade-view canvas").elementHandle()
       await slider.press("End")
       assert.equal(await slider.inputValue(), "14")
-      assert.ok(await canvas.evaluate(node => node.isConnected))
+      assert.ok(await canvas.evaluate((node) => node.isConnected))
       await page.keyboard.press("Escape")
       await page.locator('.match-picks img[src$="robot-saga.png"]').waitFor()
     }
@@ -60,11 +60,19 @@ try {
       start.x,
     )
     await page.keyboard.up("w")
+    page.once("dialog", (d) => d.dismiss())
+    await page.evaluate(() => {
+      location.hash = "soccer"
+    })
+    await page.waitForFunction(() => location.hash === "#tanding")
+    assert.equal(await page.locator(".in-match").count(), 1)
+    await button("Lanjutkan").click()
+    page.once("dialog", (d) => d.accept())
     await open("#soccer")
     await button("Model robot").click()
     await button("RS Laju · 4 roda").first().click()
     await button("Lihat P1 ↗").click()
-    await page.locator('.football-label[title^="RS Laju"]').first().waitFor({state:"attached"})
+    await page.locator('.football-label[title^="RS Laju"]').first().waitFor({ state: "attached" })
     await button("1 vs 1").click()
     await button("Mulai Soccer").click()
     await page.locator(".count").waitFor()

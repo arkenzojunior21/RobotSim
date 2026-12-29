@@ -1,3 +1,13 @@
+import "./matchUX.css"
+import {
+  allowed,
+  useMatchGuard,
+  checkpoint,
+  Restore,
+  GraphicsError,
+  useCompactHud,
+  ShowCamera,
+} from "./safety"
 import { BladeControl, ShellPicker } from "./BladeControl"
 import { muted, setMuted } from "./matchAudio"
 import { Dashboard } from "./Dashboard"
@@ -135,7 +145,8 @@ function App() {
       show(null)
       window.scrollTo(0, 0)
     }
-    const route = () => {
+    const route = (e: HashChangeEvent) => {
+      if (!allowed(e)) return
       if (
         document.startViewTransition &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches &&
@@ -482,6 +493,42 @@ function App() {
   useEffect(() => {
     engine.current?.pause(modal === "pause")
   }, [modal])
+  const hideCamera = useCompactHud(playing)
+  const [backup, backupSet] = useState(() =>
+    checkpoint<{ setup: Setup; state: ReturnType<Simulation["checkpoint"]> }>("sumo"),
+  )
+  const restore = useRef<typeof backup>(undefined)
+  useMatchGuard(playing || !!room, !!room?.host, () => {
+    if (playing && !room) show("pause")
+  })
+  useEffect(() => {
+    if (!sim || room || soccer || home) return
+    if (restore.current && sim.setup === restore.current.setup) {
+      sim.recover(restore.current.state)
+      restore.current = undefined
+    }
+    if (!playing) return
+    backupSet(undefined)
+    const write = () => {
+      if (["running", "countdown"].includes(sim.status.phase))
+        checkpoint("sumo", { setup: sim.setup, state: sim.checkpoint() })
+      else checkpoint("sumo", null)
+    }
+    write()
+    const timer = setInterval(write, 1000)
+    const pause = () => {
+      write()
+      show("pause")
+    }
+    window.addEventListener("blur", pause)
+    window.addEventListener("pagehide", write)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener("blur", pause)
+      window.removeEventListener("pagehide", write)
+      if (!["running", "countdown"].includes(sim.status.phase)) checkpoint("sumo", null)
+    }
+  }, [sim, playing, room, soccer, home])
   const busy = playing || result || !!room
   function deviceName(i: number) {
     if (i === 1 && setup.bot && !soccer) return "Atur motor"
@@ -580,6 +627,26 @@ function App() {
         />
       ) : (
         <main className={busy ? "in-match" : "preparation"}>
+          {backup &&
+            !busy &&
+            sim &&
+            Array.isArray(backup.setup?.profiles) &&
+            backup.setup.profiles.length === 2 &&
+            backup.setup.profiles.every(validMotor) &&
+            diameters.includes(backup.setup.diameter) &&
+            Object.hasOwn(surfaces, backup.setup.surface) && (
+              <Restore
+                resume={() => {
+                  restore.current = backup
+                  setSetup(backup.setup)
+                  backupSet(undefined)
+                }}
+                cancel={() => {
+                  checkpoint("sumo", null)
+                  backupSet(undefined)
+                }}
+              />
+            )}
           <section className="stage">
             <div ref={host} className="canvas" data-view={camera} />
             {!sim && !error && (
@@ -598,7 +665,17 @@ function App() {
                   >
                     {ping === undefined ? "Online" : ping < 0 ? "Menyambung…" : ping + " ms"}
                   </span>
-                  <button aria-label="Keluar room" data-hint="Keluar room" onClick={leaveRoom}>
+                  <button
+                    aria-label="Keluar room"
+                    data-hint="Keluar room"
+                    onClick={() => {
+                      if (
+                        !playing ||
+                        confirm(room?.host ? "Tutup room untuk semua pemain?" : "Keluar dari duel?")
+                      )
+                        leaveRoom()
+                    }}
+                  >
                     <X />
                   </button>
                 </>
@@ -675,7 +752,8 @@ function App() {
                 <span>Options Mulai</span>
               </div>
             )}
-            <div className="tools">
+            {hideCamera && <ShowCamera />}
+            <div className="tools" data-compact={hideCamera}>
               <button
                 data-hint="Seret untuk memutar · Gulir untuk zoom"
                 onClick={() => setCamera("orbit")}
@@ -761,7 +839,7 @@ function App() {
                 )}
               </div>
             )}
-            {error && <div className="overlay">Arena gagal dimuat. Periksa WebGL 2 lalu muat ulang.</div>}
+            {error && <GraphicsError />}
             {phase === "countdown" && (
               <div className="count" role="status" aria-live="polite">
                 <div>
@@ -853,171 +931,188 @@ function App() {
           </section>
           {!busy && (
             <aside>
-              <fieldset>
-                <legend>Mode main</legend>
-                {setup.bot && !practice && (
-                  <select
-                    className="level"
-                    aria-label="Tingkat bot"
-                    value={setup.bot}
-                    onChange={(e) => setSetup({ ...setup, bot: e.target.value as Setup["bot"] })}
-                  >
-                    {levels.map((l) => (
-                      <option key={l}>{l}</option>
-                    ))}
-                  </select>
-                )}
-                <div className="mode-grid">
+              <div className="rs-jump">
+                {["Mode main", "Kelas robot", "Arena"].map((label, i) => (
                   <button
-                    aria-label="Latihan bot diam"
-                    data-hint="Latihan bebas dengan bot diam"
-                    aria-pressed={practice}
-                    onClick={() => setSetup({ ...setup, bot: "Practice" })}
-                  >
-                    <Target />
-                    Latihan
-                  </button>
-                  <button
-                    aria-label="Lawan bot"
-                    data-hint="Pilih tingkat Easy, Medium atau Hard"
-                    aria-pressed={!!setup.bot && !practice}
-                    onClick={() => {
-                      if (!setup.bot || practice) setSetup({ ...setup, bot: "Easy" })
+                    key={label}
+                    onClick={(e) => {
+                      const options = e.currentTarget.parentElement!.nextElementSibling!
+                      options.children[i].scrollIntoView({ block: "start" })
                     }}
                   >
-                    <Bot />
-                    Lawan bot
+                    {label}
                   </button>
-                  <button
-                    data-hint="Dua pemain di satu perangkat"
-                    aria-pressed={!setup.bot}
-                    onClick={() => setSetup({ ...setup, bot: undefined })}
-                  >
-                    <Users />
-                    Berdua
-                  </button>
-                  <button
-                    aria-label="Duel online"
-                    data-hint="Buat ruang atau masukkan kode teman"
-                    disabled={!sim || error}
-                    onClick={() => show("online")}
-                  >
-                    <Globe />
-                    Online
-                  </button>
-                </div>
-                {setup.bot && !practice && (
-                  <label className="bot-strategy">
-                    Gaya bot
+                ))}
+              </div>
+              <div className="rs-options">
+                <fieldset>
+                  <legend>Mode main</legend>
+                  {setup.bot && !practice && (
                     <select
-                      value={setup.strategy ?? "Adaptif"}
-                      onChange={(e) => setSetup({ ...setup, strategy: e.target.value as Setup["strategy"] })}
+                      className="level"
+                      aria-label="Tingkat bot"
+                      value={setup.bot}
+                      onChange={(e) => setSetup({ ...setup, bot: e.target.value as Setup["bot"] })}
                     >
-                      {["Adaptif", "Agresif", "Bertahan", "Serang sisi", "Balas serang"].map((name) => (
-                        <option key={name}>{name}</option>
+                      {levels.map((l) => (
+                        <option key={l}>{l}</option>
                       ))}
                     </select>
-                  </label>
-                )}
-              </fieldset>
-              <fieldset disabled={busy}>
-                <legend>Kelas robot</legend>
-                <button className="model" onClick={garage}>
-                  Lihat 3D <Box />
-                </button>
-                <div className="match-picks">
-                  {setup.profiles.map((p, i) => (
-                    <div key={i}>
-                      <label>
-                        <img
-                          src={
-                            "./robot-" +
-                            (p.shell && p.shell !== "baja" ? p.shell : classes.indexOf(p.weight)) +
-                            ".png"
-                          }
-                          alt=""
-                        />
-                        <span title={modelName(p)}>{names[i]}</span>
-                        <select
-                          aria-label={"Kelas " + names[i]}
-                          value={p.weight}
-                          onChange={(e) => changeProfile(i, preset(e.target.value as typeof weight, i))}
-                        >
-                          {classes.map((w) => (
-                            <option key={w}>{w}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <button
-                        onClick={() => {
-                          setPadEditor(i)
-                          show("pad")
-                        }}
+                  )}
+                  <div className="mode-grid">
+                    <button
+                      aria-label="Latihan bot diam"
+                      data-hint="Latihan bebas dengan bot diam"
+                      aria-pressed={practice}
+                      onClick={() => setSetup({ ...setup, bot: "Practice" })}
+                    >
+                      <Target />
+                      Latihan
+                    </button>
+                    <button
+                      aria-label="Lawan bot"
+                      data-hint="Pilih tingkat Easy, Medium atau Hard"
+                      aria-pressed={!!setup.bot && !practice}
+                      onClick={() => {
+                        if (!setup.bot || practice) setSetup({ ...setup, bot: "Easy" })
+                      }}
+                    >
+                      <Bot />
+                      Lawan bot
+                    </button>
+                    <button
+                      data-hint="Dua pemain di satu perangkat"
+                      aria-pressed={!setup.bot}
+                      onClick={() => setSetup({ ...setup, bot: undefined })}
+                    >
+                      <Users />
+                      Berdua
+                    </button>
+                    <button
+                      aria-label="Duel online"
+                      data-hint="Buat ruang atau masukkan kode teman"
+                      disabled={!sim || error}
+                      onClick={() => show("online")}
+                    >
+                      <Globe />
+                      Online
+                    </button>
+                  </div>
+                  {setup.bot && !practice && (
+                    <label className="bot-strategy">
+                      Gaya bot
+                      <select
+                        value={setup.strategy ?? "Adaptif"}
+                        onChange={(e) =>
+                          setSetup({ ...setup, strategy: e.target.value as Setup["strategy"] })
+                        }
                       >
-                        <Settings2 />
-                        {deviceName(i)}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </fieldset>
-              <fieldset disabled={busy}>
-                <legend>Arena</legend>
-                <label className="preset">
-                  <CircleSlash />
-                  <ChevronDown />
-                  <select
-                    aria-label="Preset arena"
-                    value={
-                      classes.find(
-                        (w) => robots[w].diameter === setup.diameter && robots[w].surface === setup.surface,
-                      ) ?? ""
-                    }
-                    onChange={(e) => {
-                      const arena = robots[e.target.value as typeof weight]
-                      setSetup({ ...setup, diameter: arena.diameter, surface: arena.surface })
-                    }}
-                  >
-                    <option disabled value="">
-                      Kombinasi khusus
-                    </option>
-                    <option value="500 g">Ring Karsa</option>
-                    <option value="1 kg">Ring Loka</option>
-                    <option value="3 kg">Ring Nusa</option>
-                  </select>
-                </label>
-                <div className="row">
-                  <label>
-                    Ø
+                        {["Adaptif", "Agresif", "Bertahan", "Serang sisi", "Balas serang"].map((name) => (
+                          <option key={name}>{name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </fieldset>
+                <fieldset disabled={busy}>
+                  <legend>Kelas robot</legend>
+                  <button className="model" onClick={garage}>
+                    Lihat 3D <Box />
+                  </button>
+                  <div className="match-picks">
+                    {setup.profiles.map((p, i) => (
+                      <div key={i}>
+                        <label>
+                          <img
+                            src={
+                              "./robot-" +
+                              (p.shell && p.shell !== "baja" ? p.shell : classes.indexOf(p.weight)) +
+                              ".png"
+                            }
+                            alt=""
+                          />
+                          <span title={modelName(p)}>{names[i]}</span>
+                          <select
+                            aria-label={"Kelas " + names[i]}
+                            value={p.weight}
+                            onChange={(e) => changeProfile(i, preset(e.target.value as typeof weight, i))}
+                          >
+                            {classes.map((w) => (
+                              <option key={w}>{w}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <button
+                          onClick={() => {
+                            setPadEditor(i)
+                            show("pad")
+                          }}
+                        >
+                          <Settings2 />
+                          {deviceName(i)}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset disabled={busy}>
+                  <legend>Arena</legend>
+                  <label className="preset">
+                    <CircleSlash />
+                    <ChevronDown />
                     <select
-                      aria-label="Diameter"
-                      value={setup.diameter}
-                      onChange={(e) =>
-                        setSetup({ ...setup, diameter: Number(e.target.value) as Setup["diameter"] })
+                      aria-label="Preset arena"
+                      value={
+                        classes.find(
+                          (w) => robots[w].diameter === setup.diameter && robots[w].surface === setup.surface,
+                        ) ?? ""
                       }
+                      onChange={(e) => {
+                        const arena = robots[e.target.value as typeof weight]
+                        setSetup({ ...setup, diameter: arena.diameter, surface: arena.surface })
+                      }}
                     >
-                      {diameters.map((d) => (
-                        <option key={d} value={d}>
-                          {d} cm
-                        </option>
-                      ))}
+                      <option disabled value="">
+                        Kombinasi khusus
+                      </option>
+                      <option value="500 g">Ring Karsa</option>
+                      <option value="1 kg">Ring Loka</option>
+                      <option value="3 kg">Ring Nusa</option>
                     </select>
                   </label>
-                  <label>
-                    <select
-                      aria-label="Permukaan"
-                      value={setup.surface}
-                      onChange={(e) => setSetup({ ...setup, surface: e.target.value as Surface })}
-                    >
-                      {Object.entries(surfaces).map(([id, s]) => (
-                        <option key={id} value={id}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </fieldset>
+                  <div className="row">
+                    <label>
+                      Ø
+                      <select
+                        aria-label="Diameter"
+                        value={setup.diameter}
+                        onChange={(e) =>
+                          setSetup({ ...setup, diameter: Number(e.target.value) as Setup["diameter"] })
+                        }
+                      >
+                        {diameters.map((d) => (
+                          <option key={d} value={d}>
+                            {d} cm
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <select
+                        aria-label="Permukaan"
+                        value={setup.surface}
+                        onChange={(e) => setSetup({ ...setup, surface: e.target.value as Surface })}
+                      >
+                        {Object.entries(surfaces).map(([id, s]) => (
+                          <option key={id} value={id}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </fieldset>
+              </div>
               <div className="launch">
                 <button
                   className="primary"

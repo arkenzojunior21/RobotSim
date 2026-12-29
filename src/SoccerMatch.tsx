@@ -1,3 +1,5 @@
+import { localFrame, resumeLocal } from "./soccerRoom"
+import { useMatchGuard, checkpoint, Restore, GraphicsError, useCompactHud, ShowCamera } from "./safety"
 import { calibrate, graphics, read, save } from "./preferences"
 import { Recorder } from "./record"
 import { Replay } from "./Replay"
@@ -285,6 +287,25 @@ export function Soccer({
   useEffect(() => {
     scene.current?.setView(top, locked)
   }, [top, locked, g])
+  const hideCamera = useCompactHud(!ready && !finished && !g?.paused)
+  const [backup, backupSet] = useState(() => checkpoint<ReturnType<typeof localFrame>>("soccer"))
+  useMatchGuard((!ready && !finished) || !!room, !!room?.host, () => {
+    if (!room && !g?.paused) pause()
+  })
+  useEffect(() => {
+    if (!g || room || ready || finished) return
+    backupSet(undefined)
+    const write = () =>
+      checkpoint("soccer", g.phase === "ready" || g.phase === "finished" ? null : localFrame(g))
+    write()
+    const id = setInterval(write, 1000)
+    window.addEventListener("pagehide", write)
+    return () => {
+      if (["ready", "finished"].includes(g.phase)) checkpoint("soccer", null)
+      clearInterval(id)
+      window.removeEventListener("pagehide", write)
+    }
+  }, [ready, finished, g, room])
   const size = g?.count ?? count
   const format = size === 2 ? "1 vs 1" : "2 vs 2"
   useEffect(() => {
@@ -345,6 +366,24 @@ export function Soccer({
   const time = Math.ceil(g?.time ?? 180)
   return (
     <main data-online={online} className={"football " + (ready ? "football-ready" : "in-match")}>
+      {ready && g && !online && backup && (
+        <Restore
+          resume={() => {
+            if (resumeLocal(g, backup)) {
+              setCount(g.count)
+              setPlayers(Math.round(Math.log2(g.humans + 1)))
+              publish(snapshot(g))
+              scene.current?.draw(0, true)
+            }
+            backupSet(undefined)
+            checkpoint("soccer", null)
+          }}
+          cancel={() => {
+            checkpoint("soccer", null)
+            backupSet(undefined)
+          }}
+        />
+      )}
       <dialog ref={picker} aria-label="Model Soccer" className="model-picker">
         <header>
           <h2>Model Soccer</h2>
@@ -438,14 +477,21 @@ export function Soccer({
               className="pause"
               data-options="true"
               aria-label={guest ? "Keluar room" : "Jeda"}
-              onClick={guest ? () => leave() : pause}
+              onClick={
+                guest
+                  ? () => {
+                      if (confirm("Keluar dari pertandingan?")) leave()
+                    }
+                  : pause
+              }
             >
               {guest ? "Keluar" : <Pause />}
             </button>
           )}
           {fullButton}
         </div>
-        <div className="tools">
+        {hideCamera && <ShowCamera />}
+        <div className="tools" data-compact={hideCamera}>
           <button
             aria-pressed={!top}
             onClick={() => {
@@ -483,7 +529,7 @@ export function Soccer({
             <p>Menunggu hingga 15 detik sebelum bot menggantikan pemain.</p>
           </div>
         )}
-        {error && <div className="overlay">Lapangan gagal dimuat. Periksa dukungan WebGL 2.</div>}
+        {error && <GraphicsError />}
         {g && !ready && !g.paused && !finished && (
           <>
             <div className={"touch-controls " + (solo ? "solo" : "duo")}>
@@ -546,168 +592,170 @@ export function Soccer({
       </section>
       {ready && (
         <aside>
-          <section>
-            <small>ARENA LINTAS · 3 MENIT</small>
-            <div className="football-modes">
-              {[2, 4].map((n) => (
-                <button
-                  key={n}
-                  disabled={!!room}
-                  aria-pressed={size === n}
-                  onClick={() => {
-                    setCount(n)
-                    setPlayers(Math.min(n, players))
-                  }}
-                >
-                  {n / 2} vs {n / 2}
-                </button>
-              ))}
-            </div>
-            <p className="inspect-robot">
-              <button disabled={!g || !!room} onClick={() => picker.current?.showModal()}>
-                Model robot
-              </button>{" "}
-              {names.map((name, i) => (
-                <button
-                  key={name}
-                  style={{ color: i ? "#7835c2" : "#2356c4", marginLeft: 8 }}
-                  onClick={() => {
-                    setTop(false)
-                    setLock(false)
-                    scene.current?.inspect(i)
-                  }}
-                >
-                  {name} ↗
-                </button>
-              ))}
-            </p>
-          </section>
-          <section>
-            <div className="football-modes">
-              <button
-                disabled={!!room}
-                aria-pressed={!online && solo}
-                onClick={() => {
-                  setOnline(false)
-                  setPlayers(1)
-                }}
-              >
-                <Bot />
-                Solo
-              </button>
-              <button
-                disabled={!!room}
-                aria-pressed={!online && !solo}
-                onClick={() => {
-                  setOnline(false)
-                  setPlayers(2)
-                }}
-              >
-                <Users />
-                Lokal
-              </button>
-              <button aria-pressed={online} onClick={() => setOnline(true)}>
-                <Globe />
-                Online
-              </button>
-            </div>
-            {online ? (
-              room ? (
-                <p role="status">
-                  {room.connected ? (
-                    <>
-                      <button
-                        className="soccer-code"
-                        title="Salin kode"
-                        onClick={() =>
-                          navigator.clipboard.writeText(room.code).then(
-                            () => setMessage("Kode disalin"),
-                            () => setMessage(room.code),
-                          )
-                        }
-                      >
-                        {room.code}
-                      </button>{" "}
-                      <Invite game="Soccer" code={room.code} /> · Kamu P{g!.localSlot + 1}{" "}
-                      {g!.localSlot % 2 ? "Ungu" : "Biru"} · {g!.humans.toString(2).split("1").length - 1}/
-                      {size}
-                    </>
-                  ) : (
-                    "Menghubungkan…"
-                  )}{" "}
-                  {room.stats && <small data-link={room.stats.level}>{room.stats.detail}</small>}
-                  <button onClick={() => leave()}>Keluar</button>
-                </p>
-              ) : (
-                <div className="join-soc">
-                  <input
-                    aria-label="Kode room"
-                    value={code}
-                    placeholder="Kode room"
-                    maxLength={9}
-                    onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""))}
-                  />
-                  <button disabled={!g || code.length !== 9} onClick={() => connect(false)}>
-                    Gabung
-                  </button>
-                  <Watch code={code} game="Soccer" />
-                  <label>
-                    Tim saat gabung{" "}
-                    <select
-                      aria-label="Pilihan tim"
-                      value={team}
-                      onChange={(e) => chooseTeam(e.target.value)}
-                    >
-                      <option value="auto">Otomatis</option>
-                      <option value="blue">Biru · 2v2</option>
-                      <option value="purple">Ungu</option>
-                    </select>
-                  </label>
-                  {g && <Quick pool={"soccer-" + size} join={connect} />}
-                  <Lobby game="Soccer" pick={setCode} />
-                </div>
-              )
-            ) : !solo && size === 4 ? (
-              <div className="football-modes seats">
-                {[2, 3, 4].map((n) => (
-                  <button key={n} aria-pressed={players === n} onClick={() => setPlayers(n)}>
-                    {n} pemain
+          <div className="rs-options">
+            <section>
+              <small>ARENA LINTAS · 3 MENIT</small>
+              <div className="football-modes">
+                {[2, 4].map((n) => (
+                  <button
+                    key={n}
+                    disabled={!!room}
+                    aria-pressed={size === n}
+                    onClick={() => {
+                      setCount(n)
+                      setPlayers(Math.min(n, players))
+                    }}
+                  >
+                    {n / 2} vs {n / 2}
                   </button>
                 ))}
               </div>
-            ) : (
-              <p>
-                {solo ? "P1 melawan bot" : "P1 melawan P2"}
-                {size === 4 ? " · Rekan bot" : ""}
+              <p className="inspect-robot">
+                <button disabled={!g || !!room} onClick={() => picker.current?.showModal()}>
+                  Model robot
+                </button>{" "}
+                {names.map((name, i) => (
+                  <button
+                    key={name}
+                    style={{ color: i ? "#7835c2" : "#2356c4", marginLeft: 8 }}
+                    onClick={() => {
+                      setTop(false)
+                      setLock(false)
+                      scene.current?.inspect(i)
+                    }}
+                  >
+                    {name} ↗
+                  </button>
+                ))}
               </p>
-            )}
-            {ready && room?.host && room.connected && g && g.humans !== (1 << size) - 1 && (
-              <Lobby game="Soccer" code={room.code} />
-            )}
-          </section>
-          <section>
-            <strong>
-              {online
-                ? room
-                  ? guest
-                    ? "Menunggu host"
-                    : "Bagikan kode room"
-                  : "Main dari perangkat berbeda"
-                : "Putar robot ke tengah"}
-            </strong>
-            <p>
-              {online
-                ? message || "Slot kosong diisi bot. P1 & P3 biru, P2 & P4 ungu."
-                : matchMedia("(pointer: coarse)").matches
-                  ? "Geser stik untuk bergerak · Ketuk Tendang di depan bola"
-                  : solo
-                    ? "WASD + Spasi · Stik □ untuk tendang"
-                    : "P1 WASD + Spasi · P2 Panah + Enter" +
-                      (players > 2 ? " · P3 IJKL + U" : "") +
-                      (players > 3 ? " · P4 TFGH + R" : "")}
-            </p>
-            <button onClick={help}>Panduan Soccer ↗</button>
-          </section>
+            </section>
+            <section>
+              <div className="football-modes">
+                <button
+                  disabled={!!room}
+                  aria-pressed={!online && solo}
+                  onClick={() => {
+                    setOnline(false)
+                    setPlayers(1)
+                  }}
+                >
+                  <Bot />
+                  Solo
+                </button>
+                <button
+                  disabled={!!room}
+                  aria-pressed={!online && !solo}
+                  onClick={() => {
+                    setOnline(false)
+                    setPlayers(2)
+                  }}
+                >
+                  <Users />
+                  Lokal
+                </button>
+                <button aria-pressed={online} onClick={() => setOnline(true)}>
+                  <Globe />
+                  Online
+                </button>
+              </div>
+              {online ? (
+                room ? (
+                  <p role="status">
+                    {room.connected ? (
+                      <>
+                        <button
+                          className="soccer-code"
+                          title="Salin kode"
+                          onClick={() =>
+                            navigator.clipboard.writeText(room.code).then(
+                              () => setMessage("Kode disalin"),
+                              () => setMessage(room.code),
+                            )
+                          }
+                        >
+                          {room.code}
+                        </button>{" "}
+                        <Invite game="Soccer" code={room.code} /> · Kamu P{g!.localSlot + 1}{" "}
+                        {g!.localSlot % 2 ? "Ungu" : "Biru"} · {g!.humans.toString(2).split("1").length - 1}/
+                        {size}
+                      </>
+                    ) : (
+                      "Menghubungkan…"
+                    )}{" "}
+                    {room.stats && <small data-link={room.stats.level}>{room.stats.detail}</small>}
+                    <button onClick={() => leave()}>Keluar</button>
+                  </p>
+                ) : (
+                  <div className="join-soc">
+                    <input
+                      aria-label="Kode room"
+                      value={code}
+                      placeholder="Kode room"
+                      maxLength={9}
+                      onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""))}
+                    />
+                    <button disabled={!g || code.length !== 9} onClick={() => connect(false)}>
+                      Gabung
+                    </button>
+                    <Watch code={code} game="Soccer" />
+                    <label>
+                      Tim saat gabung{" "}
+                      <select
+                        aria-label="Pilihan tim"
+                        value={team}
+                        onChange={(e) => chooseTeam(e.target.value)}
+                      >
+                        <option value="auto">Otomatis</option>
+                        <option value="blue">Biru · 2v2</option>
+                        <option value="purple">Ungu</option>
+                      </select>
+                    </label>
+                    {g && <Quick pool={"soccer-" + size} join={connect} />}
+                    <Lobby game="Soccer" pick={setCode} />
+                  </div>
+                )
+              ) : !solo && size === 4 ? (
+                <div className="football-modes seats">
+                  {[2, 3, 4].map((n) => (
+                    <button key={n} aria-pressed={players === n} onClick={() => setPlayers(n)}>
+                      {n} pemain
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p>
+                  {solo ? "P1 melawan bot" : "P1 melawan P2"}
+                  {size === 4 ? " · Rekan bot" : ""}
+                </p>
+              )}
+              {ready && room?.host && room.connected && g && g.humans !== (1 << size) - 1 && (
+                <Lobby game="Soccer" code={room.code} />
+              )}
+            </section>
+            <section>
+              <strong>
+                {online
+                  ? room
+                    ? guest
+                      ? "Menunggu host"
+                      : "Bagikan kode room"
+                    : "Main dari perangkat berbeda"
+                  : "Putar robot ke tengah"}
+              </strong>
+              <p>
+                {online
+                  ? message || "Slot kosong diisi bot. P1 & P3 biru, P2 & P4 ungu."
+                  : matchMedia("(pointer: coarse)").matches
+                    ? "Geser stik untuk bergerak · Ketuk Tendang di depan bola"
+                    : solo
+                      ? "WASD + Spasi · Stik □ untuk tendang"
+                      : "P1 WASD + Spasi · P2 Panah + Enter" +
+                        (players > 2 ? " · P3 IJKL + U" : "") +
+                        (players > 3 ? " · P4 TFGH + R" : "")}
+              </p>
+              <button onClick={help}>Panduan Soccer ↗</button>
+            </section>
+          </div>
           <div className="launch">
             <button
               className="primary"

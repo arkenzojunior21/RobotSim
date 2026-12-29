@@ -277,6 +277,42 @@ export class Simulation {
     this.publish({ phase: "countdown", countdown: 3, time: maxRound, winner: null, reason: "" })
   }
 
+  checkpoint() {
+    return {
+      status: this.status,
+      remaining: this.remaining,
+      contact: this.contactTime,
+      poses: this.bots.map(({ body }) => {
+        const { x, y, z } = body.translation(),
+          q = body.rotation()
+        return [x, y, z, q.x, q.y, q.z, q.w]
+      }),
+    }
+  }
+  recover(f: ReturnType<Simulation["checkpoint"]>) {
+    if (
+      !Array.isArray(f?.poses) ||
+      f.poses.length !== 2 ||
+      !f.poses.every(
+        (a) => Array.isArray(a) && a.length === 7 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 5),
+      ) ||
+      !(f.remaining > 0 && f.remaining <= maxRound) ||
+      !Array.isArray(f.status?.score) ||
+      f.status.score.length !== 2 ||
+      !f.status.score.every((n) => n === 0 || n === 1)
+    )
+      return
+    this.status = { ...initialStatus(), rounds: f.status.rounds, score: f.status.score }
+    this.start()
+    this.remaining = f.remaining
+    this.contactTime = f.contact
+    f.poses.forEach(([x, y, z, i, j, k, w], n) => {
+      const body = this.bots[n].body
+      body.setTranslation({ x, y, z }, true)
+      body.setRotation({ x: i, y: j, z: k, w }, true)
+    })
+    this.publish({ time: Math.ceil(f.remaining) })
+  }
   reset() {
     this.place()
     this.status = initialStatus()
