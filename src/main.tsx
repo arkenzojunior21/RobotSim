@@ -714,6 +714,7 @@ function App() {
                       key={i}
                       player={i}
                       team={room && !room.host ? 1 : i}
+                      deadzone={controls[i].deadzone}
                       output={touch.current}
                       power={(room && !room.host ? match.profiles[1] : profile).power / 100}
                       slow={controls[i].binding.percent / 100}

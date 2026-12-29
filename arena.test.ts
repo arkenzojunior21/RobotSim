@@ -1,4 +1,4 @@
-import { touchDrive, mix, validDrive } from "./src/input"
+import { touchDrive, padDrive } from "./src/input"
 import assert from "node:assert/strict"
 import { Recorder } from "./src/record"
 import { pair } from "./src/Cup"
@@ -19,11 +19,11 @@ for (let i = 0; i < 1200; i++) tape.sample(0.05, [{ x: i * 0.01, z: 0 }], 0, 2, 
 assert.equal(tape.frames.length, 200)
 assert.ok(Math.abs(tape.distance - 11.99) < 1e-6)
 
-for (const side of [-1, 1]) {
-  const diagonal = touchDrive(Math.SQRT1_2, side * Math.SQRT1_2, 0.8, false)
-  assert.deepEqual(diagonal, touchDrive(1, side, 0.8, true))
-  assert.equal(diagonal[0], 0.8)
-  assert.deepEqual(touchDrive(0, side, 0.8, true), mix(0, side, 0.8))
-  assert.deepEqual(touchDrive(side, 0, 0.8, true), mix(side, 0, 0.8))
-  assert.ok(validDrive(touchDrive(1, side, 1, true)))
-}
+// Both input devices must send identical commands at the same stick position.
+for (const deadzone of [0.05, 0.12, 0.3])
+  for (const power of [0.28, 0.8, 0.83, 1])
+    for (const gas of [-1, -0.5, 0, 0.1, 0.5, Math.SQRT1_2, 1])
+      for (const turn of [-1, -0.85, -0.5, 0, 0.1, 0.5, Math.SQRT1_2, 0.95, 1]) {
+        const pad = { axes: [0, -gas, turn, 0], buttons: [] } as unknown as Gamepad
+        assert.deepEqual(touchDrive(gas, turn, power, deadzone), padDrive(pad, "Analog", power, deadzone, false))
+      }

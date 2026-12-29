@@ -396,6 +396,7 @@ export function Soccer({
                   team={guest ? g.localSlot % 2 : i}
                   power={0.83}
                   slow={0.35}
+                  deadzone={controls[i].deadzone}
                   output={touch.current}
                   kick={() => (kick.current[i] = true)}
                 />

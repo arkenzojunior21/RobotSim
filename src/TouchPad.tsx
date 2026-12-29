@@ -10,6 +10,7 @@ export function TouchPad({
   team = player,
   output,
   power,
+  deadzone,
   slow,
   kick,
 }: {
@@ -17,6 +18,7 @@ export function TouchPad({
   team?: number
   output: Drive[]
   power: number
+  deadzone: number
   slow: number
   kick?: () => void
 }) {
@@ -26,7 +28,7 @@ export function TouchPad({
   const state = useRef({ ids: [-1, -1], x: 0, y: 0, boost: -1, slow: -1 })
   const s = state.current
   function send() {
-    output[player] = touchDrive(s.y, s.x, s.slow !== -1 ? power * slow : s.boost !== -1 ? 1 : power, split)
+    output[player] = touchDrive(s.y, s.x, s.slow !== -1 ? power * slow : s.boost !== -1 ? 1 : power, deadzone)
   }
   function center(i: number) {
     s.ids[i] = -1
@@ -63,9 +65,9 @@ export function TouchPad({
       y = split && i === 1 ? 0 : event.clientY - r.y - r.height / 2
     const reach = r.width * 0.33
     const distance = Math.hypot(x, y)
-    const strength = Math.min(1, Math.max(0, (distance / reach - 0.09) / 0.91))
-    const dx = (x / Math.max(1, distance)) * strength
-    const dy = (y / Math.max(1, distance)) * strength
+    const radius = Math.max(reach, distance)
+    const dx = x / radius
+    const dy = y / radius
     if (!split || i === 1) s.x = dx
     if (i === 0) s.y = -dy
     sticks.current[i]!.style.transform = "translate(" + dx * reach + "px," + dy * reach + "px)"

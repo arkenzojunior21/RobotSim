@@ -29,16 +29,15 @@ export function mix(forward: number, turn: number, power: number): Drive {
   return turn ? [speed, speed, turn * power] : [speed, speed]
 }
 
-// A circular thumb pad shares travel across axes. Map its rim to full
-// diagonal input while keeping the visual knob inside the circle.
-export function touchDrive(gas: number, turn: number, power: number, split: boolean): Drive {
-  if (!gas || !turn) return mix(gas, turn, power)
-  const reach = split ? 1 : Math.min(1, Math.hypot(gas, turn)) / Math.max(Math.abs(gas), Math.abs(turn))
-  const throttle = clamp(gas * reach)
-  const steer = clamp(turn * reach)
-  // Ease into steering assist only while moving. Keep fine inputs near linear.
-  const gain = 1 + Math.abs(throttle) * (0.14 + 0.36 * (1 - Math.abs(steer))) * Math.min(1, Math.abs(steer) * 3)
-  return [throttle * power, throttle * power, clamp(steer * power * gain)]
+function analogAxis(value: number, deadzone: number) {
+  // Allow for sticks that stop slightly short of the nominal endpoint.
+  const magnitude = Math.abs(value)
+  const calibrated = magnitude > 0.8 ? 0.8 + (magnitude - 0.8) * (0.2 / 0.15) : magnitude
+  return Math.sign(value) * clamp((calibrated - deadzone) / (1 - deadzone), 0, 1)
+}
+
+export function touchDrive(gas: number, turn: number, power: number, deadzone: number): Drive {
+  return mix(analogAxis(gas, deadzone), analogAxis(turn, deadzone), power)
 }
 
 export function keyboardDrive(keys: ReadonlySet<string>, player: number, power: number): Drive {
@@ -51,13 +50,7 @@ export function keyboardDrive(keys: ReadonlySet<string>, player: number, power: 
 }
 
 export function padAxes(pad: Gamepad, deadzone: number, invert: boolean, map: Binding) {
-  function axis(index: number) {
-    const value = pad.axes[index] ?? 0
-    // Allow for sticks that stop slightly short of the nominal endpoint.
-    const magnitude = Math.abs(value)
-    const calibrated = magnitude > 0.8 ? 0.8 + (magnitude - 0.8) * (0.2 / 0.15) : magnitude
-    return Math.sign(value) * clamp((calibrated - deadzone) / (1 - deadzone), 0, 1)
-  }
+  const axis = (index: number) => analogAxis(pad.axes[index] ?? 0, deadzone)
   return [axis(map.gas) * (invert ? 1 : -1), axis(map.steer)] as const
 }
 

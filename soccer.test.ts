@@ -134,7 +134,7 @@ function soccerTurn(gas: number, steer: number, power: number, touch = false) {
   const start = robot.translation()
   let angle = 0
   for (let i = 0; i < 24; i++) {
-    game.tick([{ drive: touch ? touchDrive(gas, steer, power, true) : mix(gas, steer, power), kick: false }, rest, rest, rest])
+    game.tick([{ drive: touch ? touchDrive(gas, steer, power, 0.12) : mix(gas, steer, power), kick: false }, rest, rest, rest])
     angle -= robot.angvel().y * dt * steer
   }
   const end = robot.translation()
@@ -146,6 +146,6 @@ for (const power of [0.83, 1])
   for (const steer of [-1, 1]) {
     const pivot = soccerTurn(0, steer, power)
     assert.ok(pivot > 0.9)
-    if (power === 0.83) assert.ok(soccerTurn(1, steer, power, true) > pivot)
+    assert.equal(soccerTurn(1, steer, power, true), soccerTurn(1, steer, power))
     for (const gas of [-1, 1]) assert.ok(Math.abs(soccerTurn(gas, steer, power) - pivot) < 0.01)
   }

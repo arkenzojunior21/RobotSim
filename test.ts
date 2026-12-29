@@ -122,7 +122,7 @@ function turnResponse(
   const start = body.translation()
   let angle = 0
   for (let i = 0; i < 24; i++) {
-    sim.tick([touch ? touchDrive(gas, turn, power, true) : analog(-gas, turn, power), idle])
+    sim.tick([touch ? touchDrive(gas, turn, power, 0.12) : analog(-gas, turn, power), idle])
     angle -= body.angvel().y * stepTime * Math.sign(turn)
   }
   const end = body.translation()
@@ -141,8 +141,7 @@ for (const weight of classes)
       const arc = turnResponse(weight, 1, turn, power)
       if (power === 0.8) {
         const mobile = turnResponse(weight, 1, turn, power, true, 1, true)
-        console.log("HP", weight, mobile / arc)
-        assert.ok(mobile > arc && mobile < arc * 1.3)
+        assert.equal(mobile, arc)
       }
       console.log(
         weight,
