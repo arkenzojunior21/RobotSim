@@ -7,9 +7,9 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { RotateCcw, Rotate3D, Plus, Minus, Play, Pause } from "lucide-react"
 import {soccerModel} from "./soccerModel"
 import { robotModel } from "./robot"
-import { type MotorProfile, robots } from "./config"
+import { type MotorProfile, robots, modelName } from "./config"
 
-export function Garage({ profile, exhibit = false, football=false }: {football?:boolean; profile: MotorProfile; exhibit?: boolean }) {
+export function Garage({ profile, exhibit = false, football=false, player }: {player?:number;football?:boolean; profile: MotorProfile; exhibit?: boolean }) {
   const [spinning, setSpin] = useState(false)
   const spin = useRef(false)
   const zoom = useRef((factor: number) => {})
@@ -18,7 +18,10 @@ export function Garage({ profile, exhibit = false, football=false }: {football?:
     spin.current = value
     setSpin(value)
   }
-  const [variant, setVariant] = useState(0)
+  const [choice, setVariant] = useState(0)
+  const variant=player??choice
+  const update=useRef<(p:MotorProfile)=>void>(()=>{})
+  useEffect(()=>update.current(profile),[profile])
   const kilo = !football && profile.weight === "1 kg"
   const ref = useRef<HTMLDivElement>(null)
   const reset = useRef(() => {})
@@ -50,6 +53,21 @@ export function Garage({ profile, exhibit = false, football=false }: {football?:
     room.dispose()
     generator.dispose()
     const size = football?0.2:robot.length
+    let body:T.Group
+    function release(object:T.Object3D){
+      const materials = new Set<T.Material>()
+      object.traverse(o=>{
+        if(o instanceof T.InstancedMesh)o.dispose()
+        if(o instanceof T.Mesh){
+          o.geometry.dispose()
+          for(const m of [o.material].flat())materials.add(m)
+        }
+      })
+      materials.forEach(m=>{
+        for(const texture of Object.values(m))if(texture instanceof T.Texture)texture.dispose()
+        m.dispose()
+      })
+    }
     if(football){
       const {root,marker}=soccerModel(0,read<boolean[]>("soccer-model",[])?.[0]===true)
       marker.visible=false
@@ -58,7 +76,15 @@ export function Garage({ profile, exhibit = false, football=false }: {football?:
       ball.position.set(-0.042,0.0325,-0.128)
       ball.castShadow=true
       scene.add(root,ball)
-    }else scene.add(robotModel(profile,kilo?variant:0).group)
+    }else {
+      const replace=(p:MotorProfile)=>{
+        if(body){scene.remove(body);release(body)}
+        body=robotModel(p,player??(kilo?variant:0)).group
+        scene.add(body)
+      }
+      replace(profile)
+      update.current=p=>{replace(p);draw()}
+    }
     const key = new T.DirectionalLight(0xfffaf3, 3.1)
     key.position.set(-size * 1.7, size * 3, -size * 2)
     key.castShadow = true
@@ -112,7 +138,7 @@ export function Garage({ profile, exhibit = false, football=false }: {football?:
       cam.position
         .copy(orbit.target)
         .add(
-          (exhibit
+          (player!==undefined ? new T.Vector3(-1,.32,-.65) : exhibit
             ? new T.Vector3(-0.87, 0.52, -1)
             : kilo || profile.weight === "500 g"
               ? new T.Vector3(-0.76, 0.81, -1)
@@ -165,33 +191,28 @@ export function Garage({ profile, exhibit = false, football=false }: {football?:
       resize.disconnect()
       window.removeEventListener("rs-redraw",draw)
       orbit.dispose()
-      const materials = new Set<T.Material>()
-      scene.traverse((o) => {
-        if (o instanceof T.InstancedMesh) o.dispose()
-        if (o instanceof T.Mesh) {
-          o.geometry.dispose()
-          materials.add(o.material)
-        }
-      })
-      materials.forEach((m) => {
-        if (m instanceof T.MeshStandardMaterial) m.map?.dispose()
-        m.dispose()
-      })
+      update.current=()=>{}
+      release(scene)
       key.shadow.dispose()
       studio.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()
     }
-  }, [profile, robot, variant, kilo, exhibit,football])
+  }, [player, robot, variant, kilo, exhibit,football])
   if (failed)
     return (
       <img
         className="fallback-robot"
-        alt={robot.name}
+        alt={modelName(profile)}
         src={"./robot-" + (kilo ? 1 : robot.axles === 2 ? 2 : 0) + ".png"}
       />
     )
+  if (player!==undefined) return <div className="blade-view">
+    <div ref={ref} className="turntable" aria-label={"Pratinjau "+modelName(profile)} />
+    <button type="button" aria-label="Sudut awal pratinjau" onClick={()=>reset.current()}><RotateCcw/></button>
+    <span>{modelName(profile)} · Seret untuk memutar</span>
+  </div>
   if (exhibit)
     return (
       <div className="showroom">

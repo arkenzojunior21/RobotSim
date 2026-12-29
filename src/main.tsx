@@ -1,3 +1,4 @@
+import { BladeControl, ShellPicker } from "./BladeControl"
 import { muted, setMuted } from "./matchAudio"
 import { Dashboard } from "./Dashboard"
 import { lazy, Suspense } from "react"
@@ -63,6 +64,9 @@ import {
   modesHelp,
   players,
   profileFields,
+  modelName,
+  shells,
+  type Shell,
   robots,
   surfaces,
   type MotorProfile,
@@ -199,12 +203,23 @@ function App() {
     diameters.includes(lastSetup.diameter) &&
     Object.hasOwn(surfaces, lastSetup.surface) &&
     (!lastSetup.bot || lastSetup.bot === "Practice" || levels.includes(lastSetup.bot))
-  const [setup, setSetup] = useState<Setup>({
+  function preset(w: MotorProfile["weight"], i: number) {
+    const p = defaultProfile(w)
+    const shell = read<Shell>("shell" + i, "baja")
+    if (w === "3 kg" && typeof shell === "string" && Object.hasOwn(shells, shell)) p.shell = shell
+    return p
+  }
+  const [setup, setSetup] = useState<Setup>(() => ({
     bot: matchMedia("(pointer: coarse)").matches ? "Easy" : undefined,
     diameter: 150,
     surface: "melamine",
-    profiles: [defaultProfile("3 kg"), defaultProfile("3 kg")],
-  })
+    profiles: [preset("3 kg", 0), preset("3 kg", 1)],
+  }))
+  useEffect(() => {
+    setup.profiles.forEach((p, i) => {
+      if (p.weight === "3 kg") save("shell" + i, p.shell ?? "baja")
+    })
+  }, [setup.profiles])
   useEffect(() => {
     if (!routeHash.startsWith("#robot=")) return
     try {
@@ -213,7 +228,14 @@ function App() {
       if (!validMotor(p) || !p.name.trim()) throw Error()
       const clean = defaultProfile(p.weight)
       for (const f of profileFields) clean[f.key] = p[f.key]
-      edit({ ...clean, id: crypto.randomUUID(), name: p.name, paint: p.paint, tireColor: p.tireColor })
+      edit({
+        ...clean,
+        id: crypto.randomUUID(),
+        name: p.name,
+        paint: p.paint,
+        tireColor: p.tireColor,
+        shell: p.shell,
+      })
       show("tune")
     } catch {
       window.alert("Tautan robot tidak valid.")
@@ -243,6 +265,9 @@ function App() {
   const [ping, report] = useState<number>()
   const room = session?.room
   const match = session?.setup ?? setup
+  // Keep the arena still while the separate model viewer previews edits.
+  const lastMounted = useRef(match)
+  const sceneSetup = modal === "pad" && !room ? lastMounted.current : match
   const practice = match.bot === "Practice"
   const touchscreen = matchMedia("(pointer: coarse)").matches
   function fromHome(w: typeof inspect, train: boolean) {
@@ -250,7 +275,7 @@ function App() {
     setSetup({
       ...setup,
       bot: train ? "Practice" : practice ? (touchscreen ? "Easy" : undefined) : setup.bot,
-      profiles: [player.weight === w ? player : defaultProfile(w), opponent],
+      profiles: [player.weight === w ? player : preset(w, 0), opponent],
     })
     enter()
   }
@@ -341,9 +366,10 @@ function App() {
     publish(initialStatus())
     if (home || soccer) return
     try {
+      lastMounted.current = sceneSetup
       engine.current = mount(
         host.current!,
-        match,
+        sceneSetup,
         current,
         touch.current,
         publish,
@@ -358,10 +384,10 @@ function App() {
     } catch {
       setError(true)
     }
-  }, [match, home, room, soccer])
+  }, [sceneSetup, home, room, soccer])
   useEffect(() => {
     engine.current?.view(top, locked, camera === "free")
-  }, [camera, top, locked, match, home])
+  }, [camera, top, locked, sceneSetup, home])
   const names = soccer
     ? ["Pemain 1", "Pemain 2"]
     : room
@@ -370,18 +396,20 @@ function App() {
         : ["P1", "Kamu · P2"]
       : ["Pemain 1", practice ? "Bot diam" : setup.bot ? "Bot" : "Pemain 2"]
   const weight = draft?.weight ?? setup.profiles[padEditor].weight
-  const robot = robots[weight]
   const { phase, score, time, winner, reason, rounds } = status
   const playing = phase === "countdown" || phase === "running"
   const result = phase === "round" || phase === "finished"
   const final = score.includes(2)
   const changeProfile = (i: number, p: MotorProfile, shared = false) => {
+    const assigned = (slot: number) => {
+      const current = setup.profiles[slot]
+      if (slot === i) return p
+      if (!shared || current.id !== p.id) return current
+      return { ...p, shell: current.shell, bladeAngle: current.bladeAngle }
+    }
     setSetup({
       ...setup,
-      profiles: [
-        i === 0 || (shared && setup.profiles[0].id === p.id) ? p : setup.profiles[0],
-        i === 1 || (shared && setup.profiles[1].id === p.id) ? p : setup.profiles[1],
-      ],
+      profiles: [assigned(0), assigned(1)],
     })
   }
   const close = () => {
@@ -901,12 +929,19 @@ function App() {
                   {setup.profiles.map((p, i) => (
                     <div key={i}>
                       <label>
-                        <img src={"./robot-" + classes.indexOf(p.weight) + ".png"} alt="" />
-                        <span>{names[i]}</span>
+                        <img
+                          src={
+                            "./robot-" +
+                            (p.shell && p.shell !== "baja" ? p.shell : classes.indexOf(p.weight)) +
+                            ".png"
+                          }
+                          alt=""
+                        />
+                        <span title={modelName(p)}>{names[i]}</span>
                         <select
                           aria-label={"Kelas " + names[i]}
                           value={p.weight}
-                          onChange={(e) => changeProfile(i, defaultProfile(e.target.value as typeof weight))}
+                          onChange={(e) => changeProfile(i, preset(e.target.value as typeof weight, i))}
                         >
                           {classes.map((w) => (
                             <option key={w}>{w}</option>
@@ -1146,13 +1181,13 @@ function App() {
                     changeProfile(
                       padEditor,
                       e.target.value === "reference"
-                        ? referenceProfile(weight)
-                        : (profiles.find((m) => m.id === e.target.value) ?? defaultProfile(weight)),
+                        ? { ...referenceProfile(weight), shell: motor.shell }
+                        : (profiles.find((m) => m.id === e.target.value) ?? preset(weight, padEditor)),
                     )
                   }
                 >
                   <option value="default">Torsi tinggi · {defaultProfile(weight).torque} kgf·cm</option>
-                  <option value="reference">Acuan · {robot.torque} kgf·cm</option>
+                  <option value="reference">Acuan · {robots[weight].torque} kgf·cm</option>
                   {profiles
                     .filter((m) => m.weight === weight)
                     .map((m) => (
@@ -1173,20 +1208,12 @@ function App() {
                 </button>
               </div>
 
-              <label className="blade-setting">
-                Sudut blade terhadap arena
-                <select
-                  aria-label={"Sudut blade " + names[padEditor]}
-                  value={motor.bladeAngle}
-                  onChange={(e) => changeProfile(padEditor, { ...motor, bladeAngle: Number(e.target.value) })}
-                >
-                  {Array.from({ length: 13 }, (_, i) => (
-                    <option key={i} value={i + 2}>
-                      {i + 2}°{i === 5 ? " · Bawaan" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <BladeControl
+                profile={motor}
+                player={padEditor}
+                name={names[padEditor]}
+                change={(p) => changeProfile(padEditor, p)}
+              />
               <p>Berlaku untuk {names[padEditor]}. Buka pengaturan motor untuk menyimpan sudut ke profil.</p>
             </>
           )}
@@ -1317,7 +1344,7 @@ function App() {
         </Modal>
       )}
       {modal === "garage" && (
-        <Modal title={robots[inspect].name + " · " + inspect} close={close}>
+        <Modal title={modelName(preview) + " · " + inspect} close={close}>
           <div className="tabs">
             {classes.map((c) => (
               <button key={c} aria-pressed={inspect === c} onClick={() => setInspect(c)}>
@@ -1325,6 +1352,7 @@ function App() {
               </button>
             ))}
           </div>
+          <ShellPicker profile={preview} change={setPreview} />
           <Garage profile={preview} />
           <section className="garage-motor">
             <Engineering key={JSON.stringify(preview)} p={preview} />
@@ -1356,7 +1384,10 @@ function App() {
               {names.map((name, i) => {
                 const p = setup.profiles[i]
                 const selected =
-                  p.weight === inspect && p.id === preview.id && p.bladeAngle === preview.bladeAngle
+                  p.weight === inspect &&
+                  p.id === preview.id &&
+                  p.bladeAngle === preview.bladeAngle &&
+                  modelName(p) === modelName(preview)
                 return (
                   <button key={name} onClick={() => changeProfile(i, preview)} aria-pressed={selected}>
                     {selected ? "Aktif · " : "Pakai · "}
@@ -1476,6 +1507,7 @@ function App() {
             if (modal === "tune") show("garage")
           }}
         >
+          <ShellPicker profile={draft} change={edit} />
           <Preview profile={draft} />
           <form
             onSubmit={(e) => {
@@ -1507,7 +1539,7 @@ function App() {
             }}
           >
             <p>
-              {robot.name} {weight} ·{" "}
+              {modelName(draft)} {weight} ·{" "}
               <span>Parameter simulasi · {weight === "3 kg" ? "motor estimasi" : "profil acuan"}</span>
             </p>
             <label>

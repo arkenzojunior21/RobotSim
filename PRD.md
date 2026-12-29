@@ -31,7 +31,7 @@ Satu ronde berlangsung hingga 60 detik. Robot mendapat poin ketika lawannya meny
 |---|---|---|---|
 | 500 g | RS Kila | 10 × 9,7 × 5 cm | Ring Karsa · 77 cm · HPL hitam |
 | 1 kg | RS Gada | 14,8 × 15 × 7,5 cm | Ring Loka · 120 cm · akrilik |
-| 3 kg | RS Baja | Tapak 18 × 18 cm | Ring Nusa · 150 cm · melamin kayu |
+| 3 kg | RS Baja, RS Saga, RS Arang, RS Nila | Tapak 18 × 18 cm | Ring Nusa · 150 cm · melamin kayu |
 
 Satuan dimensi acuan diasumsikan sentimeter berdasarkan kartu produk. Tinggi RS Baja dan geometri roda tiap model adalah estimasi sampai ada hasil ukur. Model 3 kg memakai bentuk bodi RS Baja dengan kedua tiang pegangan belakang sesuai foto terbaru. Roda kiri dan kanan adalah objek bergerak yang putarannya mengikuti simulasi.
 
@@ -144,12 +144,20 @@ Versi pertama berjalan secara lokal di browser dengan TypeScript, React, Vite, T
 ## Pengalaman bermain
 
 1. **Perangkat dan pengenalan.** Panduan tiga langkah per game. Kendali menyimpan mode, zona mati, inversi dan respons maju-serong serta putar per pemain. Ukuran, jarak dan opasitas stik, volume dan kualitas grafis berlaku pada perangkat. Batas render 30/60 FPS terpisah dari langkah fisika 120 Hz. Rapier dimuat saat arena dibutuhkan.
-2. **Robot dan bot.** Gaya Sumo meliputi Adaptif, Agresif, Bertahan, Serang sisi dan Balas serang. Bot pendamping Soccer memperkirakan titik bola melintasi area gawang. Simulasi Sumo mempertahankan massa kelas, membagi ulang massa pelat dan bodi serta mengalikan torsi dan kecepatan bebas dengan rasio tegangan tetap. Ini perkiraan untuk eksperimen, belum mencakup siklus pengosongan baterai.
+2. **Robot dan bot.** Gaya Sumo meliputi Adaptif, Agresif, Bertahan, Serang sisi dan Balas serang. Bot pendamping Soccer memperkirakan titik bola melintasi area gawang. Simulasi Sumo mempertahankan massa kelas, membagi ulang massa pelat dan bodi serta mengalikan torsi dan kecepatan bebas dengan rasio tegangan. Penurunan tegangan selama ronde merupakan pendekatan sederhana untuk eksperimen.
 3. **Garasi.** Cat bodi dan ban, pratinjau, duplikat, tautan konfigurasi dan perbandingan dua profil. Uji melamin 150 cm selama maksimal 1,5 detik memakai mesin fisika yang sama dengan pertandingan. Lawan standar sekelas dalam kondisi netral. Simpan salinan untuk menerima konfigurasi dari tautan.
 4. **Pemain.** Tanpa login, data tetap lokal. Profil dan respons kendali dapat dicadangkan secara manual menggunakan Supabase Auth. Profil motor memakai tabel privat lama. Tidak ada perubahan skema. Riwayat dan statistik untuk perangkat ini.
 5. **Online.** Bawaan privat. Kode sembilan karakter, undangan, lobi publik opsional melalui Supabase Presence, pilihan tim tamu Soccer, penonton peta atas maksimum empat per room. Host tetap otoritatif. Kirim perubahan input segera, ulangi input konstan tiap 80 ms saat aktif, batasi antrean frame dan hentikan gerak tamu jika paket tidak diterima selama 350 ms. Upaya menyambung kembali berlaku pada tab yang masih hidup. Tidak ada migrasi host. Ping adalah RTT pesan aplikasi, bukan waktu dari input ke layar. Tidak ada jaminan batas ping atau ketersediaan layanan pihak ketiga.
-6. **Evaluasi.** Tayangan ulang skematis dari atas, hingga 200 sampel terbaru sekitar 20 Hz, laju 0,25× sampai 1×. Rekaman sementara hilang ketika sesi diganti. Statistik jarak dan puncak kecepatan teramati dari posisi layar simulasi, dapat dipengaruhi jeda koneksi. Riwayat menyimpan 100 hasil lokal terakhir dan menampilkan 20 terbaru. P1 sebagai acuan lokal. Untuk Sumo, jarak dan puncak akhir adalah akumulasi pertandingan, sedangkan replay berasal dari ronde terakhir.
-7. **Piala.** Bagan empat peserta di satu perangkat. Penyelenggara mengesahkan pertandingan lokal terakhir untuk dua semifinal lalu final. Belum ada peringkat lintas akun yang diverifikasi server.
+6. **Evaluasi.** Tayangan ulang radar dan orbit 3D, hingga 4.000 sampel terbaru sekitar 20 Hz, laju 0,25× sampai 1×. Rekaman sementara hilang ketika sesi diganti. Statistik jarak dan puncak kecepatan teramati dari posisi layar simulasi, dapat dipengaruhi jeda koneksi. Riwayat menyimpan 100 hasil lokal terakhir dan menampilkan 20 terbaru. P1 sebagai acuan lokal. Untuk Sumo, jarak dan puncak akhir adalah akumulasi pertandingan, sedangkan replay berasal dari ronde terakhir.
+7. **Piala.** Bagan empat peserta lokal atau online. Untuk piala online, penyelenggara menonton room tiap pasangan lalu mengesahkan hasilnya. Penyelenggara mengesahkan pertandingan lokal terakhir untuk dua semifinal lalu final. Belum ada peringkat lintas akun yang diverifikasi server.
+
+## Pilihan model dan kendali
+
+- Di Sumo, tiap pemain atau bot memilih bodi 3 kg sendiri. Profil lama memakai RS Baja. RS Saga memakai panel perunggu berlubang, RS Arang memakai panel baja gelap, dan RS Nila memakai penutup biru rendah. Keempat bodi berbagi massa, penggerak dan bidang kontak kelas 3 kg. Model visual tidak memberi bonus traksi atau torsi.
+- Di Kendali & motor, geser sudut pelat atau gunakan panah keyboard per 1°. Pratinjau menggunakan model, sisi pemain dan geometri pelat yang sama dengan pertandingan. Perubahan sudut bersifat sementara hingga disimpan ke profil. Model ikut dalam profil, undangan konfigurasi, data pertandingan online dan tayangan ulang. Tulisan pada pelat robot berbunyi ROBOT SIM.
+- Di Soccer, RS Arus memakai dua roda dengan rangka terbuka. RS Laju memakai empat roda dan penyangga berbentuk T. Pilihan model terpisah dari tim. Catatan jarak, kontak dan penyelamatan adalah estimasi dari simulasi.
+- Pencarian lawan bersifat opsional. Jitter dan respons terlambat dihitung dari pesan uji. Prediksi gerak tamu dibatasi 45 ms. Hasil fisika dan skor tetap berasal dari host.
+- Sinkronisasi otomatis profil motor bersifat opsional. Riwayat tetap pada perangkat. Mode offline hanya menyimpan aset publik aplikasi dan tidak menyediakan layanan akun atau pertandingan jaringan.
 
 ## Operasi
 

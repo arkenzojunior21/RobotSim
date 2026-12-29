@@ -1,3 +1,4 @@
+import { badge } from "./badge"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 export const teams = ["#285bff", "#9945ed"]
@@ -144,6 +145,7 @@ export function soccerModel(i: number, compact = false) {
   root.traverse((m) => {
     if (m instanceof T.Mesh) m.castShadow = true
   })
+  badge(root, 0.083, 0.0669, 0.073, 0, 0, true)
   return { root, wheels, marker }
 }
 
@@ -253,5 +255,6 @@ function compactModel(i: number) {
   root.traverse((m) => {
     if (m instanceof T.Mesh) m.castShadow = true
   })
+  badge(root, 0.083, 0.0669, 0.073, 0, 0, true)
   return { root, wheels, marker }
 }

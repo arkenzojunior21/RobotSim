@@ -1,3 +1,5 @@
+import { wedge as heavyWedge } from "./shells"
+import { badge } from "./badge"
 import { kiloBody } from "./kilo"
 import { baja } from "./baja"
 import * as T from "three"
@@ -8,7 +10,7 @@ import { layout } from "./simulation"
 import { paint } from "./venue"
 
 export function robotModel(profile: MotorProfile, index: number) {
-  if (profile.weight === "3 kg") return baja(profile, index)
+  if (profile.weight === "3 kg") return profile.shell && profile.shell !== "baja" ? heavyWedge(profile,index) : baja(profile, index)
   const group = new T.Group()
   const { width: w, length: l, height: h, radius: r, tire, axleX, wheelZ } = layout(profile)
 
@@ -104,6 +106,7 @@ export function robotModel(profile: MotorProfile, index: number) {
   panel.lineTo(half, ramp)
   panel.lineTo(-half, ramp)
   panel.closePath()
+  badge(group, 0.036, 0, (foldY+top)*.5+.001, (fold+joint)*.5-.0015, Math.atan2(joint-fold,top-foldY))
   plate(panel, fold, foldY, Math.atan2(joint - fold, top - foldY), alloy)
   const rampReturn = h * 0.83 - top
   const flange = new T.Shape()

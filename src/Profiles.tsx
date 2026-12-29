@@ -39,6 +39,7 @@ function clean(source: MotorProfile): MotorProfile {
     battery,
     paint,
     tireColor,
+    shell,
   } = p
   return {
     id,
@@ -56,6 +57,7 @@ function clean(source: MotorProfile): MotorProfile {
     battery,
     paint,
     tireColor,
+    shell,
   }
 }
 
@@ -124,6 +126,7 @@ export function Profiles({
           existing.weight === p.weight &&
           existing.paint === p.paint &&
           existing.tireColor === p.tireColor &&
+          existing.shell === p.shell &&
           profileFields.every((f) => existing[f.key] === p[f.key])
         )
           continue

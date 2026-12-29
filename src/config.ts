@@ -18,7 +18,13 @@ export const surfaces = {
 } as const
 export type Surface = keyof typeof surfaces
 
+export const shells = { baja:"RS Baja", saga:"RS Saga", arang:"RS Arang", nila:"RS Nila" } as const
+export type Shell = keyof typeof shells
+export function modelName(p: MotorProfile) {
+  return p.weight==="3 kg" ? shells[p.shell??"baja"] : robots[p.weight].name
+}
 export interface MotorProfile {
+  shell?:Shell
   id: string
   name: string
   weight: WeightClass
@@ -89,5 +95,5 @@ export function withBladeAngle(p: MotorProfile): MotorProfile {
 }
 
 export function validColors(p:MotorProfile){
- return [p.paint,p.tireColor].every(v=>v===undefined||(typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)))
+ return (p.shell===undefined || (p.weight==="3 kg" && typeof p.shell==="string" && Object.hasOwn(shells,p.shell))) && [p.paint,p.tireColor].every(v=>v===undefined||(typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)))
 }

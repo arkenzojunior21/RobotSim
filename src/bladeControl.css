@@ -1,0 +1,84 @@
+dialog .shell-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 12px 0;
+}
+dialog .shell-picker button[type="button"] {
+  padding: 5px 1px;
+  justify-content: center;
+  min-width: 0;
+  font-size: clamp(11px, 3vw, 14px);
+  background: #eef1fa;
+  color: #1d2e52;
+  border: 1px solid #bcc9e5;
+}
+dialog .shell-picker button[type="button"][aria-pressed="true"] {
+  color: white;
+  background: #2847cc;
+  border-color: #7499ff;
+}
+dialog .blade-view {
+  position: relative;
+  height: clamp(168px, 26vh, 260px);
+  background: radial-gradient(ellipse at 50% 65%, #536581, #141e37);
+  margin: 12px 0;
+  overflow: hidden;
+}
+dialog .blade-view .turntable {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+dialog .blade-view button[type="button"] {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: white;
+  background: #1d2946;
+  border: 1px solid #8299bd;
+  padding: 8px;
+}
+.blade-view span {
+  position: absolute;
+  bottom: 6px;
+  left: 10px;
+  color: white;
+  font-size: 11px;
+  pointer-events: none;
+}
+dialog .blade-live label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.blade-live output {
+  font-size: 20px;
+  font-weight: 750;
+  color: #2847cc;
+}
+dialog .blade-live input[type="range"] {
+  grid-column: 1/-1;
+  width: 100%;
+  margin: 0;
+  accent-color: #2847cc;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+}
+.blade-live > div:last-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+dialog .blade-live > div:last-child button[type="button"] {
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  color: #2847cc;
+  font-size: 12px;
+  min-height: 28px;
+}

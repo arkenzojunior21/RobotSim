@@ -1,3 +1,4 @@
+import { badge } from "./badge"
 import { bladeOutline } from "./blade"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
@@ -77,6 +78,7 @@ export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: 
   face(tipY, tip, foldY, fold)
   face(foldY, fold, top, joint, black)
   face(top, joint, 75, joint)
+  badge(root, 66, 0, 61, joint-.65)
   box(0, 10, 22, 94, 7, 100, inner, 1)
   box(0, 32, 69, 94, 52, 5, skin, 2)
   box(0, 50, 59, 93, 12, 16, inner, 1)

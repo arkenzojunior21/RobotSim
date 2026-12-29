@@ -38,6 +38,17 @@ try {
     await button("Buka Sumo").waitFor()
     await button("Buka Sumo").click()
     await button("Latihan bot diam").click()
+    if (width === 1366) {
+      await button("Kendali").click()
+      await button("RS Saga").click()
+      const slider = page.locator(".blade-live input")
+      const canvas = await page.locator(".blade-view canvas").elementHandle()
+      await slider.press("End")
+      assert.equal(await slider.inputValue(), "14")
+      assert.ok(await canvas.evaluate(node => node.isConnected))
+      await page.keyboard.press("Escape")
+      await page.locator('.match-picks img[src$="robot-saga.png"]').waitFor()
+    }
     await button("Mulai latihan").click()
     await page.locator(".count").waitFor()
     await page.locator(".count").waitFor({ state: "hidden" })

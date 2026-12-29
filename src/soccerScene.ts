@@ -240,6 +240,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
       old.root.traverse((obj) => {
         if (obj instanceof T.Mesh) {
           obj.geometry.dispose()
+          obj.material.map?.dispose()
           obj.material.dispose()
         }
       })

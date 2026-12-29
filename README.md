@@ -66,3 +66,9 @@ Profil awal Torsi tinggi menggunakan 4, 30 dan 15 kgf·cm per motor untuk kelas 
 Di Garasi, pilih kelas 1 kg lalu P1 atau P2 untuk melihat kedua bodi. P1 memakai model putih terbuka, sedangkan P2 dan bot memakai model hitam bertali. Tali hanya detail visual. Keduanya berbagi dimensi fisika dan dua roda penggerak. Susunan elektronik dan lipatan pelat diperkirakan dari [foto putih](references/1kg-putih.png) dan [foto hitam](references/1kg-hitam.png).
 
 Saat gas dilepas, efek pengereman mereda seiring turunnya daya motor. Saat berbelok, simulasi menyisihkan sebagian traksi ban untuk menahan gerakan menyamping. Jalankan `npm test` untuk mengukur jarak luncur dan selip lateral di poros pertama dalam milimeter selama 0,5 detik setelah melaju 0,3 detik pada daya 80% di arena 150 cm. Angka ini hasil simulasi.
+
+## Memilih robot dan mencoba setelan
+
+Pilih **Sumo → Kendali → Pemain 1 atau Pemain 2**. Untuk kelas 3 kg, pilih RS Baja, Saga, Arang atau Nila. Geser sudut blade dari 2° hingga 14° sambil memutar model untuk memeriksa ujung pelat. Gunakan **Atur motor** untuk menyimpan sudut bersama profil. Di Garasi, buka bagian teknik untuk membandingkan akselerasi dan pengereman. Di Soccer, pilih RS Arus atau RS Laju lewat **Model robot**.
+
+Gunakan **Simpan offline** saat terhubung untuk menyiapkan permainan lokal. Setelah pembaruan, buka ulang aplikasi saat online untuk memuat versi terbaru. Pencarian lawan, ruang online, sinkronisasi akun dan Piala Online membutuhkan internet. Host harus tetap terhubung sampai pertandingan selesai.

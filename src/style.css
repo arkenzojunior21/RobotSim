@@ -1470,15 +1470,6 @@ dialog .studio button:not(.primary) {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-dialog .blade-setting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 16px;
-  font-weight: 600;
-}
-dialog .blade-setting select { width: 140px; flex-shrink: 0 }
 .match-picks > div {
   border: 1px solid var(--line);
   background: #fafbff;

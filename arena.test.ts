@@ -76,3 +76,37 @@ const conflict = reconcile([local], [remote], first.base, () => "copy")
 assert.equal(conflict.merged.length, 2)
 assert.equal(conflict.uploads[0].id, "copy")
 assert.equal(reconcile(conflict.merged, conflict.merged, conflict.base, () => "dup").uploads.length, 0)
+
+import { robotModel } from "./src/robot"
+import { layout } from "./src/simulation"
+import { modelName } from "./src/config"
+const base = defaultProfile("3 kg")
+assert.equal(modelName(base), "RS Baja")
+assert.ok(!validMotor({ ...base, shell: "constructor" as any }))
+assert.ok(!validMotor({ ...legacy, shell: "nila" }))
+for (const shell of ["saga", "arang", "nila"] as const) {
+  for (const bladeAngle of [2, 7, 14]) {
+    const p = { ...base, shell, bladeAngle }
+    assert.ok(validMotor(p))
+    const model = robotModel(p, 1)
+    assert.deepEqual(
+      model.wheels.map((side) => side.length),
+      [2, 2],
+    )
+    const bounds = new Box3().setFromObject(model.group, true)
+    assert.ok(bounds.min.y >= -1e-6 && bounds.max.x <= 0.0901 && bounds.max.z <= 0.0901)
+    const points: Vector3[] = []
+    model.group.traverse((o) => {
+      if ("geometry" in o) {
+        const pos = (o as import("three").Mesh).geometry.attributes.position
+        for (let i = 0; i < pos.count; i++)
+          points.push(new Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld))
+      }
+    })
+    for (const [z, y] of layout(p).blade.slice(2))
+      assert.ok(
+        points.some((v) => Math.abs(v.z - z) < 1e-6 && Math.abs(v.y - y) < 1e-6),
+        shell,
+      )
+  }
+}
