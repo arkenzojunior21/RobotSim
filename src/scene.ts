@@ -105,7 +105,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   floor.position.y = -height - 0.001
   floor.receiveShadow = true
   scene.add(floor)
-  const signals = venue(scene, radius, height)
+  const {signals, faceCamera} = venue(scene, radius, height)
   const pmrem = new T.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
   const studio = pmrem.fromScene(room, 0.035)
@@ -147,7 +147,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   controls.rotateSpeed = 0.65
   let fit = 1
   const restoreCamera = () => {
-    camera.position.set(radius * 1.05, radius * 1.36, radius * 2.22).multiplyScalar(fit)
+    camera.position.set(radius * 1.05, radius * 1.36, radius * 2.22).multiplyScalar(fit * 1.13)
     controls.target.set(0, 0, 0)
     controls.update()
   }
@@ -163,7 +163,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       width,
       height,
       width > 900 ? -width * 0.035 : 0,
-      height * (width > 900 ? 0.097 : 0.04),
+      height * 0.04,
       width,
       height,
     )
@@ -237,6 +237,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       previousView = topView
       if (controls.enabled) controls.update()
       const view = topView ? overhead : roaming ? free.camera : camera
+      faceCamera(view)
       renderer.render(scene, view)
       labels.forEach((position) => position(view))
     },
@@ -259,7 +260,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       materials.forEach((material) => material.dispose())
       studio.dispose()
       materials.forEach((m) => {
-        if (m instanceof T.MeshStandardMaterial) m.map?.dispose()
+        if (m instanceof T.MeshStandardMaterial || m instanceof T.MeshBasicMaterial) m.map?.dispose()
       })
       light.shadow.dispose()
       renderer.dispose()

@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { paint } from "./venue"
 
 // Millimetres, with the blade facing -Z. Both shells fit the same drivetrain.
-export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: number) {
+export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: number, angle: number) {
   const root = new T.Group()
   parent.add(root)
   root.scale.setScalar(0.001)
@@ -70,7 +70,7 @@ export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: 
       }
     panel(plate, 1.7, 0, y, z).rotation.x = Math.atan2(endZ - z, endY - y)
   }
-  const [, , [joint, top], [fold, foldY], [tip, tipY]] = bladeOutline("1 kg").map(([z, y]) => [
+  const [, , [joint, top], [fold, foldY], [tip, tipY]] = bladeOutline("1 kg", angle).map(([z, y]) => [
     z * 1000,
     y * 1000,
   ])

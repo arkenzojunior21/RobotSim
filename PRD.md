@@ -82,6 +82,30 @@ Simulasi menggunakan satuan SI dan langkah waktu tetap. Perkiraan gaya penggerak
 - Kamera 3D dapat dikunci dan dibuka selama duel. Tampak atas stabil. Roda berputar sesuai gerak masing-masing sisi.
 - Build produksi lulus. Uji browser mencakup duel keyboard, kedua mode pertandingan, setelan motor, dan kamera. Status uji DualShock 3 dan DualShock 4 pada perangkat fisik dicatat terpisah.
 
+## Revisi simulator dan pengalaman turnamen
+
+### Sudut blade dan profil
+
+- Sebelum laga, tiap pemain dapat mengatur pelat depan dari 2° sampai 14° terhadap lantai arena. Sudut awal 7° mendekati kemiringan referensi. Pengaturan di Kendali berlaku untuk robot yang dipilih, termasuk bot.
+- Sudut dapat disimpan melalui editor profil, dimuat kembali, dicadangkan dan dipakai saat duel online. Profil lama memakai sudut awal. Garasi dan arena menampilkan bentuk blade sesuai profil.
+- Ujung, lipatan dan lereng blade memakai dimensi kelas yang sama untuk model visual dan bidang tumbukan. Tinggi ujung, orientasi relatif, sudut kontak, massa, traksi dan tenaga motor menentukan apakah robot menyusup, terangkat atau tertahan.
+
+### Keadilan kontak
+
+- Perlakuan terhadap kedua robot harus simetris. Pertemuan lurus dua robot setara dengan kendali serentak harus mempertahankan keseimbangan. Perubahan gas, arah atau geometri dapat memecah keseimbangan.
+- Uji ketiga kelas di diameter bawaannya pada HPL, akrilik dan melamin dengan daya 70% sampai waktu habis. Balik posisi, tukar urutan objek fisika dan uji juga tumbukan miring, sudut berbeda, serta lawan diam. Periksa gerak robot dan hasil ronde.
+
+### Lingkungan arena
+
+- Ring dan kedua robot tetap menjadi fokus. Tribun, meja petugas, lampu dan struktur acara mengisi sekeliling arena. Kamera Orbit, Free Roam dan Atas harus tetap dapat digunakan tanpa terhalang dekorasi di sisi dekat.
+- Papan skor 3D mengikuti skor, ronde, hitung mundur dan sisa waktu simulasi. Latihan bot diam memiliki penanda khusus tanpa skor atau batas waktu.
+
+### Navigasi dan gerak antarmuka
+
+- Menu dapat dilipat dan dibuka kembali dengan tombol, sentuhan atau keyboard. Status terbuka terbaca oleh pembaca layar. Di layar kecil, menu mengambil ruang sendiri di luar arena.
+- Panel persiapan menampilkan mode, diameter, permukaan dan hitung mundur dari simulasi. Panel menghilang saat laga berjalan dan tidak mengambil fokus atau menahan input.
+- Beranda, persiapan, panel, dialog, kontrol dan hasil ronde memakai transisi singkat. Hormati preferensi pengurangan gerak. Navigasi kembali, penutupan dialog dengan Escape dan perpindahan ronde tetap berfungsi.
+
 ## Cakupan rilis
 
 Versi pertama berjalan secara lokal di browser dengan TypeScript, React, Vite, Three.js, dan Rapier 3D. Duel melalui internet, akun pengguna, dan sinkronisasi setelan antarperangkat berada di luar versi pertama.

@@ -1458,6 +1458,15 @@ dialog .studio button:not(.primary) {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+dialog .blade-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  font-weight: 600;
+}
+dialog .blade-setting select { width: 140px; flex-shrink: 0 }
 .match-picks > div {
   border: 1px solid var(--line);
   background: #fafbff;
@@ -1517,4 +1526,75 @@ dialog .studio button:not(.primary) {
   .match-picks select {
     font-size: 13px;
   }
+}
+
+.nav #site-nav[hidden] { display: none }
+.nav .nav-trigger {
+  color: var(--blue);
+  padding: 0 12px;
+  height: 38px;
+  border: 1px solid var(--line);
+  margin-left: auto;
+  margin-right: 2vw;
+  font-size: 12px;
+}
+.nav .nav-trigger svg { display: block }
+.nav .nav-trigger[aria-expanded=true] { background: #e6ecff }
+.nav #site-nav { gap: clamp(4px, 1.6vw, 30px); margin-right: auto }
+.nav[data-expanded=false] .nav-trigger { margin-right: 12px }
+.count {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 20px;
+  left: 50%;
+  padding: 15px 20px;
+  color: white;
+  background: #0c1630f2;
+  border: 1px solid #93aaff6b;
+  border-left: 4px solid #90adff;
+  box-shadow: 0 12px 38px #0004;
+  font: 600 13px "Inter Variable", sans-serif;
+  z-index: 2;
+  white-space: nowrap;
+}
+.count small { color: #acc4ff; text-transform: uppercase; letter-spacing: .08em }
+.count strong { display: block; font: 700 22px var(--display); margin: 3px 0 }
+.count span { color: #cbd7ef; font-size: 12px }
+.count b {
+  font: 700 56px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  padding-left: 16px;
+  border-left: 1px solid #8099cd66;
+}
+@media (max-width: 760px) {
+  .nav { flex-wrap: wrap }
+  .nav[data-expanded=true] { height: calc(var(--nav) + 42px) }
+  .nav #site-nav {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: space-between;
+    border-top: 1px solid var(--line);
+    height: 42px;
+  }
+  .nav .nav-trigger { height: 34px }
+  .nav > button:last-child { height: 34px }
+  .nav h1 { font-size: 17px; letter-spacing: -1px }
+  .nav h1 img { width: 24px; margin-right: 6px }
+  .nav em { margin-left: 4px }
+  .nav[data-expanded=true] + .preparation { --nav: 98px }
+  .count { padding: 12px; gap: 12px }
+  .count strong { font-size: 19px }
+  .count b { font-size: 42px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: leave-page 120ms ease-in both }
+  ::view-transition-new(root) { animation: show-panel 175ms ease-out both }
+  .nav #site-nav, .preparation aside, .in-match .hud, .touch-controls { animation: show-panel 170ms ease-out }
+  .count b { animation: appear 180ms ease-out }
+  .count { animation: appear 200ms ease-out }
+  .verdict { animation: appear 190ms ease-out }
+  button:active:enabled { scale: .97 }
+  @keyframes show-panel { from { opacity: 0; translate: 0 6px } }
+  @keyframes leave-page { to { opacity: 0 } }
 }

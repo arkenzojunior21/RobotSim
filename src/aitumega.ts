@@ -1,4 +1,4 @@
-import { faceSlope, lipSlope } from "./blade"
+import { bladeOutline } from "./blade"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 import { players, type MotorProfile } from "./config"
@@ -80,12 +80,14 @@ export function aitumega(profile: MotorProfile, index: number) {
   }
   // A continuous rocker profile with a radiused rear heel and paired banks of through vents.
   const side = new T.Shape()
-  side.moveTo(-56, 6)
+  const [, , , [, fold], [, edge]] = bladeOutline("3 kg", profile.bladeAngle)
+  const hinge = fold * 1000
+  side.moveTo(-56, hinge)
   side.lineTo(-10, 65)
   side.lineTo(87, 65)
   side.lineTo(87, 25)
   side.quadraticCurveTo(87, 6, 68, 6)
-  side.lineTo(-56, 6)
+  side.lineTo(-56, hinge)
   for (const z of [7, 57]) {
     for (let i = 0; i < 3; i++) side.holes.push(slot(z + i * 6, 26 - i * 3.6, 39 - i * 12, 3.1, 0.81))
   }
@@ -112,8 +114,8 @@ export function aitumega(profile: MotorProfile, index: number) {
     for (const y of [64, 82]) mesh(boltHead, nickel, s * 80, y, 86.3).rotation.x = Math.PI / 2
   }
   // Folded leading shoe, inclined front and vertical return flange.
-  const incline = Math.atan(faceSlope),
-    depth = Math.hypot(59, 46)
+  const incline = Math.atan2(65 - hinge, 46),
+    depth = Math.hypot(65 - hinge, 46)
   const face = new T.Shape()
   face.moveTo(-88, 0)
   face.lineTo(88, 0)
@@ -137,7 +139,7 @@ export function aitumega(profile: MotorProfile, index: number) {
     face.holes.push(opening)
     box(
       x,
-      6 + 41.5 * Math.sin(incline) - 2.5,
+      hinge + 41.5 * Math.sin(incline) - 2.5,
       -56 + 41.5 * Math.cos(incline) + 2.7,
       29,
       2,
@@ -146,11 +148,12 @@ export function aitumega(profile: MotorProfile, index: number) {
       1,
     ).rotation.x = -incline
   }
-  mesh(sheet(face, 1.25), aluminium, 0, 6, -56).rotation.x = Math.PI / 2 - incline
-  box(0, 3.95, -73, 179, 1.1, 34.7, aluminium).rotation.x = -Math.atan(lipSlope)
+  mesh(sheet(face, 1.25), aluminium, 0, hinge, -56).rotation.x = Math.PI / 2 - incline
+  const rise = hinge - edge * 1000
+  box(0, hinge - rise / 2 - 0.55, -73, 179, 1.1, Math.hypot(34, rise), aluminium).rotation.x = -Math.atan2(rise, 34)
   box(0, 75, -10.4, 176, 21, 1.2, rim)
   for (const [y, z] of [
-    [6, -56],
+    [hinge, -56],
     [65, -10],
   ]) {
     mesh(new T.CylinderGeometry(0.95, 0.95, 176, 16), aluminium, 0, y, z).rotation.z = Math.PI / 2

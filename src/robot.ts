@@ -79,11 +79,11 @@ export function robotModel(profile: MotorProfile, index: number) {
     }
   }
   if (!mini) {
-    kiloBody(group, index === 1, r * 1000, wheelZ[0] * 1000)
+    kiloBody(group, index === 1, r * 1000, wheelZ[0] * 1000, profile.bladeAngle)
     return { group, wheels }
   }
 
-  const outline = bladeOutline("500 g")
+  const outline = bladeOutline("500 g", profile.bladeAngle)
   const [[, sole], [joint], [, top], [fold, foldY], [tip, tipY]] = outline
   const blade = new T.Shape(outline.map(([z, y]) => new T.Vector2(z, y)))
   const wedge = add(new T.ExtrudeGeometry(blade, { depth: w, bevelEnabled: false }), black, w / 2, 0, 0)

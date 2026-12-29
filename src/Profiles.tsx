@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { useState, useEffect, useRef } from "react"
-import { type MotorProfile, profileFields } from "./config"
+import { type MotorProfile, profileFields, withBladeAngle } from "./config"
 import { validMotor } from "./online"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -13,15 +13,16 @@ function cloud() {
   ))
 }
 export const returning = new URLSearchParams(location.search).has("code") && !!key
-function clean(p: MotorProfile): MotorProfile {
+function clean(source: MotorProfile): MotorProfile {
+  const p = withBladeAngle(source)
   if (
     !validMotor(p) ||
     !p.name.trim() ||
     !/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(p.id)
   )
     throw Error()
-  const { id, name, weight, rpm, torque, wheel, gearing, grip, response, power } = p
-  return { id, name, weight, rpm, torque, wheel, gearing, grip, response, power }
+  const { id, name, weight, rpm, torque, wheel, gearing, grip, response, power, bladeAngle } = p
+  return { id, name, weight, rpm, torque, wheel, gearing, grip, response, power, bladeAngle }
 }
 
 export function Profiles({

@@ -29,6 +29,7 @@ export interface MotorProfile {
   grip: number
   response: number
   power: number
+  bladeAngle: number
 }
 
 export const robots = {
@@ -46,10 +47,11 @@ export function defaultProfile(weight: WeightClass): MotorProfile {
 
 export function referenceProfile(weight:WeightClass):MotorProfile {
   const robot = robots[weight]
-  return { id: "reference", name: "Acuan", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70 }
+  return { id: "reference", name: "Acuan", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70, bladeAngle: 7 }
 }
 
 export const profileFields = [
+  { key: "bladeAngle", label: "Sudut blade", unit: "°", min: 2, max: 14, step: 1 },
   { key: "rpm", label: "RPM tanpa beban", unit: "rpm", min: 50, max: 3000, step: 1 },
   { key: "torque", label: "Torsi stall per motor", unit: "kgf·cm", min: .1, max: 100, step: .1 },
   { key: "wheel", label: "Diameter roda", unit: "mm", min: 12, max: 70, step: 1 },
@@ -63,7 +65,7 @@ export function loadProfiles(): MotorProfile[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem("sumo-sim-motors") ?? "[]")
     if (!Array.isArray(saved)) return []
-    return saved.filter((p): p is MotorProfile =>
+    return saved.map(withBladeAngle).filter((p): p is MotorProfile =>
       p && typeof p.id === "string" && typeof p.name === "string" && classes.includes(p.weight) &&
       profileFields.every(({key, min, max}) => typeof p[key] === "number" && p[key] >= min && p[key] <= max),
     )
@@ -74,3 +76,8 @@ export const players = [
   { name: "Pemain 1", color: "#a7baff", keys: "W A S D · Shift kiri" },
   { name: "Pemain 2", color: "#e6cdf7", keys: "Tombol panah · Shift kanan" },
 ] as const
+
+// Profiles saved before the adjustable shoe used the factory angle.
+export function withBladeAngle(p: MotorProfile): MotorProfile {
+  return p && p.bladeAngle === undefined ? { ...p, bladeAngle: 7 } : p
+}

@@ -9,7 +9,9 @@ import { actions, bind, buttons, choices, forMode, labels, loadBinding, type Bin
 import { levels } from "./bot"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
+import { flushSync } from "react-dom"
 import {
+  Menu,
   Target,
   Maximize,
   Minimize,
@@ -61,11 +63,31 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
   useEffect(() => {
     ref.current?.showModal()
   }, [])
+  function dismiss() {
+    const panel = ref.current
+    if (!panel || matchMedia("(prefers-reduced-motion: reduce)").matches) return close()
+    if (panel.dataset.closing) return
+    panel.dataset.closing = "true"
+    panel.inert = true
+    panel.animate([{ opacity: 1 }, { opacity: 0, translate: "0 6px" }], {
+      duration: 110,
+      fill: "forwards",
+    }).onfinish = () => {
+      if (panel.isConnected) close()
+    }
+  }
   return (
-    <dialog ref={ref} onCancel={close} aria-label={title}>
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault()
+        dismiss()
+      }}
+      aria-label={title}
+    >
       <header>
         <h2>{title}</h2>
-        <button aria-label="Tutup" onClick={close}>
+        <button aria-label="Tutup" onClick={dismiss}>
           <X />
         </button>
       </header>
@@ -76,16 +98,26 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
 function App() {
   useMenu()
   const [home, setHome] = useState(location.hash !== "#tanding")
+  const [expanded, expand] = useState(!matchMedia("(max-width: 660px)").matches)
   const enter = () => {
     location.hash = "tanding"
     window.scrollTo(0, 0)
   }
   useEffect(() => {
-    const route = () => {
+    const changePage = () => {
       leaveRoom()
       setHome(location.hash !== "#tanding")
       show(null)
       window.scrollTo(0, 0)
+    }
+    const route = () => {
+      if (
+        document.startViewTransition &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+        !document.querySelector(".in-match")
+      )
+        document.startViewTransition(() => flushSync(changePage))
+      else changePage()
     }
     window.addEventListener("hashchange", route)
     return () => window.removeEventListener("hashchange", route)
@@ -269,8 +301,7 @@ function App() {
   const playing = phase === "countdown" || phase === "running"
   const result = phase === "round" || phase === "finished"
   const final = score.includes(2)
-  const changeProfile = (i: number, p: MotorProfile) => {
-    const shared = !["default", "reference"].includes(p.id)
+  const changeProfile = (i: number, p: MotorProfile, shared = false) => {
     setSetup({
       ...setup,
       profiles: [
@@ -352,12 +383,21 @@ function App() {
   }, [result, phase])
   return (
     <>
-      <header className="nav">
+      <header className="nav" data-expanded={expanded}>
         <h1>
           <img src="./sumo.svg" alt="" />
           SUMO <em>SIM</em>
         </h1>
-        <nav>
+        <button
+          className="nav-trigger"
+          aria-controls="site-nav"
+          aria-expanded={expanded}
+          aria-label={expanded ? "Tutup navigasi" : "Buka navigasi"}
+          onClick={() => expand(!expanded)}
+        >
+          {expanded ? <X /> : <Menu />} Menu
+        </button>
+        <nav id="site-nav" aria-label="Navigasi utama" hidden={!expanded}>
           <button
             aria-current={home ? "page" : undefined}
             onClick={() => {
@@ -572,8 +612,23 @@ function App() {
             )}
             {error && <div className="overlay">Arena gagal dimuat. Periksa WebGL 2 lalu muat ulang.</div>}
             {phase === "countdown" && (
-              <div key={status.countdown} className="count">
-                {status.countdown}
+              <div className="count" role="status" aria-live="polite">
+                <div>
+                  <small>
+                    {practice
+                      ? "Latihan bot diam"
+                      : room
+                        ? "Duel online"
+                        : match.bot
+                          ? "Lawan bot · " + match.bot
+                          : "Duel lokal"}
+                  </small>
+                  <strong>Siap di arena</strong>
+                  <span>
+                    Ø {match.diameter} cm · {surfaces[match.surface].label}
+                  </span>
+                </div>
+                <b key={status.countdown}>{status.countdown}</b>
               </div>
             )}
             {room && phase === "ready" && !error && (
@@ -922,7 +977,7 @@ function App() {
               </button>
             ))}
           </div>
-          <h3>Profil motor · {weight}</h3>
+          <h3>Motor & blade · {weight}</h3>
           <div className="motor">
             <select
               aria-label={"Profil motor " + names[padEditor]}
@@ -958,6 +1013,21 @@ function App() {
             </button>
           </div>
 
+          <label className="blade-setting">
+            Sudut blade terhadap arena
+            <select
+              aria-label={"Sudut blade " + names[padEditor]}
+              value={motor.bladeAngle}
+              onChange={(e) => changeProfile(padEditor, { ...motor, bladeAngle: Number(e.target.value) })}
+            >
+              {Array.from({ length: 13 }, (_, i) => (
+                <option key={i} value={i + 2}>
+                  {i + 2}°{i === 5 ? " · Bawaan" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>Berlaku untuk {names[padEditor]}. Buka pengaturan motor untuk menyimpan sudut ke profil.</p>
           {setup.bot && padEditor === 1 ? (
             <button className="primary" onClick={close}>
               Selesai
@@ -1080,7 +1150,7 @@ function App() {
           </div>
           <Garage profile={preview} />
           <section className="garage-motor">
-            <h3>Profil motor</h3>
+            <h3>Profil motor · Blade {preview.bladeAngle}°</h3>
             <div className="motor">
               <select
                 aria-label="Profil motor garasi"
@@ -1106,7 +1176,8 @@ function App() {
             <div className="row">
               {names.map((name, i) => {
                 const p = setup.profiles[i]
-                const selected = p.weight === inspect && p.id === preview.id
+                const selected =
+                  p.weight === inspect && p.id === preview.id && p.bladeAngle === preview.bladeAngle
                 return (
                   <button key={name} onClick={() => changeProfile(i, preview)} aria-pressed={selected}>
                     {selected ? "Aktif · " : "Pakai · "}
@@ -1186,7 +1257,7 @@ function App() {
       )}
       {(typeof modal === "number" || modal === "tune") && draft && (
         <Modal
-          title={"Motor · " + (modal === "tune" ? weight : names[modal])}
+          title={"Motor & blade · " + (modal === "tune" ? weight : names[modal])}
           close={() => {
             close()
             if (modal === "tune") show("garage")
@@ -1217,8 +1288,8 @@ function App() {
                 setPreview(p)
                 show("garage")
                 const player = setup.profiles.findIndex((m) => m.id === p.id)
-                if (player >= 0) changeProfile(player, p)
-              } else changeProfile(modal, p)
+                if (player >= 0) changeProfile(player, p, true)
+              } else changeProfile(modal, p, true)
             }}
           >
             <p>
@@ -1256,8 +1327,8 @@ function App() {
               ))}
             </div>
             <p>
-              RPM dan torsi mengacu pada keluaran gearbox. Perubahan berlaku untuk semua pemain yang memakai
-              profil ini.
+              Sudut blade diukur dari lantai arena ke pelat depan. RPM dan torsi mengacu pada keluaran
+              gearbox. Perubahan berlaku untuk semua pemain yang memakai profil ini.
             </p>
             {storageError && <p>Browser gagal menyimpan profil. Periksa penyimpanan lokal.</p>}
             <div className="row">

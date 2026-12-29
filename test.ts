@@ -1,15 +1,24 @@
 import { bladeOutline } from "./src/blade"
 import { strict as assert } from "node:assert"
 import { Simulation, initPhysics, stepTime } from "./src/simulation"
-import { classes, defaultProfile, robots, diameters, surfaces, type Surface, type WeightClass } from "./src/config"
+import {
+  classes,
+  defaultProfile,
+  robots,
+  diameters,
+  surfaces,
+  type Surface,
+  type WeightClass,
+} from "./src/config"
 import { Quaternion, Vector3 } from "three"
 import { padDrive, keyboardDrive } from "./src/input"
-for (const weight of ["500 g", "1 kg"] as const) {
-  const [toe, base, shoulder, fold, edge] = bladeOutline(weight)
-  assert.equal(toe[1], base[1])
-  assert.ok(Math.abs((shoulder[1] - fold[1]) / (shoulder[0] - fold[0]) - 59 / 46) < 1e-8)
-  assert.ok(Math.abs((fold[1] - edge[1]) / (fold[0] - edge[0]) - 4.2 / 34) < 1e-8)
-}
+for (const weight of classes)
+  for (const degrees of [2, 7, 14]) {
+    const [toe, base, shoulder, fold, edge] = bladeOutline(weight, degrees)
+    assert.equal(toe[1], base[1])
+    assert.ok(shoulder[1] > fold[1] && fold[1] > edge[1])
+    assert.ok(Math.abs((Math.atan2(fold[1] - edge[1], fold[0] - edge[0]) * 180) / Math.PI - degrees) < 1e-8)
+  }
 await initPhysics()
 const idle = [0, 0] as const
 const training = defaultProfile("1 kg")
@@ -39,7 +48,17 @@ for (const weight of classes) {
   for (let i = 1; i <= 2; i++) {
     sim.start()
     for (let t = 0; t < 1200 && sim.status.phase !== "round"; t++) sim.tick([[1, 1], idle])
-    assert.ok(sim.bots[1].body.translation().y < 0)
+    // A tilted robot can hit the lower floor while its origin is still above the ring.
+    let landed = false
+    for (const part of sim.bots[1].colliders)
+      sim.world.contactPair(part, sim.ground, (manifold) => {
+        for (let n = 0; n < manifold.numContacts(); n++) landed ||= manifold.contactDist(n) <= 0.001
+      })
+    assert.ok(
+      landed &&
+        Math.hypot(sim.bots[1].body.translation().x, sim.bots[1].body.translation().z) >
+          sim.setup.diameter / 200 - robots[weight].length / 2,
+    )
     assert.equal(sim.status.score[0], i)
   }
   for (let t = 0; t < 150; t++) sim.tick([idle, idle])
@@ -70,27 +89,29 @@ assert.deepEqual(padDrive(pad, "Motor individual", 0.7, 0.1, false), [0.7, -0.7]
 assert.deepEqual(padDrive(pad, "Analog", 0.7, 0.1, false), [0.7, 0.7])
 const analog = (y: number, x: number, weight: WeightClass = "3 kg", power = 0.8) =>
   padDrive({ ...pad, axes: [0, y, x] }, "Analog", power, 0.12, false, undefined, weight)
-for (const y of [-1, -0.4, 0.4, 1]) for (const x of [-1, 1]) {
-  const [left, right] = analog(y, x)
-  assert.ok(left * y < 0 && right * y < 0)
-  assert.equal(Math.sign(left - right), x)
-  const gentle = analog(y, x / 2)
-  assert.ok(Math.abs(gentle[0] - gentle[1]) < Math.abs(left - right))
-}
-for (const weight of classes) for (const turn of [-1, 1]) {
-  const profile = defaultProfile(weight)
-  const sim = new Simulation({ profiles: [profile, profile], diameter: 150, surface: "melamine" }, () => {})
-  sim.start()
-  while (sim.status.phase === "countdown") sim.tick([idle, idle])
-  const body = sim.bots[0].body
-  const start = body.translation()
-  const command = analog(-1, turn, weight)
-  // P1 faces +X. After 0.6s it should be ahead of its start and off to the requested side.
-  for (let i = 0; i < 72; i++) sim.tick([command, idle])
-  const end = body.translation()
-  assert.ok(end.x - start.x > 0.12 && (end.z - start.z) * turn > 0.08, weight + " steering " + turn)
-  sim.dispose()
-}
+for (const y of [-1, -0.4, 0.4, 1])
+  for (const x of [-1, 1]) {
+    const [left, right] = analog(y, x)
+    assert.ok(left * y < 0 && right * y < 0)
+    assert.equal(Math.sign(left - right), x)
+    const gentle = analog(y, x / 2)
+    assert.ok(Math.abs(gentle[0] - gentle[1]) < Math.abs(left - right))
+  }
+for (const weight of classes)
+  for (const turn of [-1, 1]) {
+    const profile = defaultProfile(weight)
+    const sim = new Simulation({ profiles: [profile, profile], diameter: 150, surface: "melamine" }, () => {})
+    sim.start()
+    while (sim.status.phase === "countdown") sim.tick([idle, idle])
+    const body = sim.bots[0].body
+    const start = body.translation()
+    const command = analog(-1, turn, weight)
+    // P1 faces +X. After 0.6s it should be ahead of its start and off to the requested side.
+    for (let i = 0; i < 72; i++) sim.tick([command, idle])
+    const end = body.translation()
+    assert.ok(end.x - start.x > 0.12 && (end.z - start.z) * turn > 0.08, weight + " steering " + turn)
+    sim.dispose()
+  }
 // Compare distance along the arc, not displacement along the initial heading.
 function travel(weight: WeightClass, steer: number, contact: boolean) {
   const p = defaultProfile(weight)
@@ -100,7 +121,7 @@ function travel(weight: WeightClass, steer: number, contact: boolean) {
   if (contact) {
     a.body.setTranslation({ x: -a.shape.length * 1.18, y: 0.002, z: 0 }, true)
     b.body.setTranslation({ x: 0, y: 0.002, z: 0 }, true)
-    b.body.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 110 * Math.PI / 180), true)
+    b.body.setRotation(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (110 * Math.PI) / 180), true)
   }
   while (sim.status.phase === "countdown") sim.tick([idle, idle])
   const command = analog(-1, steer, weight)

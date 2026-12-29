@@ -1,5 +1,5 @@
 import type { DataConnection, Peer } from "peerjs"
-import { classes, diameters, profileFields, surfaces, type MotorProfile } from "./config"
+import { classes, diameters, profileFields, surfaces, withBladeAngle, type MotorProfile } from "./config"
 import type { Drive } from "./input"
 import type { MatchStatus, Setup, Simulation } from "./simulation"
 
@@ -139,7 +139,7 @@ export class Room {
       if (Number.isFinite(m.pong)) return this.events.ping(Math.max(0, Date.now() - m.pong))
       if (!this.joined) {
         const a = this.host ? this.setup : m.arena
-        const motor = this.host ? m.motor : a?.profiles?.[0]
+        const motor = withBladeAngle(this.host ? m.motor : a?.profiles?.[0])
         if (
           !a ||
           !diameters.includes(a.diameter) ||
