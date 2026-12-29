@@ -282,3 +282,7 @@
 .football aside .inspect-robot button {
   display: inline-flex;
 }
+
+.model-picker .rs-grid {grid-template-columns:1fr 1fr auto}
+.football aside .inspect-robot button{min-height:40px}
+@media(max-width:520px){.model-picker .rs-grid{grid-template-columns:1fr 1fr}.model-picker .rs-grid button:last-child{grid-column:span 2}}

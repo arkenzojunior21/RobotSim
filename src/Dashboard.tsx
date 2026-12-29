@@ -16,6 +16,9 @@ import { mount } from "./runtime"
 import type { Drive } from "./input"
 import type { Simulation } from "./simulation"
 import "./home.css"
+import { Offline } from "./Offline"
+import {read} from "./preferences"
+import { historyList } from "./record"
 
 function Demo() {
   const host = useRef<HTMLDivElement>(null)
@@ -98,63 +101,124 @@ function Demo() {
 
 export function Dashboard({
   enter,
-  selected,resume,
+  selected,
+  resume,
   practice,
   garage,
   help,
 }: {
   enter: (weight: WeightClass) => void
-  resume?:()=>void
+  resume?: () => void
   selected: WeightClass
   practice: (weight: WeightClass) => void
   garage: (w: WeightClass) => void
   help: () => void
 }) {
   const [index, choose] = useState(classes.indexOf(selected))
+  const [football, switchGame] = useState(() => historyList()[0]?.game === "Soccer")
+  const latest = historyList()[0]
+  function select(i: number) {
+    switchGame(false)
+    choose(i)
+  }
   const weight = classes[index]
   const robot = robots[weight]
   const profile = useMemo(() => defaultProfile(weight), [weight])
   return (
     <main className="home">
-      <section className="hero">
+      <section className="hero" data-game={football ? "soccer" : "sumo"}>
         <div className="hero-copy">
-          <div className="eyebrow">RobotSim · Simulator robot 3D</div>
-          <h2>
-            Kuasai <br />
-            arena<span>.</span>
-          </h2>
-          <p>Dorong lawan keluar ring di Sumo atau cetak gol di Soccer 1 vs 1 atau 2 vs 2.</p>
-          <div className="hero-buttons">
-            <button className="primary enter" onClick={() => enter(weight)}>
-              Main Sumo
-              <ArrowRight />
+          <div className="discipline" aria-label="Pratinjau robot">
+            <button aria-pressed={!football} onClick={() => switchGame(false)}>
+              Sumo
             </button>
-            <button className="soccer-enter" onClick={() => location.hash="soccer"}>
-              Soccer <ArrowRight/>
+            <button aria-pressed={football} onClick={() => switchGame(true)}>
+              Soccer
             </button>
           </div>
-          {resume&&<button className="practice-enter" onClick={resume}><RotateCcw/>Setelan terakhir</button>}
-          <button className="practice-enter" onClick={()=>practice(weight)}><Play/>Latihan bot diam</button>
+          <h2>
+            Robot
+            <br /> {football ? "Soccer" : "Sumo"}
+            <span>.</span>
+          </h2>
+          <p>
+            {football
+              ? "Rebut bola, buka ruang, dan cetak gol. Main 1 lawan 1 atau berpasangan dalam tim."
+              : "Pilih kelas robot dan dorong lawan keluar ring. Raih dua poin untuk menang."}
+          </p>
+          <div className="hero-buttons">
+            <button
+              className="primary enter"
+              onClick={() => (football ? (location.hash = "soccer") : enter(weight))}
+            >
+              {football ? "Main Soccer" : "Main Sumo"} <ArrowRight />
+            </button>
+            <button
+              className="soccer-enter"
+              onClick={() => (football ? enter(weight) : (location.hash = "soccer"))}
+            >
+              {football ? "Main Sumo" : "Main Soccer"}
+            </button>
+          </div>
+          <div className="shortcuts">
+            {football ? (
+              <button className="practice-enter" onClick={() => (location.hash = "soccer?online=1")}>
+                Duel online <ArrowRight />
+              </button>
+            ) : (
+              <>
+                <button className="practice-enter" onClick={() => practice(weight)}>
+                  <Play />
+                  Latihan bot diam
+                </button>
+                {resume && (
+                  <button className="practice-enter" onClick={resume}>
+                    <RotateCcw />
+                    Setelan terakhir
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         </div>
         <div className="exhibit">
-          <Garage profile={profile} exhibit />
+          <Garage profile={profile} exhibit football={football} />
           <div className="hero-model">
-            <span>0{index + 1} / 03</span>
-            <button className="model-details" onClick={() => garage(weight)}>
-              {robot.name} · {weight}
-              <Box />
-            </button>
+            {football ? (
+              <button className="model-details" onClick={() => (location.hash = "soccer")}>
+                {read<boolean[]>("soccer-model",[])?.[0]?"RS Laju":"RS Arus"} · 1,2 kg <Box />
+              </button>
+            ) : (
+              <>
+                <span>0{index + 1} / 03</span>
+                <button className="model-details" onClick={() => garage(weight)}>
+                  {robot.name} · {weight}
+                  <Box />
+                </button>
+              </>
+            )}
           </div>
         </div>
       </section>
+      {latest && (
+        <div className="recent-match">
+          <span>
+            Laga terakhir · {latest.game} · {latest.mode}
+          </span>
+          <strong>
+            {latest.score.join(" – ")} ·{" "}
+            {latest.winner < 0 ? "Seri" : latest.winner === latest.side ? "Menang" : "Kalah"}
+          </strong>
+        </div>
+      )}
       <section className="lineup" aria-label="Koleksi robot">
         <div className="line-title">
-          <div className="eyebrow">Koleksi robot</div>
+          <div className="eyebrow">Kelas Sumo</div>
           <div>
-            <button aria-label="Robot sebelumnya" onClick={() => choose((index + 2) % 3)}>
+            <button aria-label="Robot sebelumnya" onClick={() => select((index + 2) % 3)}>
               <ChevronLeft />
             </button>
-            <button aria-label="Robot berikutnya" onClick={() => choose((index + 1) % 3)}>
+            <button aria-label="Robot berikutnya" onClick={() => select((index + 1) % 3)}>
               <ChevronRight />
             </button>
           </div>
@@ -164,7 +228,7 @@ export function Dashboard({
             <button
               aria-pressed={w === weight}
               key={w}
-              onClick={() => choose(i)}
+              onClick={() => select(i)}
               data-hint={"Lihat " + robots[w].name + " " + w}
             >
               <img src={"./robot-" + i + ".png"} alt="" />
@@ -242,11 +306,12 @@ export function Dashboard({
             <b>03</b>
             <h3>Soccer 1v1 & 2v2</h3>
             <p>
-              Di Harpastum Arena, main lokal atau online dengan maksimal empat pemain. Cetak gol sebanyak mungkin dalam
-              tiga menit sebelum waktu habis.
+              Di Arena Lintas, main lokal atau online dengan maksimal empat pemain. Cetak gol sebanyak
+              mungkin dalam tiga menit sebelum waktu habis.
             </p>
           </article>
         </div>
+        <Offline />
         <div className="home-end">
           <p>
             RobotSim memakai model fisika perkiraan untuk latihan. Hasilnya bisa berbeda dari robot fisik.
@@ -256,9 +321,25 @@ export function Dashboard({
           </button>
         </div>
       </section>
-      <footer className="about-footer"><strong>RobotSim</strong> · Simulator robot komunitas
-        <details><summary>Privasi & koneksi</summary><p>Setelan, profil, hasil dan peringkat disimpan di browser. Untuk cadangan akun, login Google diproses melalui Supabase. Nama, tim, negara, kontrol dan profil motor diunggah hanya saat kamu memilih cadangan. Keluar dari akun tidak menghapus setelan lokal.</p><p>PeerJS membantu menemukan lawan. WebRTC dapat memperlihatkan alamat IP ke pemain lain. Gunakan undangan pribadi untuk teman. Jika kamu memilih lobi publik, kode room terlihat oleh pengguna lobi selama maksimal tiga menit tiap kali ditampilkan. Host menjalankan simulasi dan menentukan hasil. Jangan gunakan data pribadi sebagai nama robot.</p></details>
-        <a href="https://github.com/arkenzojunior21/RobotSim/issues/new" target="_blank" rel="noreferrer">Laporkan masalah ↗</a>
+      <footer className="about-footer">
+        <strong>RobotSim</strong> · Simulator robot komunitas
+        <details>
+          <summary>Privasi & koneksi</summary>
+          <p>
+            Setelan, profil, hasil dan peringkat disimpan di browser. Untuk cadangan akun, login Google
+            diproses melalui Supabase. Nama, tim, negara, kontrol dan profil motor diunggah hanya saat kamu
+            memilih cadangan. Keluar dari akun tidak menghapus setelan lokal.
+          </p>
+          <p>
+            PeerJS membantu menemukan lawan. WebRTC dapat memperlihatkan alamat IP ke pemain lain. Gunakan
+            undangan pribadi untuk teman. Jika kamu memilih lobi publik, kode room terlihat oleh pengguna lobi
+            selama maksimal tiga menit tiap kali ditampilkan. Host menjalankan simulasi dan menentukan hasil.
+            Jangan gunakan data pribadi sebagai nama robot.
+          </p>
+        </details>
+        <a href="https://github.com/arkenzojunior21/RobotSim/issues/new" target="_blank" rel="noreferrer">
+          Laporkan masalah ↗
+        </a>
       </footer>
     </main>
   )

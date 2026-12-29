@@ -1,4 +1,4 @@
-// Aitumega rise/run in millimetres. The smaller robots keep their own deck positions.
+// RS Baja rise/run in millimetres. The smaller robots keep their own deck positions.
 export const faceSlope = 59 / 46
 export const lipSlope = 4.2 / 34
 

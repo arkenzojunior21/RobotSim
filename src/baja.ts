@@ -6,7 +6,7 @@ import { layout } from "./simulation"
 import { paint } from "./venue"
 
 // Sheet profiles below use millimetres. Origin is at the centre of the 180 x 180 footprint.
-export function aitumega(profile: MotorProfile, index: number) {
+export function baja(profile: MotorProfile, index: number) {
   const group = new T.Group()
   group.scale.setScalar(0.001)
   const mat = (color: string, metalness = 0.25, roughness = 0.46) =>

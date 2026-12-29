@@ -1,5 +1,5 @@
 import { kiloBody } from "./kilo"
-import { aitumega } from "./aitumega"
+import { baja } from "./baja"
 import * as T from "three"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
 import { players, type MotorProfile } from "./config"
@@ -8,7 +8,7 @@ import { layout } from "./simulation"
 import { paint } from "./venue"
 
 export function robotModel(profile: MotorProfile, index: number) {
-  if (profile.weight === "3 kg") return aitumega(profile, index)
+  if (profile.weight === "3 kg") return baja(profile, index)
   const group = new T.Group()
   const { width: w, length: l, height: h, radius: r, tire, axleX, wheelZ } = layout(profile)
 

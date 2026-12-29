@@ -49,6 +49,13 @@ export function display() {
     crowd: range(v.crowd, 0, 100, 100),
     fx: range(v.fx, 0, 100, 100),
     vibrate: v.vibrate === true,
+    mirror: v.mirror === true,
+    showPower: v.showPower !== false,
+    gasX: range(v.gasX, 0, 56, 0),
+    gasY: range(v.gasY, 0, 58, 0),
+    turnX: range(v.turnX, 0, 56, 0),
+    turnY: range(v.turnY, 0, 58, 0),
+    buttons: range(v.buttons, 40, 100, 90),
     size: range(v.size, 80, 120, 100),
     opacity: range(v.opacity, 45, 100, 100),
     inset: range(v.inset, 0, 40, 0),
@@ -60,4 +67,38 @@ export function graphics() {
     quality === "Hemat" ||
     (quality === "Otomatis" && matchMedia("(pointer: coarse)").matches && navigator.hardwareConcurrency <= 6)
   return { ratio: low ? 1 : quality === "Tinggi" ? 2 : 1.5, shadows: !low, fps }
+}
+
+// Recheck every two seconds, ignoring idle tabs and the first frame after a pause.
+export function resolutionBudget(renderer: {
+  setPixelRatio: (n: number) => void
+  getPixelRatio: () => number
+}) {
+  const prefs = display(),
+    cap = renderer.getPixelRatio(),
+    floor = Math.min(0.75, cap)
+  let last = 0,
+    start = 0,
+    count = 0
+  return () => {
+    if (prefs.quality !== "Otomatis") return
+    const now = performance.now()
+    if (now - last > 350 || !start) {
+      count = 0
+      start = now
+    }
+    last = now
+    if (++count < 12 || now - start < 2000) return
+    const ratio = renderer.getPixelRatio(),
+      rate = ((count - 1) * 1000) / (now - start)
+    const next =
+      rate < prefs.fps * 0.76
+        ? Math.max(floor, ratio - 0.2)
+        : rate > prefs.fps * 0.95
+          ? Math.min(cap, ratio + 0.1)
+          : ratio
+    if (Math.abs(next - ratio) > 0.01) renderer.setPixelRatio(next)
+    count = 0
+    start = 0
+  }
 }

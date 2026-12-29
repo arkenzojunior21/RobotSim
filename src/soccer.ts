@@ -50,6 +50,7 @@ export class SoccerGame {
   count = 4
   humans = 1
   localSlot = 0
+  chassis=[false,false,false,false]
   configure(count: number, humans: number) {
     this.humans = humans
     if (this.count === count) return

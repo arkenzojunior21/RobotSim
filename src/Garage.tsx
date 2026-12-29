@@ -1,14 +1,15 @@
-import {graphics} from "./preferences"
+import {graphics,read} from "./preferences"
 import { podium } from "./podium"
 import { useEffect, useRef, useState } from "react"
 import * as T from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { RotateCcw, Rotate3D, Plus, Minus, Play, Pause } from "lucide-react"
+import {soccerModel} from "./soccerModel"
 import { robotModel } from "./robot"
 import { type MotorProfile, robots } from "./config"
 
-export function Garage({ profile, exhibit = false }: { profile: MotorProfile; exhibit?: boolean }) {
+export function Garage({ profile, exhibit = false, football=false }: {football?:boolean; profile: MotorProfile; exhibit?: boolean }) {
   const [spinning, setSpin] = useState(false)
   const spin = useRef(false)
   const zoom = useRef((factor: number) => {})
@@ -18,7 +19,7 @@ export function Garage({ profile, exhibit = false }: { profile: MotorProfile; ex
     setSpin(value)
   }
   const [variant, setVariant] = useState(0)
-  const kilo = profile.weight === "1 kg"
+  const kilo = !football && profile.weight === "1 kg"
   const ref = useRef<HTMLDivElement>(null)
   const reset = useRef(() => {})
   const robot = robots[profile.weight]
@@ -27,7 +28,7 @@ export function Garage({ profile, exhibit = false }: { profile: MotorProfile; ex
     if (!host) return
     let renderer: T.WebGLRenderer
     try {
-      renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
+      renderer = new T.WebGLRenderer({ antialias: graphics().shadows, alpha: true })
     } catch {
       setFailed(true)
       return
@@ -48,9 +49,16 @@ export function Garage({ profile, exhibit = false }: { profile: MotorProfile; ex
     scene.environmentIntensity = 0.68
     room.dispose()
     generator.dispose()
-    const model = robotModel(profile, kilo ? variant : 0)
-    scene.add(model.group)
-    const size = robot.length
+    const size = football?0.2:robot.length
+    if(football){
+      const {root,marker}=soccerModel(0,read<boolean[]>("soccer-model",[])?.[0]===true)
+      marker.visible=false
+      root.rotation.y=Math.PI/2
+      const ball=new T.Mesh(new T.SphereGeometry(0.0325,32,20),new T.MeshStandardMaterial({color:"#e4fb32",roughness:0.7}))
+      ball.position.set(-0.042,0.0325,-0.128)
+      ball.castShadow=true
+      scene.add(root,ball)
+    }else scene.add(robotModel(profile,kilo?variant:0).group)
     const key = new T.DirectionalLight(0xfffaf3, 3.1)
     key.position.set(-size * 1.7, size * 3, -size * 2)
     key.castShadow = true
@@ -175,7 +183,7 @@ export function Garage({ profile, exhibit = false }: { profile: MotorProfile; ex
       renderer.forceContextLoss()
       renderer.domElement.remove()
     }
-  }, [profile, robot, variant, kilo, exhibit])
+  }, [profile, robot, variant, kilo, exhibit,football])
   if (failed)
     return (
       <img
@@ -187,7 +195,7 @@ export function Garage({ profile, exhibit = false }: { profile: MotorProfile; ex
   if (exhibit)
     return (
       <div className="showroom">
-        <div className="turntable" ref={ref} aria-label={"Model interaktif " + robot.name} />
+        <div className="turntable" ref={ref} aria-label={"Model interaktif " + (football?"Soccer":robot.name)} />
         <div className="orbit-bar">
           <span>
             <Rotate3D />

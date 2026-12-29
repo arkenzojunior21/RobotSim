@@ -7,7 +7,7 @@ RobotSim adalah simulator robot 3D berbasis web untuk Sumo dan Soccer. Pengguna 
 ## Fase 2 — Soccer RC
 
 - Beranda menyediakan pilihan Sumo dan Soccer. Pertahankan jalur Sumo, profil lokal, akses online dan kontrol yang sudah digunakan. Soccer dimainkan lokal atau online selama satu periode tiga menit.
-- Harpastum Arena berukuran 3 × 1,75 m dengan permukaan hijau polos. Kontak dimodelkan sebagai banner di atas tripleks 8 mm. Gawang tengah selebar 35 cm, tinggi 20 cm dan kedalaman 15 cm. Bola berdiameter 65 mm. Pertahankan garis, zona sudut dan zona putih 30 × 30 cm tanpa ornamen atau logo pihak lain.
+- Arena Lintas berukuran 3 × 1,75 m dengan permukaan hijau polos. Kontak dimodelkan sebagai banner di atas tripleks 8 mm. Gawang tengah selebar 35 cm, tinggi 20 cm dan kedalaman 15 cm. Bola berdiameter 65 mm. Pertahankan garis, zona sudut dan zona putih 30 × 30 cm tanpa ornamen atau logo pihak lain.
 - Model orisinal berukuran sekitar 18 × 19,1 × 15,4 cm, massa 1,2 kg, nominal 12 V, dua motor roda dan satu aktuator penendang. Ceruk depan sedalam 24 mm. Gerak dan putaran dihitung pada bidang lapangan. Tidak ada penguncian bola, lintasan udara, simulasi baterai atau klaim pengukuran motor.
 - Dua atau empat robot memulai pertandingan di sudut masing-masing dengan punggung menghadap bola. Tendang hanya saat bola berada dekat bagian depan. Bola memantul di batas dan tiang. Gol memerlukan seluruh bola melintasi garis di dalam mulut gawang. Setelah gol, kembalikan semua robot ke sudut dan bola ke tengah lalu lakukan hitung mundur.
 - Perebutan buntu kedua tim lebih dari lima detik memicu restart dari zona putih dengan waktu tetap berjalan. Simulator juga memulihkan bola yang macet di dinding selama enam detik. Skor tertinggi menang dan skor sama berakhir seri. Turnamen multi-babak, penalti serta wasit manual di luar cakupan pertandingan lokal ini.
@@ -29,11 +29,11 @@ Satu ronde berlangsung hingga 60 detik. Robot mendapat poin ketika lawannya meny
 
 | Kelas | Acuan visual | Dimensi model awal | Preset arena |
 |---|---|---|---|
-| 500 g | Ichibot Sumo 500g | 10 × 9,7 × 5 cm | Technocorner UGM 2026 · 77 cm · HPL hitam |
-| 1 kg | Ichibot Sumo 1kg | 14,8 × 15 × 7,5 cm | BARONAS ITS 2025 · 120 cm · akrilik |
-| 3 kg | Aitumega | Tapak 18 × 18 cm | JRC XIV Colosseum Clash · 150 cm · melamin kayu |
+| 500 g | RS Kila | 10 × 9,7 × 5 cm | Ring Karsa · 77 cm · HPL hitam |
+| 1 kg | RS Gada | 14,8 × 15 × 7,5 cm | Ring Loka · 120 cm · akrilik |
+| 3 kg | RS Baja | Tapak 18 × 18 cm | Ring Nusa · 150 cm · melamin kayu |
 
-Satuan dimensi Ichibot diasumsikan sentimeter berdasarkan kartu produk. Tinggi Aitumega dan geometri roda tiap model adalah estimasi sampai ada hasil ukur. Model 3 kg memakai bentuk bodi Aitumega dengan kedua tiang pegangan belakang sesuai foto terbaru. Roda kiri dan kanan adalah objek bergerak yang putarannya mengikuti simulasi.
+Satuan dimensi acuan diasumsikan sentimeter berdasarkan kartu produk. Tinggi RS Baja dan geometri roda tiap model adalah estimasi sampai ada hasil ukur. Model 3 kg memakai bentuk bodi RS Baja dengan kedua tiang pegangan belakang sesuai foto terbaru. Roda kiri dan kanan adalah objek bergerak yang putarannya mengikuti simulasi.
 
 Pengaturan diameter dan permukaan berdiri sendiri, sehingga ada sembilan kombinasi. Diameter menentukan ruang gerak dan letak tepi. Permukaan memengaruhi traksi, selip, dan daya dorong yang dapat disalurkan ban. Tiga preset lomba menyediakan kombinasi awal.
 
@@ -68,11 +68,11 @@ Kesulitan berasal dari kecepatan mengambil keputusan, pilihan jalur, dan timing.
 
 | Kelas | RPM awal | Torsi stall per motor | Diameter roda awal | Dasar |
 |---|---:|---:|---:|---|
-| 500 g | 500 | 2 kgf·cm | 28 mm | Kartu produk Ichibot. Diameter roda diperkirakan. |
-| 1 kg | 500 | 30 kgf·cm | 36 mm | Kartu produk Ichibot. Diameter roda diperkirakan. |
-| 3 kg | 500 | 7,4 kgf·cm | 40 mm | Pololu 25D HP 20,4:1 sebagai motor pembanding. Diameter roda diperkirakan. |
+| 500 g | 500 | 2 kgf·cm | 34 mm | Kartu produk acuan. Diameter roda diperkirakan. |
+| 1 kg | 500 | 30 kgf·cm | 48 mm | Kartu produk acuan. Diameter roda diperkirakan. |
+| 3 kg | 500 | 7,4 kgf·cm | 40 mm | Motor pembanding 20,4:1 sebagai motor pembanding. Diameter roda diperkirakan. |
 
-RPM awal diperlakukan sebagai RPM keluaran gearbox tanpa beban dalam model. Nilai 3 kg adalah estimasi dan perlu dikalibrasi untuk Aitumega. Setelan tambahan meliputi diameter roda, rasio reduksi setelah gearbox, pengali traksi, waktu respons motor, dan daya normal.
+RPM awal diperlakukan sebagai RPM keluaran gearbox tanpa beban dalam model. Nilai 3 kg adalah estimasi dan perlu dikalibrasi untuk RS Baja. Setelan tambahan meliputi diameter roda, rasio reduksi setelah gearbox, pengali traksi, waktu respons motor, dan daya normal.
 
 Pengguna dapat membuat setelan bernama per kelas dengan menyalin nilai awal, lalu menyimpan, mengedit, dan memilihnya lagi setelah memuat ulang browser. Setelan standar tetap tersedia. Setelan terpilih harus mengubah perilaku robot di arena.
 

@@ -576,3 +576,21 @@
 @media(max-width:1100px){.hero .soccer-enter{min-height:44px;padding:0 9px}}
 @media(max-width:660px){.practice-enter{order:4;align-self:center}.hero .practice-enter{margin-top:6px}}
 @media(max-height:560px) and (orientation:landscape){.hero .practice-enter{margin-top:4px}}
+
+.discipline,.recent-match,.offline,.shortcuts{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.discipline button{padding:0 4px;min-height:44px;border-bottom:2px solid transparent;color:#b9c9e7;font-size:16px}
+.discipline [aria-pressed=true]{color:white;border-color:#8db6ff}
+.hero[data-game=soccer]{background:radial-gradient(ellipse at 76% 48%,#4d479b,#1e2857 45%,#10172f 76%)}
+.hero h2{font-size:clamp(70px,min(8vw,13vh),128px)}
+.hero-buttons{gap:12px}
+.hero .soccer-enter{border-radius:4px;min-height:52px}
+.recent-match{padding:12px var(--gutter);justify-content:space-between;background:#172951;color:#d4e3ff;font-size:13px}
+.offline{margin:32px 0;border-block:1px solid #a3b4dc55;padding:22px 0}
+.offline div{flex:1;min-width:200px}
+.offline p,.offline h3{margin:5px 0}
+.offline p{font-size:14px}
+.offline button{border:1px solid currentColor;min-height:44px;padding:0 15px}
+@media(max-width:980px){.hero-buttons button{font-size:14px!important;padding-inline:12px!important}.hero-buttons svg{display:none}}
+@media(max-width:660px){.hero h2{font-size:clamp(36px,10.8vw,66px)}.shortcuts{order:5;justify-content:center;gap:10px}.hero-buttons{justify-content:center}.hero .soccer-enter{min-height:46px}}
+@media(orientation:landscape) and (max-height:560px){.hero h2{font-size:clamp(31px,6vw,55px);margin-block:8px}.hero .soccer-enter{min-height:44px}.shortcuts{gap:8px}}
+@media(pointer:coarse){.hero button,.line-title button,.orbit-bar button{min-width:44px;min-height:44px}}

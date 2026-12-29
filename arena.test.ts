@@ -16,7 +16,7 @@ assert.ok(validMotor(withBladeAngle(legacy)))
 assert.ok(!validMotor({ ...withBladeAngle(legacy), battery: 500 }))
 const tape = new Recorder()
 for (let i = 0; i < 1200; i++) tape.sample(0.05, [{ x: i * 0.01, z: 0 }], 0, 2, 2)
-assert.equal(tape.frames.length, 200)
+assert.equal(tape.frames.length, 1200)
 assert.ok(Math.abs(tape.distance - 11.99) < 1e-6)
 
 // Both input devices must send identical commands at the same stick position.
@@ -43,3 +43,14 @@ link.sent(4000)
 assert.equal(link.read(6100).level, "weak")
 assert.equal(leadSeconds(150, 130), 0)
 assert.equal(leadSeconds(30, 90), 0.045)
+
+import {soccerModel} from "./src/soccerModel"
+import {Box3,Vector3} from "three"
+for(const compact of [false,true]){
+ const model=soccerModel(1,compact)
+ assert.equal(model.wheels.length,compact?4:2)
+ const bounds=new Box3().setFromObject(model.root,true)
+ const size=bounds.getSize(new Vector3())
+ assert.ok(Math.max(size.x,size.y,size.z)<=.2)
+ assert.ok(Math.abs(bounds.min.y)<.003)
+}

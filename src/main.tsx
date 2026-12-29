@@ -938,9 +938,9 @@ function App() {
                     <option disabled value="">
                       Kombinasi khusus
                     </option>
-                    <option value="500 g">Technocorner UGM 2026</option>
-                    <option value="1 kg">BARONAS ITS 2025</option>
-                    <option value="3 kg">JRC XIV Colosseum Clash</option>
+                    <option value="500 g">Ring Karsa</option>
+                    <option value="1 kg">Ring Loka</option>
+                    <option value="3 kg">Ring Nusa</option>
                   </select>
                 </label>
                 <div className="row">
@@ -1371,7 +1371,7 @@ function App() {
       {modal === "help" && soccer && (
         <Modal title="Panduan Soccer" close={close}>
           <Guide soccer />
-          <h3>Harpastum Arena · 1 vs 1 dan 2 vs 2</h3>
+          <h3>Arena Lintas · 1 vs 1 dan 2 vs 2</h3>
           <p>
             Biru (P1 dan P3) menyerang ke kanan dan ungu (P2 dan P4) ke kiri pada kamera Atas. Robot mulai
             membelakangi bola. Putar dulu, lalu kejar bola. Untuk main online, buat room dan bagikan kodenya.
@@ -1499,9 +1499,7 @@ function App() {
           >
             <p>
               {robot.name} {weight} ·{" "}
-              <a href={robot.source} target="_blank" rel="noreferrer">
-                {weight === "3 kg" ? "Acuan Pololu 25D HP (estimasi)" : "Spesifikasi Ichibot"}
-              </a>
+              <span>Parameter simulasi · {weight==="3 kg"?"motor estimasi":"profil acuan"}</span>
             </p>
             <label>
               Nama profil

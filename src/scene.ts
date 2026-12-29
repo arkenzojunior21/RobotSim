@@ -1,3 +1,4 @@
+import {resolutionBudget} from "./preferences"
 import {graphics} from "./preferences"
 import * as T from "three"
 import { freeCamera } from "./freeCamera"
@@ -61,9 +62,10 @@ function surfaceTexture(surface: Surface) {
 }
 
 export function createScene(element: HTMLDivElement, setup: Setup) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: false })
+  const renderer = new T.WebGLRenderer({ antialias: graphics().shadows, alpha: false })
   const quality = graphics()
   renderer.setPixelRatio(Math.min(devicePixelRatio,quality.ratio))
+  const budget=resolutionBudget(renderer)
   renderer.shadowMap.enabled = quality.shadows
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.outputColorSpace = T.SRGBColorSpace
@@ -240,7 +242,7 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       if (controls.enabled) controls.update()
       const view = topView ? overhead : roaming ? free.camera : camera
       faceCamera(view)
-      renderer.render(scene, view)
+      budget();renderer.render(scene, view)
       labels.forEach((position) => position(view))
     },
     dispose: () => {

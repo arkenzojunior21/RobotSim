@@ -31,6 +31,7 @@ export function mount(
   room?: Room,
 ) {
   const record = new Recorder()
+  record.profiles = setup.profiles.slice()
   let startHits = 0,
     meters = 0,
     peak = 0
@@ -164,6 +165,12 @@ export function mount(
           side,
           setup.diameter / 100,
           setup.diameter / 100,
+          () =>
+            sim!.bots.map((b) => {
+              const p = b.body.translation(),
+                q = b.body.rotation()
+              return [p.x, p.y, p.z, q.x, q.y, q.z, q.w, ...b.wheelAngles]
+            }),
         )
       }
       if ((phase === "round" || phase === "finished") && record.active) {

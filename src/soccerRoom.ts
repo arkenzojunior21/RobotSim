@@ -8,6 +8,7 @@ const prefix = prefixes.Soccer
 function frame(g: SoccerGame, slot: number) {
   return {
     slot,
+    chassis: g.chassis.reduce((mask, v, i) => mask | (Number(v) << i), 0),
     count: g.count,
     kicks: g.kicks,
     impacts: g.impacts,
@@ -29,6 +30,7 @@ type Frame = ReturnType<typeof frame>
 function valid(f: Frame) {
   return (
     f &&
+    (f.chassis === undefined || (Number.isInteger(f.chassis) && f.chassis >= 0 && f.chassis < 16)) &&
     [2, 4].includes(f.count) &&
     [f.kicks ?? 0, f.impacts ?? 0].every(Number.isSafeInteger) &&
     Number.isInteger(f.slot) &&
@@ -58,6 +60,7 @@ function apply(g: SoccerGame, f: Frame) {
   g.impacts = f.impacts ?? 0
   g.kicks = f.kicks ?? 0
   g.localSlot = f.slot
+  g.chassis.forEach((_, i) => (g.chassis[i] = !!(f.chassis & (1 << i))))
   g.phase = f.phase
   g.paused = f.paused
   g.time = f.time
@@ -161,6 +164,7 @@ export class SoccerRoom {
           for (const [id, seat] of this.seats) if (seat === slot) this.seats.delete(id)
           if (token) this.seats.set(token, slot)
           this.guests.set(slot, c)
+          if (previous === undefined) this.game.chassis[slot] = c.metadata?.compact === true
           this.game.humans |= 1 << slot
           this.update()
           const remove = () => {
@@ -213,7 +217,11 @@ export class SoccerRoom {
         }
         const c = (this.uplink = peer.connect(prefix + this.code, {
           reliable: true,
-          metadata: { resume: this.resumeId, team: this.team },
+          metadata: {
+            resume: this.resumeId,
+            team: this.team,
+            compact: this.game.chassis[this.game.localSlot],
+          },
         }))
         const lost = () => {
           if (this.closed || this.uplink !== c) return

@@ -1,4 +1,4 @@
-import { calibrate, graphics } from "./preferences"
+import { calibrate, graphics, read, save } from "./preferences"
 import { Recorder } from "./record"
 import { Replay } from "./Replay"
 import { MatchAudio } from "./matchAudio"
@@ -49,6 +49,11 @@ export function Soccer({
   help: () => void
 }) {
   const [record] = useState(() => new Recorder())
+  const [skins, setSkins] = useState(() => {
+    const v = read<boolean[]>("soccer-model", [])
+    return [0, 1, 2, 3].map((i) => v?.[i] === true)
+  })
+  const picker = useRef<HTMLDialogElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const match = useRef<SoccerGame | null>(null),
     scene = useRef<ReturnType<typeof soccerScene> | null>(null)
@@ -58,7 +63,7 @@ export function Soccer({
   const [count, setCount] = useState(4),
     [players, setPlayers] = useState(1)
   const network = useRef<SoccerRoom | null>(null)
-  const [online, setOnline] = useState(!!invitation("Soccer")),
+  const [online, setOnline] = useState(!!invitation("Soccer") || location.hash === "#soccer?online=1"),
     [code, setCode] = useState(invitation("Soccer")),
     [message, setMessage] = useState("")
   const [, refresh] = useState(0)
@@ -130,6 +135,7 @@ export function Soccer({
       .then(() => {
         if (closed) return
         const g = new SoccerGame()
+        g.chassis = [...skins]
         match.current = g
         const view = soccerScene(host.current!, g)
         scene.current = view
@@ -192,6 +198,7 @@ export function Soccer({
           if (g.phase === "ready") record.active = false
           if (g.phase === "countdown" && !record.active) {
             record.reset()
+            record.chassis = [...g.chassis]
             hits = g.impacts
             kicks = g.kicks
           }
@@ -202,6 +209,12 @@ export function Soccer({
               g.localSlot,
               3,
               1.75,
+              () =>
+                [...g.robots.slice(0, g.count), g.ball].map((body) => {
+                  const p = body.translation(),
+                    q = body.rotation()
+                  return [p.x, p.y, p.z, q.x, q.y, q.z, q.w]
+                }),
             )
           else record.last = undefined
           if (g.phase === "finished" && record.active)
@@ -275,6 +288,7 @@ export function Soccer({
     network.current = null
     if (g) {
       g.localSlot = 0
+      g.chassis = [...skins]
       setup()
     }
     setMessage(reason)
@@ -320,6 +334,48 @@ export function Soccer({
   const time = Math.ceil(g?.time ?? 180)
   return (
     <main data-online={online} className={"football " + (ready ? "football-ready" : "in-match")}>
+      <dialog ref={picker} aria-label="Model Soccer" className="model-picker">
+        <header>
+          <h2>Model Soccer</h2>
+          <button onClick={() => picker.current?.close()}>Tutup</button>
+        </header>
+        <p>Dua sasis, massa dan penggerak setara. Saat bergabung online, kamu membawa pilihan P1.</p>
+        {skins.slice(0, size).map((v, i) => (
+          <div key={i} className="rs">
+            <small>
+              P{i + 1} · {names[i % 2]}
+            </small>
+            <div className="rs-grid">
+              {["RS Arus · 2 roda", "RS Laju · 4 roda"].map((name, j) => (
+                <button
+                  key={name}
+                  aria-pressed={v === !!j}
+                  onClick={() => {
+                    if (!g || room) return
+                    const updated = skins.map((old, k) => (i === k ? !!j : old))
+                    g.chassis = [...updated]
+                    save("soccer-model", updated)
+                    setSkins(updated)
+                    scene.current?.draw(0, true)
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  picker.current?.close()
+                  setTop(false)
+                  setLock(false)
+                  scene.current?.inspect(i)
+                }}
+              >
+                Lihat P{i + 1} ↗
+              </button>
+            </div>
+          </div>
+        ))}
+      </dialog>
       <section className="stage">
         {!g && !error && (
           <span className="rs-loading" role="status">
@@ -419,7 +475,7 @@ export function Soccer({
                         ? "Bola tertahan"
                         : "Siap bermain"}
                   </strong>
-                  <span>{g.phase === "restart" ? "Mulai dari zona putih" : "Harpastum Arena"}</span>
+                  <span>{g.phase === "restart" ? "Mulai dari zona putih" : "Arena Lintas"}</span>
                 </div>
                 {g.phase !== "goal" && <b key={Math.ceil(g.timer)}>{Math.ceil(g.timer)}</b>}
               </div>
@@ -451,7 +507,7 @@ export function Soccer({
       {ready && (
         <aside>
           <section>
-            <small>HARPASTUM ARENA · 3 MENIT</small>
+            <small>ARENA LINTAS · 3 MENIT</small>
             <div className="football-modes">
               {[2, 4].map((n) => (
                 <button
@@ -468,7 +524,9 @@ export function Soccer({
               ))}
             </div>
             <p className="inspect-robot">
-              Lihat robot{" "}
+              <button disabled={!g || !!room} onClick={() => picker.current?.showModal()}>
+                Model robot
+              </button>{" "}
               {names.map((name, i) => (
                 <button
                   key={name}

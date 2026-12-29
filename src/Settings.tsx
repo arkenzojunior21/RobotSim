@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { padAxes } from "./input"
 import type { Controller } from "./runtime"
 import { display, save, qualities } from "./preferences"
 export function Settings({
@@ -46,6 +47,7 @@ export function Settings({
         <input type="checkbox" checked={c.fine} onChange={(e) => change({ fine: e.target.checked })} />{" "}
         Haluskan gerakan kecil
       </label>
+      {c.pad !== null && <Calibration c={c} />}
       <h3>Audio & getaran</h3>
       {(["motor", "crowd", "fx"] as const).map((k) => (
         <label key={k}>
@@ -85,9 +87,73 @@ export function Settings({
           </select>
         </label>
       </div>
-      {(["size", "inset", "opacity"] as const).map((k) => (
+      <h3>Kontrol sentuh</h3>
+      <label>
+        <input type="checkbox" checked={s.mirror} onChange={(e) => patch({ mirror: e.target.checked })} />{" "}
+        Tukar sisi stik
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={s.showPower}
+          onChange={(e) => patch({ showPower: e.target.checked })}
+        />{" "}
+        Tampilkan persentase input
+      </label>
+      <p>Geser posisi stik untuk layar horizontal satu pemain. Gunakan panah untuk penyesuaian kecil.</p>
+      <div className="pad-layout">
+        {(["gas", "turn"] as const).map((key) => {
+          const left = (key === "gas") !== s.mirror,
+            x = key === "gas" ? s.gasX : s.turnX,
+            y = key === "gas" ? s.gasY : s.turnY
+          const move = (a: number, b: number) =>
+            patch({
+              [key + "X"]: Math.round(Math.min(56, Math.max(0, a))),
+              [key + "Y"]: Math.round(Math.min(58, Math.max(0, b))),
+            })
+          return (
+            <button
+              key={key}
+              style={{ [left ? "left" : "right"]: 6 + x, bottom: 6 + y }}
+              onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+              onPointerMove={(e) => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+                const rect = e.currentTarget.parentElement!.getBoundingClientRect()
+                move(
+                  (left ? e.clientX - rect.left : rect.right - e.clientX) - 30,
+                  rect.bottom - e.clientY - 30,
+                )
+              }}
+              onKeyDown={(e) => {
+                if (!e.key.startsWith("Arrow")) return
+                e.preventDefault()
+                move(
+                  x + (Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft")) * (left ? 4 : -4),
+                  y + 4 * (Number(e.key === "ArrowUp") - Number(e.key === "ArrowDown")),
+                )
+              }}
+            >
+              {key === "gas" ? "Gas" : "Belok"}
+            </button>
+          )
+        })}
+      </div>
+      <button
+        onClick={() => patch({ gasX: 0, gasY: 0, turnX: 0, turnY: 0, mirror: false, inset: 0, size: 100 })}
+      >
+        Reset posisi
+      </button>
+      {(["size", "inset", "opacity", "buttons"] as const).map((k) => (
         <label key={k}>
-          {{ size: "Ukuran stik", inset: "Jarak dari tepi", opacity: "Opasitas kontrol" }[k]} · {s[k]}
+          {
+            {
+              size: "Ukuran stik",
+              inset: "Jarak dari tepi",
+              opacity: "Opasitas stik",
+              buttons: "Opasitas tombol",
+            }[k]
+          }{" "}
+          · {s[k]}
           {k === "inset" ? " px" : "%"}
           <input
             type="range"
@@ -101,4 +167,18 @@ export function Settings({
       ))}
     </details>
   )
+}
+
+function Calibration({ c }: { c: Controller }) {
+  const el = useRef<HTMLOutputElement>(null)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const pad = c.pad === null ? null : navigator.getGamepads?.()[c.pad]
+      if (!pad || !el.current) return
+      const [a, b] = padAxes(pad, c.deadzone, c.invert, c.binding)
+      el.current.value = "Gas " + Math.round(a * 100) + "% · Belok " + Math.round(b * 100) + "%"
+    }, 80)
+    return () => clearInterval(timer)
+  }, [c])
+  return <output ref={el}>Gerakkan kedua analog</output>
 }

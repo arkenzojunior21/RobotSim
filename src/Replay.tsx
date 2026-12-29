@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef } from "react"
+import { lazy, Suspense } from "react"
+const Review = lazy(() => import("./Review3D").then((m) => ({ default: m.Review3D })))
 import type { Recorder, Sample, Sport } from "./record"
 export function Radar({ sample, game }: { sample: Sample; game: Sport }) {
   const sumo = game === "Sumo",
@@ -38,9 +40,14 @@ export function Replay({ record: r, game }: { record: Recorder; game: Sport }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [i, seek] = useState(0),
     [rate, set] = useState(0)
+  const [orbit, view] = useState(false)
   const f = r.frames
   useEffect(() => {
     if (!rate || !f.length) return
+    if (i >= f.length - 1) {
+      set(0)
+      return
+    }
     const id = setTimeout(
       () => seek((i + 1) % f.length),
       (1000 * ((f[i + 1]?.t ?? 0) - (f[i]?.t ?? 0) || 0.05)) / rate,
@@ -59,7 +66,15 @@ export function Replay({ record: r, game }: { record: Recorder; game: Sport }) {
       >
         Lihat ulang
       </button>
-      <dialog ref={dialog} className="replay" aria-label="Analisis gerak" onClose={() => set(0)}>
+      <dialog
+        ref={dialog}
+        className="replay"
+        aria-label="Analisis gerak"
+        onClose={() => {
+          set(0)
+          view(false)
+        }}
+      >
         <header>
           <h2>Analisis gerak</h2>
           <button onClick={() => dialog.current?.close()}>Tutup</button>
@@ -67,7 +82,49 @@ export function Replay({ record: r, game }: { record: Recorder; game: Sport }) {
         <p>
           {game} · {r.distance.toFixed(2)} m ditempuh · puncak teramati {r.peak.toFixed(2)} m/s
         </p>
-        <Radar sample={f[i] ?? f[0]} game={game} />
+        <div className="rs-grid">
+          <button aria-pressed={!orbit} onClick={() => view(false)}>
+            Peta
+          </button>
+          <button aria-pressed={orbit} onClick={() => view(true)}>
+            Orbit 3D
+          </button>
+          <button
+            onClick={() => {
+              const data = f.flatMap((s) =>
+                s.xy.map(([x, z], j) =>
+                  [
+                    s.t.toFixed(3),
+                    game === "Soccer" && j === s.xy.length - 1 ? "Bola" : "P" + (j + 1),
+                    ((x - 0.5) * r.span).toFixed(5),
+                    ((z - 0.5) * r.depth).toFixed(5),
+                  ].join(","),
+                ),
+              )
+              const a = document.createElement("a")
+              a.download = "RobotSim-" + game + ".csv"
+              a.href = URL.createObjectURL(
+                new Blob([["detik,objek,x_m,z_m", ...data].join("\n")], { type: "text/csv" }),
+              )
+              a.click()
+              setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+            }}
+          >
+            Ekspor CSV
+          </button>
+        </div>
+        {orbit ? (
+          <Suspense fallback={<p>Menyiapkan 3D…</p>}>
+            <Review record={r} sample={f[i] ?? f[0]} />
+          </Suspense>
+        ) : (
+          <Radar sample={f[i] ?? f[0]} game={game} />
+        )}
+        <small>
+          {(f[i]?.t ?? 0).toFixed(1)} / {f.at(-1)!.t.toFixed(1)} detik aktif ·{" "}
+          {game === "Sumo" ? "Ronde terakhir" : "Pertandingan"}
+          {orbit ? " · Geser untuk memutar" : ""}
+        </small>
         <input
           type="range"
           aria-label="Waktu tayangan"
@@ -81,7 +138,14 @@ export function Replay({ record: r, game }: { record: Recorder; game: Sport }) {
         />
         <div className="rs-grid">
           {[0, 0.25, 0.5, 1].map((v) => (
-            <button key={v} aria-pressed={rate === v} onClick={() => set(v)}>
+            <button
+              key={v}
+              aria-pressed={rate === v}
+              onClick={() => {
+                if (v && i === f.length - 1) seek(0)
+                set(v)
+              }}
+            >
               {v ? v + "×" : "Jeda"}
             </button>
           ))}

@@ -16,7 +16,7 @@ export function soccerVenue(scene: T.Scene, teams: string[]) {
       g.fillText("ROBOT SIM", 512, 135)
       g.fillStyle = "#88a4da"
       g.font = "bold 44px Arial"
-      g.fillText("H A R P A S T U M   /   A R E N A", 512, 204)
+      g.fillText("A R E N A   /   L I N T A S", 512, 204)
     }),
     toneMapped: false,
   })

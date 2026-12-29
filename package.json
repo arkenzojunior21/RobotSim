@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node offline.mjs",
     "preview": "vite preview",
     "smoke": "node smoke.mjs",
     "test": "tsx test.ts && tsx push.test.ts && tsx traction.test.ts && tsx bump.test.ts && tsx lift.test.ts && tsx fairness.test.ts && tsx soccer.test.ts && tsx arena.test.ts"

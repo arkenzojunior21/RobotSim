@@ -1,0 +1,6 @@
+{
+ "name":"RobotSim · Sumo dan Soccer","short_name":"RobotSim","lang":"id","start_url":"./","scope":"./","display":"standalone",
+ "theme_color":"#151e34","background_color":"#101e39",
+ "icons":[{"src":"./icon-192.png","type":"image/png","sizes":"192x192"},{"src":"./icon-512.png","type":"image/png","sizes":"512x512"}],
+ "shortcuts":[{"name":"Sumo","url":"./#tanding"},{"name":"Soccer","url":"./#soccer"}]
+}

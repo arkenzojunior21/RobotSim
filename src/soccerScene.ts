@@ -1,13 +1,14 @@
+import { resolutionBudget } from "./preferences"
 import { graphics } from "./preferences"
 import { soccerVenue } from "./soccerVenue"
 import * as T from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
+
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js"
 import { paint } from "./venue"
 import { heading, pitch, walls, type SoccerGame } from "./soccer"
 
-const teams = ["#285bff", "#9945ed"]
+import { soccerModel, teams, material, steel, black, navy, white, mesh, box } from "./soccerModel"
 const { x: X, z: Z, mouth: M, depth: D, height: H, radius: radius } = pitch
 function artwork() {
   return paint(2400, 1400, (g) => {
@@ -51,12 +52,13 @@ function artwork() {
 }
 export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   const scene = new T.Scene()
-  const renderer = new T.WebGLRenderer({ antialias: true })
+  const renderer = new T.WebGLRenderer({ antialias: graphics().shadows })
   const quality = graphics()
   renderer.setPixelRatio(Math.min(devicePixelRatio, quality.ratio))
+  const budget = resolutionBudget(renderer)
   renderer.shadowMap.enabled = quality.shadows
   renderer.shadowMap.type = T.PCFSoftShadowMap
-  renderer.domElement.setAttribute("aria-label", "Harpastum Arena dengan robot dan bola")
+  renderer.domElement.setAttribute("aria-label", "Arena Lintas dengan robot dan bola")
   host.append(renderer.domElement)
   scene.background = new T.Color("#10192b")
   const venue = soccerVenue(scene, teams)
@@ -76,32 +78,6 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2 })
   sun.shadow.camera.updateProjectionMatrix()
   scene.add(sun)
-  const material = (color: string, metalness = 0.15) =>
-    new T.MeshStandardMaterial({ color, roughness: 0.5, metalness })
-  const steel = material("#a5b1c3", 0.82),
-    black = material("#10141c"),
-    navy = material("#27344d"),
-    white = material("#eff6ff"),
-    yellow = material("#ffba29")
-  function mesh(parent: T.Object3D, geo: T.BufferGeometry, mat: T.Material, x: number, y: number, z: number) {
-    const m = new T.Mesh(geo, mat)
-    m.position.set(x, y, z)
-    parent.add(m)
-    return m
-  }
-  function box(
-    p: T.Object3D,
-    m: T.Material,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    r = 0,
-  ) {
-    return mesh(p, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), m, x, y, z)
-  }
   const pitchSurface = mesh(
     scene,
     new T.PlaneGeometry(3, 1.75),
@@ -198,127 +174,14 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   )
   mesh(ball, new T.TubeGeometry(seam, 80, 0.0012, 6, true), white, 0, 0, 0)
   const models = game.robots.map((_, i) => {
-    const root = new T.Group(),
-      team = material(teams[i % 2])
+    const compact = game.chassis[i]
+    const { root, wheels, marker } = soccerModel(i, compact)
     scene.add(root)
-    // Open twin-rail chassis, bent side guides and an exposed controller deck.
-    const rail = material("#eabd23", 0.46),
-      rubber = material("#17225d")
-    box(root, rail, -0.012, 0.023, 0, 0.144, 0.009, 0.135, 0.003)
-    box(root, team, 0.061, 0.052, 0, 0.01, 0.098, 0.178, 0.002)
-    box(root, rail, 0.049, 0.064, 0, 0.012, 0.011, 0.164)
-    box(root, black, -0.079, 0.084, 0, 0.008, 0.011, 0.135)
-    for (let j = -5; j <= 5; j++) box(root, steel, -0.079, 0.084, j * 0.011, 0.009, 0.005, 0.005)
-    function plate(points: number[][], z: number, thickness: number, m: T.Material) {
-      const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)))
-      mesh(
-        root,
-        new T.ExtrudeGeometry(shape, {
-          depth: thickness,
-          bevelThickness: 0.0006,
-          bevelSize: 0.0006,
-          bevelSegments: 1,
-        }),
-        m,
-        0,
-        0,
-        z - thickness / 2,
-      )
-    }
-    const wheels = []
-    for (const s of [-1, 1]) {
-      plate(
-        [
-          [0.002, 0.006],
-          [0.09, 0.006],
-          [0.09, 0.104],
-          [0.023, 0.104],
-          [0.002, 0.052],
-        ],
-        s * 0.086,
-        0.006,
-        team,
-      )
-      plate(
-        [
-          [-0.089, 0.029],
-          [0.053, 0.029],
-          [0.053, 0.057],
-          [-0.055, 0.057],
-          [-0.077, 0.151],
-          [-0.088, 0.151],
-        ],
-        s * 0.061,
-        0.009,
-        rail,
-      )
-      box(root, team, 0.078, 0.038, s * 0.077, 0.024, 0.009, 0.02)
-      box(root, steel, -0.045, 0.044, s * 0.035, 0.04, 0.031, 0.046, 0.004)
-      const wheel = new T.Group()
-      root.add(wheel)
-      wheels.push(wheel)
-      wheel.position.set(-0.035, 0.035, s * 0.084)
-      mesh(wheel, new T.CylinderGeometry(0.035, 0.035, 0.024, 32), rubber, 0, 0, 0).rotation.x = Math.PI / 2
-      for (const [r, z, m] of [
-        [0.027, 0.012, rail],
-        [0.011, 0.014, team],
-        [0.006, 0.015, black],
-      ] as const)
-        mesh(wheel, new T.CylinderGeometry(r, r, 0.004, 20), m, 0, 0, s * z).rotation.x = Math.PI / 2
-      for (let j = 0; j < 10; j++) {
-        const a = (j * Math.PI) / 5
-        box(
-          wheel,
-          navy,
-          0.019 * Math.cos(a),
-          0.019 * Math.sin(a),
-          s * 0.014,
-          0.012,
-          0.002,
-          0.001,
-        ).rotation.z = a
-      }
-      for (const x of [0.033, 0.078])
-        mesh(root, new T.CylinderGeometry(0.0028, 0.0028, 0.002, 6), steel, x, 0.092, s * 0.09).rotation.x =
-          Math.PI / 2
-      for (let j = 0; j < 8; j++) box(root, rail, -0.017 + j * 0.0055, 0.066, s * 0.021, 0.002, 0.003, 0.006)
-      const line = new T.CatmullRomCurve3([
-        new T.Vector3(-0.06, 0.053, s * 0.04),
-        new T.Vector3(-0.04, 0.098, s * 0.048),
-        new T.Vector3(0.009, 0.056, s * 0.03),
-      ])
-      mesh(root, new T.TubeGeometry(line, 14, 0.0022, 6, false), s < 0 ? black : yellow, 0, 0, 0)
-    }
-    box(root, material("#132739"), 0.004, 0.055, 0, 0.077, 0.006, 0.105)
-    box(root, black, 0.003, 0.066, 0, 0.046, 0.016, 0.042)
-    box(root, steel, 0.011, 0.077, 0, 0.022, 0.006, 0.028)
-    for (let j = 0; j < 6; j++) box(root, yellow, -0.025 + j * 0.01, 0.063, 0.041, 0.005, 0.011, 0.009)
-    for (const x of [-0.029, 0.036])
-      for (const z of [-0.043, 0.043])
-        mesh(root, new T.CylinderGeometry(0.003, 0.003, 0.014, 8), steel, x, 0.056, z)
-    for (let j = 0; j < 4; j++) box(root, navy, -0.021 + j * 0.014, 0.062, -0.036, 0.01, 0.011, 0.013)
-    const arrow = new T.Shape()
-    arrow.moveTo(0.094, 0)
-    arrow.lineTo(0.048, 0.034)
-    arrow.lineTo(0.06, 0)
-    arrow.lineTo(0.048, -0.034)
-    const marker = mesh(
-      root,
-      new T.ShapeGeometry(arrow),
-      new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide }),
-      0,
-      0.106,
-      0,
-    )
-    marker.rotation.x = -Math.PI / 2
-    root.traverse((m) => {
-      if (m instanceof T.Mesh) m.castShadow = true
-    })
     const tag = document.createElement("span")
     tag.className = "football-label"
     tag.style.background = i % 2 ? "#6828ac" : "#184acc"
     host.append(tag)
-    return { root, wheels, tag, marker }
+    return { root, wheels, tag, marker, compact }
   })
   const camera = new T.PerspectiveCamera(39, 1, 0.01, 40),
     top = new T.OrthographicCamera(-2, 2, 1, -1, 0.01, 40)
@@ -370,6 +233,21 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   orbit.addEventListener("change", redraw)
   function draw(seconds: number, force = false, lead = 0) {
     if (inspecting && game.phase !== "ready") reset()
+    models.forEach((old, i) => {
+      const compact = game.chassis[i]
+      if (old.compact === compact) return
+      scene.remove(old.root)
+      old.root.traverse((obj) => {
+        if (obj instanceof T.Mesh) {
+          obj.geometry.dispose()
+          obj.material.dispose()
+        }
+      })
+      const model = soccerModel(i, compact)
+      models[i] = { ...model, compact, tag: old.tag }
+      scene.add(model.root)
+      dirty = true
+    })
     if (!dirty && !seconds && !force) return
     dirty = false
     const view = overhead ? top : camera
@@ -381,7 +259,9 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
     ball.rotation.z -= (vel.x * seconds) / radius
     ball.rotation.x += (vel.z * seconds) / radius
     const labels: { x: number; y: number }[] = []
-    models.forEach(({ root, wheels, tag, marker }, i) => {
+    models.forEach(({ root, wheels, tag, marker, compact }, i) => {
+      const modelName = compact ? "RS Laju · 4 roda" : "RS Arus · 2 roda"
+      if (tag.title !== modelName) tag.title = modelName
       marker.visible = !inspecting
       root.visible = i < game.count
       tag.hidden = inspecting || !root.visible
@@ -395,9 +275,11 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
       wheels.forEach(
         (wheel, j) =>
           (wheel.rotation.z -=
-            ((v.x * Math.cos(angle) + v.z * Math.sin(angle) + (j ? 1 : -1) * 0.086 * robot.angvel().y) *
+            ((v.x * Math.cos(angle) +
+              v.z * Math.sin(angle) +
+              Math.sign(wheel.position.z) * Math.abs(wheel.position.z) * robot.angvel().y) *
               seconds) /
-            0.035),
+            (compact ? 0.029 : 0.035)),
       )
       const label = new T.Vector3(root.position.x, 0.165, root.position.z).project(view)
       tag.textContent =
@@ -412,6 +294,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
       tag.style.top = "calc(" + y + "px - " + (overhead ? Math.round(host.clientHeight * 0.045) : 5) + "px)"
     })
     venue(game, view, inspecting)
+    budget()
     renderer.render(scene, view)
   }
   return {
@@ -423,7 +306,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
       overhead = false
       orbit.minDistance = 0.29
       orbit.target.set(p.x, 0.06, p.z)
-      camera.position.set(p.x + (team ? 0.27 : -0.27), 0.31, p.z + 0.32)
+      camera.position.set(p.x + (team % 2 ? 0.27 : -0.27), 0.31, p.z + 0.32)
       orbit.update()
       dirty = true
     },
