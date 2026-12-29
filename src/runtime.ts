@@ -1,3 +1,4 @@
+import { Recorder } from "./record"
 import { MatchAudio } from "./matchAudio"
 import type { Binding } from "./bindings"
 import { createScene } from "./scene"
@@ -29,6 +30,10 @@ export function mount(
   fail: () => void,
   room?: Room,
 ) {
+  const record = new Recorder()
+  let startHits = 0,
+    meters = 0,
+    peak = 0
   const scene = createScene(host, setup)
   const sound = controllers ? new MatchAudio() : null
   let paused = false
@@ -140,6 +145,46 @@ export function mount(
       }
       room?.update(now, sim, input[0])
     }
+    if (controllers) {
+      const { phase, score, winner, rounds } = sim.status
+      const side = room && !room.host ? 1 : 0
+      if (phase === "countdown" && !record.active) {
+        record.reset()
+        if (!rounds) {
+          meters = peak = 0
+          startHits = sim.impacts
+        }
+      }
+      if (phase === "running" && !paused) {
+        record.sample(
+          delta,
+          sim.bots.map((b) => b.body.translation()),
+          side,
+          setup.diameter / 100,
+          setup.diameter / 100,
+        )
+      }
+      if ((phase === "round" || phase === "finished") && record.active) {
+        meters += record.distance
+        peak = Math.max(peak, record.peak)
+        if (score.includes(2)) {
+          record.distance = meters
+          record.peak = peak
+        }
+        record.finish(
+          {
+            game: "Sumo",
+            side,
+            score,
+            winner: winner ?? -1,
+            mode: room ? "Online" : (setup.bot ?? "Lokal"),
+            hits: sim.impacts - startHits,
+            kicks: 0,
+          },
+          score.includes(2),
+        )
+      }
+    }
     // Smooth the guest display between snapshots without changing authoritative physics.
     const smooth = room && !room.host && sim.status.phase === "running"
     sound?.update(
@@ -168,6 +213,7 @@ export function mount(
   }
   frame = requestAnimationFrame(animate)
   return {
+    record,
     pause(value: boolean) {
       paused = value
       keys.clear()

@@ -8,6 +8,7 @@ import {
   withBladeAngle,
   type MotorProfile,
 } from "./config"
+import { Audience } from "./watch"
 import { validDrive, type Drive } from "./input"
 import type { MatchStatus, Setup, Simulation } from "./simulation"
 
@@ -54,6 +55,11 @@ export const newCode = () =>
     (n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32],
   ).join("")
 export class Room {
+  private resumeId = crypto.randomUUID() as string
+  private retry = 0
+  private retryUntil = 0
+  private audience = new Audience()
+  private previous = ""
   private peer?: Peer
   private channel?: DataConnection
   private closed = false
@@ -89,6 +95,19 @@ export class Room {
       const started = Date.now()
       this.timer = window.setInterval(() => {
         const now = Date.now()
+        if (this.host && !this.joined)
+          this.audience.send(() => ({
+            xy: [
+              [0.33, 0.5],
+              [0.67, 0.5],
+            ],
+            score: [0, 0],
+            time: 60,
+            phase: "ready",
+          }))
+        if (this.retryUntil && now > this.retryUntil)
+          return this.fail("Sambungan tidak pulih dalam 15 detik.")
+        if (this.retryUntil) return
         if (this.channel?.open) {
           if (now - this.lastSeen > 15000 || now - this.lastPacket > 20000)
             return this.fail("Koneksi lawan terputus.")
@@ -97,7 +116,7 @@ export class Room {
           this.fail("Waktu koneksi habis. Buat room baru atau coba jaringan lain.")
       }, 1000)
       peer.on("error", (e) => {
-        if (!this.channel?.open)
+        if (!this.channel?.open && !this.retryUntil)
           this.fail(
             e.type === "peer-unavailable"
               ? "Room tidak ditemukan. Periksa kode atau minta room baru."
@@ -105,33 +124,71 @@ export class Room {
           )
       })
       peer.on("disconnected", () => {
-        if (!this.channel?.open) this.fail("Layanan room terputus. Coba lagi.")
+        if (!this.closed && !peer.destroyed) peer.reconnect()
       })
       peer.on("connection", (c) => {
-        if (!this.host || this.channel || c.serialization !== "json") {
+        if (this.host && this.audience.accept(c)) return
+        if (
+          !this.host ||
+          this.channel ||
+          c.serialization !== "json" ||
+          (this.joined && c.metadata?.resume !== this.resumeId)
+        ) {
           c.close()
           return
         }
+        if (!this.joined && typeof c.metadata?.resume === "string") this.resumeId = c.metadata.resume
         this.attach(c)
       })
       peer.on("open", () => {
+        if (this.joined || this.channel) return
         if (this.host) this.events.waiting()
-        else this.attach(peer.connect(id, { serialization: "json", reliable: true }))
+        else this.dial()
       })
     } catch {
       this.fail("WebRTC tidak tersedia. Gunakan browser terbaru.")
     }
   }
+  private dial() {
+    if (this.closed || !this.peer || this.channel) return
+    if (!this.peer.open) {
+      this.retry = window.setTimeout(() => this.dial(), 900)
+      return
+    }
+    this.attach(
+      this.peer.connect(prefix + this.code, {
+        serialization: "json",
+        reliable: true,
+        metadata: { resume: this.resumeId },
+      }),
+    )
+  }
   private attach(c: DataConnection) {
     this.channel = c
     c.on("open", () => {
+      if (this.channel !== c) return
+      this.retryUntil = 0
       this.lastPacket = this.lastSeen = Date.now()
+      if (this.joined) {
+        this.lastSent = -1000
+        if (!this.host) this.ready()
+        return
+      }
       if (!this.host) this.send({ motor: { ...this.setup.profiles[0], id: "guest", name: "P2" } })
     })
-    c.on("close", () => this.fail("Lawan meninggalkan room."))
-    c.on("error", () => this.fail("Koneksi gagal. Coba jaringan lain."))
+    const lost = () => {
+      if (this.closed || this.channel !== c) return
+      this.channel = undefined
+      if (!this.joined) return this.fail("Koneksi gagal. Coba jaringan lain.")
+      this.retryUntil ||= Date.now() + 15000
+      this.drive = [0, 0]
+      this.events.ping(-1)
+      if (!this.host) this.retry = window.setTimeout(() => this.dial(), 900)
+    }
+    c.on("close", lost)
+    c.on("error", lost)
     c.on("data", (raw) => {
-      if (this.closed || !raw || typeof raw !== "object") return
+      if (this.channel !== c || this.closed || !raw || typeof raw !== "object") return
       const m = raw as {
         ping: number
         pong: number
@@ -199,13 +256,26 @@ export class Room {
     return performance.now() - this.lastDrive < 350 ? this.drive : [0, 0]
   }
   update(now: number, sim: Simulation, drive: Drive) {
-    const interval = sim.status.phase === "ready" || sim.status.phase === "finished" ? 250 : 30
+    if (this.host)
+      this.audience.send(() => ({
+        xy: sim.bots.map((b) => {
+          const p = b.body.translation()
+          return [0.5 + (p.x * 100) / sim.setup.diameter, 0.5 + (p.z * 100) / sim.setup.diameter]
+        }),
+        score: sim.status.score,
+        time: sim.status.time,
+        phase: sim.status.phase,
+      }))
+    const key = this.host ? sim.status.phase : drive.join()
+    const idle = sim.status.phase === "ready" || sim.status.phase === "finished"
+    const interval = key !== this.previous ? 0 : idle ? 240 : this.host ? 16 : 80
     if (
       now - this.lastSent < interval ||
       !this.channel?.open ||
-      this.channel.dataChannel.bufferedAmount > 16384
+      this.channel.dataChannel.bufferedAmount > 4096
     )
       return
+    this.previous = key
     this.lastSent = now
     const seq = ++this.seq
     if (!this.host) return this.send({ drive, seq })
@@ -242,6 +312,7 @@ export class Room {
     if (this.closed) return
     this.closed = true
     clearInterval(this.timer)
+    clearTimeout(this.retry)
     this.send({ leave: true })
     this.peer?.destroy()
   }

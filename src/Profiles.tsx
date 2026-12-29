@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { useState, useEffect, useRef } from "react"
 import { type MotorProfile, profileFields, withBladeAngle } from "./config"
+import { read, save, steering } from "./preferences"
 import { validMotor } from "./online"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
@@ -164,6 +165,55 @@ export function Profiles({
       <h3>Cadangan akun</h3>
       {user ? (
         <>
+          <section className="rs">
+            <h3>Nama, tim & respons kontrol</h3>
+            <p>Unggah ke akun ini atau ganti setelan lokal dari akun. Muat ulang sesudah memulihkan.</p>
+            <div className="rs-grid">
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const data = {
+                      player: read("player", { name: "Pilot", team: "", country: "Indonesia" }),
+                      controls: [steering(0), steering(1)],
+                    }
+                    const { error } = await (await cloud()).auth.updateUser({ data: { robotsim: data } })
+                    if (error) throw error
+                    notify("Identitas dan kontrol dicadangkan.")
+                  })
+                }
+              >
+                Cadangkan kendali
+              </button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const { data } = await (await cloud()).auth.getUser()
+                    const info = data.user?.user_metadata.robotsim
+                    if (!info) return notify("Belum ada cadangan kontrol.")
+                    if (
+                      !Array.isArray(info.controls) ||
+                      info.controls.length !== 2 ||
+                      !["name", "team", "country"].every(
+                        (k) => typeof info.player?.[k] === "string" && info.player[k].length <= 28,
+                      )
+                    )
+                      throw Error()
+                    if (
+                      !save("player", info.player) ||
+                      !save("control0", info.controls[0]) ||
+                      !save("control1", info.controls[1])
+                    )
+                      throw Error()
+                    location.reload()
+                  })
+                }
+              >
+                Pulihkan kendali
+              </button>
+            </div>
+          </section>
           <p>{user} · Unggah memperbarui profil dengan ID yang sama di akun ini.</p>
           <div className="row">
             <button

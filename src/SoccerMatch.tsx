@@ -1,4 +1,6 @@
 import { calibrate, graphics } from "./preferences"
+import { Recorder } from "./record"
+import { Replay } from "./Replay"
 import { MatchAudio } from "./matchAudio"
 import { useEffect, useState, useRef, type ReactNode } from "react"
 import {
@@ -21,6 +23,7 @@ import { initPhysics } from "./simulation"
 import { SoccerGame, dt, type Command } from "./soccer"
 import { soccerScene } from "./soccerScene"
 import { SoccerRoom } from "./soccerRoom"
+import { Watch, Invite, invitation } from "./watch"
 import { newCode } from "./online"
 import "./soccer.css"
 
@@ -43,6 +46,7 @@ export function Soccer({
   fullButton: ReactNode
   help: () => void
 }) {
+  const [record] = useState(() => new Recorder())
   const host = useRef<HTMLDivElement>(null)
   const match = useRef<SoccerGame | null>(null),
     scene = useRef<ReturnType<typeof soccerScene> | null>(null)
@@ -51,8 +55,8 @@ export function Soccer({
   const [count, setCount] = useState(4),
     [players, setPlayers] = useState(1)
   const network = useRef<SoccerRoom | null>(null)
-  const [online, setOnline] = useState(false),
-    [code, setCode] = useState(""),
+  const [online, setOnline] = useState(!!invitation("Soccer")),
+    [code, setCode] = useState(invitation("Soccer")),
     [message, setMessage] = useState("")
   const [, refresh] = useState(0)
   const room = network.current
@@ -129,6 +133,8 @@ export function Soccer({
         const { fps } = graphics()
         let rendered = 0,
           drawTime = 0
+        let hits = 0,
+          kicks = 0
         let previous = performance.now(),
           elapsed = 0,
           last = ""
@@ -180,6 +186,31 @@ export function Soccer({
             } else kick.current.fill(false)
           }
           net?.sync(local)
+          if (g.phase === "ready") record.active = false
+          if (g.phase === "countdown" && !record.active) {
+            record.reset()
+            hits = g.impacts
+            kicks = g.kicks
+          }
+          if (g.phase === "live" && !g.paused)
+            record.sample(
+              delta,
+              [...g.robots.slice(0, g.count), g.ball].map((b) => b.translation()),
+              g.localSlot,
+              3,
+              1.75,
+            )
+          else record.last = undefined
+          if (g.phase === "finished" && record.active)
+            record.finish({
+              game: "Soccer",
+              mode: (net ? "Online" : g.humans === 1 ? "Solo" : "Lokal") + (g.count === 4 ? " 2v2" : " 1v1"),
+              side: g.localSlot % 2,
+              score: g.score,
+              hits: g.impacts - hits,
+              kicks: g.kicks - kicks,
+              winner: g.winner,
+            })
           sound.update(
             g.phase,
             Math.ceil(g.timer),
@@ -295,6 +326,7 @@ export function Soccer({
           </time>
           <b>{g?.score[1] ?? 0}</b>
           <strong>Ungu</strong>
+          {room && <small className="rs-ping">{room.rtt === undefined ? "Online" : room.rtt + " ms"}</small>}
         </div>
         <div className="stage-actions">
           {!ready && !finished && !g?.paused && (
@@ -390,6 +422,7 @@ export function Soccer({
                 {finished ? "Main lagi" : "Lanjutkan"}
               </button>
             )}
+            <Replay game="Soccer" record={record} />
             <button onClick={() => (guest ? leave() : setup())}>
               {guest ? "Keluar room" : "Kembali ke persiapan"}
             </button>
@@ -478,7 +511,8 @@ export function Soccer({
                       >
                         {room.code}
                       </button>{" "}
-                      · Kamu P{g!.localSlot + 1} · {g!.humans.toString(2).split("1").length - 1}/{size}
+                      <Invite game="Soccer" code={room.code} /> · Kamu P{g!.localSlot + 1} ·{" "}
+                      {g!.humans.toString(2).split("1").length - 1}/{size}
                     </>
                   ) : (
                     "Menghubungkan…"
@@ -497,6 +531,7 @@ export function Soccer({
                   <button disabled={!g || code.length !== 9} onClick={() => connect(false)}>
                     Gabung
                   </button>
+                  <Watch code={code} game="Soccer" />
                 </div>
               )
             ) : !solo && size === 4 ? (

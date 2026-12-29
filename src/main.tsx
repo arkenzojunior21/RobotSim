@@ -2,6 +2,9 @@ import { muted, setMuted } from "./matchAudio"
 import { Dashboard } from "./Dashboard"
 import { lazy, Suspense } from "react"
 import { steering, save } from "./preferences"
+import { Watch, Invite, invitation } from "./watch"
+import { Replay } from "./Replay"
+import { Player } from "./Hub"
 import { Bench, Preview } from "./Bench"
 import { Guide } from "./Guide"
 import { Settings } from "./Settings"
@@ -108,8 +111,8 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
 function App() {
   useMenu()
   const [routeHash, setRouteHash] = useState(location.hash)
-  const soccer = routeHash === "#soccer"
-  const home = !soccer && routeHash !== "#tanding"
+  const soccer = routeHash.split("?")[0] === "#soccer"
+  const home = !soccer && routeHash.split("?")[0] !== "#tanding"
   const [expanded, expand] = useState(!matchMedia("(max-width: 660px)").matches)
   const enter = () => {
     location.hash = "tanding"
@@ -187,11 +190,18 @@ function App() {
   const setInspect = (w: typeof inspect) =>
     setPreview(setup.profiles.find((p) => p.weight === w) ?? defaultProfile(w))
   const [modal, show] = useState<
-    "profiles" | "online" | "pause" | "garage" | "tune" | "help" | "pad" | number | null
+    "player" | "profiles" | "online" | "pause" | "garage" | "tune" | "help" | "pad" | number | null
   >(returning ? "profiles" : null)
   const link = useRef<Room | null>(null)
   const [session, connect] = useState<{ room: Room; setup: Setup }>()
   const [code, setCode] = useState("")
+  useEffect(() => {
+    const join = invitation("Sumo")
+    if (join) {
+      setCode(join)
+      show("online")
+    }
+  }, [routeHash])
   const [message, notify] = useState("")
   const [waiting, wait] = useState(false)
   const [remoteReady, acknowledge] = useState(false)
@@ -471,6 +481,7 @@ function App() {
               </span>
             )}
           </button>
+          <button onClick={() => show("player")}>Profil</button>
         </nav>
         <button disabled={playing} onClick={() => show("help")}>
           <BookOpen />
@@ -504,7 +515,9 @@ function App() {
             <div className="stage-actions">
               {room && (
                 <>
-                  <span className="latency">{ping === undefined ? "Online" : ping + " ms"}</span>
+                  <span className="latency">
+                    {ping === undefined ? "Online" : ping < 0 ? "Menyambung…" : ping + " ms"}
+                  </span>
                   <button aria-label="Keluar room" data-hint="Keluar room" onClick={leaveRoom}>
                     <X />
                   </button>
@@ -743,6 +756,7 @@ function App() {
                     <ArrowRight />
                   </button>
                 )}
+                {engine.current && <Replay game="Sumo" record={engine.current.record} />}
                 <button onClick={() => (room ? leaveRoom() : sim?.reset())}>
                   {room ? "Tinggalkan duel" : "Kembali ke persiapan"}
                 </button>
@@ -948,6 +962,7 @@ function App() {
           {waiting && (
             <div className="room-code">
               <strong>{link.current?.code}</strong>
+              <Invite game="Sumo" code={link.current!.code} />
               <button
                 onClick={async () => {
                   try {
@@ -993,6 +1008,7 @@ function App() {
                 <button className="primary" disabled={code.length !== 9}>
                   Gabung
                 </button>
+                <Watch code={code} game="Sumo" />
               </form>
             </>
           ) : (
@@ -1213,6 +1229,11 @@ function App() {
               </div>
             </>
           )}
+        </Modal>
+      )}
+      {modal === "player" && (
+        <Modal title="Profil pemain" close={close}>
+          <Player backup={() => show("profiles")} />
         </Modal>
       )}
       {modal === "profiles" && (
