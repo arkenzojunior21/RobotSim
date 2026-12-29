@@ -44,13 +44,35 @@ assert.equal(link.read(6100).level, "weak")
 assert.equal(leadSeconds(150, 130), 0)
 assert.equal(leadSeconds(30, 90), 0.045)
 
-import {soccerModel} from "./src/soccerModel"
-import {Box3,Vector3} from "three"
-for(const compact of [false,true]){
- const model=soccerModel(1,compact)
- assert.equal(model.wheels.length,compact?4:2)
- const bounds=new Box3().setFromObject(model.root,true)
- const size=bounds.getSize(new Vector3())
- assert.ok(Math.max(size.x,size.y,size.z)<=.2)
- assert.ok(Math.abs(bounds.min.y)<.003)
+import { soccerModel } from "./src/soccerModel"
+import { Box3, Vector3 } from "three"
+for (const compact of [false, true]) {
+  const model = soccerModel(1, compact)
+  assert.equal(model.wheels.length, compact ? 4 : 2)
+  const bounds = new Box3().setFromObject(model.root, true)
+  const size = bounds.getSize(new Vector3())
+  assert.ok(Math.max(size.x, size.y, size.z) <= 0.2)
+  assert.ok(Math.abs(bounds.min.y) < 0.003)
 }
+
+import { sprint, curve } from "./src/engineering"
+for (const weight of ["500 g", "1 kg", "3 kg"] as const) {
+  const p = defaultProfile(weight)
+  const chart = curve(p, "melamine")
+  assert.equal(chart.at(-1)!.force, 0)
+  assert.ok(chart[0].force > 0)
+  const r = await sprint(p, "melamine")
+  assert.ok(r.points.length > 12 && r.stop !== null && Number.isFinite(r.center.z))
+}
+
+import { reconcile } from "./src/merge"
+const source = defaultProfile("3 kg")
+const first = reconcile([source], [], {}, () => "copy")
+assert.equal(first.uploads.length, 1)
+const remote = { ...source, rpm: 620 },
+  local = { ...source, rpm: 800 }
+assert.equal(reconcile([source], [remote], first.base, () => "copy").merged[0].rpm, 620)
+const conflict = reconcile([local], [remote], first.base, () => "copy")
+assert.equal(conflict.merged.length, 2)
+assert.equal(conflict.uploads[0].id, "copy")
+assert.equal(reconcile(conflict.merged, conflict.merged, conflict.base, () => "dup").uploads.length, 0)

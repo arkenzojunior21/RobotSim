@@ -9,6 +9,10 @@ export type Result = {
   mode: string
   score: number[]
   side: number
+  contact?: number
+  possession?: number[]
+  saves?: number[]
+  shots?: number[]
   hits: number
   kicks: number
   peak: number

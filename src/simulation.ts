@@ -72,7 +72,11 @@ export function layout(profile: MotorProfile) {
   }
 }
 
+function relativeVoltage(bot: Bot) {
+  return (bot.profile.battery / 100) * (1 - Math.min(0.06, Math.max(0, bot.dutySeconds - 1) * 0.001))
+}
 interface Bot {
+  dutySeconds: number
   body: Physics.RigidBody
   shape: ReturnType<typeof layout>
   profile: MotorProfile
@@ -88,6 +92,7 @@ export class Simulation {
   readonly platform: Physics.Collider
   readonly ground: Physics.Collider
   impacts = 0
+  contactTime = 0
   private touching = false
   status = initialStatus()
   private think?: ReturnType<typeof opponent>
@@ -234,7 +239,7 @@ export class Simulation {
         )
       }
     }
-    return { body, shape, profile, colliders, input: [0, 0], turn: 0, wheelAngles: [0, 0] }
+    return { body, shape, profile, colliders, dutySeconds: 0, input: [0, 0], turn: 0, wheelAngles: [0, 0] }
   }
 
   private place() {
@@ -249,6 +254,7 @@ export class Simulation {
       bot.body.resetTorques(true)
       bot.input = [0, 0]
       bot.turn = 0
+      bot.dutySeconds = 0
       bot.wheelAngles = [0, 0]
     })
   }
@@ -261,6 +267,7 @@ export class Simulation {
   start(reset = false) {
     if (this.status.phase === "running" || this.status.phase === "countdown") return
     if (reset || this.status.phase === "finished") this.status = initialStatus()
+    if (!this.status.rounds) this.contactTime = 0
     this.place()
     this.remaining = maxRound
     const bot = this.setup.bot
@@ -323,7 +330,11 @@ export class Simulation {
     across.normalize()
     const upright = new Vector3(0, 1, 0).applyQuaternion(q).y
     const freeOmega = (profile.rpm * Math.PI) / (30 * profile.gearing)
-    const voltage = profile.battery / 100
+    // Relative discharge proxy, bounded at 6% per round. Identical commands
+    // on either side incur identical duty and no one gets a slot advantage.
+    bot.dutySeconds +=
+      stepTime * Math.max(Math.abs(command[0]), Math.abs(command[1]), Math.abs(command[2] ?? 0))
+    const voltage = relativeVoltage(bot)
     const freeSpeed = freeOmega * shape.radius * voltage
     const stallForce = (voltage * profile.torque * kgfCmToNm * profile.gearing) / shape.radius
     const turn = command[2] ?? 0
@@ -479,7 +490,10 @@ export class Simulation {
     const nose = new Vector3(0, sole, tip).applyQuaternion(q).add(body.translation())
     const slope = (hinge - edge) / (fold - tip)
     const load = shape.mass * gravity * profile.grip * surfaces[this.setup.surface].grip * 1.25
-    const force = Math.min(load, (2 * profile.torque * kgfCmToNm * profile.gearing) / shape.radius)
+    const force = Math.min(
+      load,
+      (2 * relativeVoltage(bot) * profile.torque * kgfCmToNm * profile.gearing) / shape.radius,
+    )
     const thrust = (bot.input[0] + bot.input[1]) * 0.5 * force
     return { forward, nose, height: nose.y + 0.006 * (slope - forward.y), thrust }
   }
@@ -634,6 +648,7 @@ export class Simulation {
           if (contact) break
         }
       if (contact && !this.touching) this.impacts++
+      if (contact) this.contactTime += stepTime
       this.touching = contact
     } else {
       this.touching = false

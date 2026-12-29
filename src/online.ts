@@ -27,11 +27,12 @@ export function validMotor(p: MotorProfile) {
   )
 }
 
-type Frame = { impacts?: number; status: MatchStatus; poses: number[][] }
+type Frame = { contact?: number; impacts?: number; status: MatchStatus; poses: number[][] }
 function validFrame(f: Frame) {
   const s = f?.status
   return (
     !!s &&
+    (f.contact === undefined || Number.isFinite(f.contact)) &&
     (f.impacts === undefined || Number.isSafeInteger(f.impacts)) &&
     ["ready", "countdown", "running", "round", "finished"].includes(s.phase) &&
     [s.time, s.rounds, s.countdown].every(Number.isFinite) &&
@@ -282,6 +283,9 @@ export class Room {
   ready() {
     if (!this.host) this.send({ ready: true })
   }
+  get recovering() {
+    return !!this.retryUntil
+  }
   remote(): Drive {
     return performance.now() - this.lastDrive < 350 ? this.drive : [0, 0]
   }
@@ -314,10 +318,11 @@ export class Room {
         q = b.body.rotation()
       return [p.x, p.y, p.z, q.x, q.y, q.z, q.w, ...b.wheelAngles]
     })
-    this.send({ seq, frame: { poses, impacts: sim.impacts, status: sim.status } })
+    this.send({ seq, frame: { poses, contact: sim.contactTime, impacts: sim.impacts, status: sim.status } })
   }
   receive(sim: Simulation, publish: (s: MatchStatus) => void) {
     if (!this.frame) return false
+    sim.contactTime = this.frame.contact ?? 0
     sim.impacts = this.frame.impacts ?? 0
     const { poses, status } = this.frame
     this.frame = undefined

@@ -58,7 +58,15 @@ export class Audience {
     for (const c of this.viewers) if (c.open && c.dataChannel.bufferedAmount < 4096) c.send(packet)
   }
 }
-export function Watch({ code, game }: { code: string; game: Sport }) {
+export function Watch({
+  code,
+  game,
+  accept,
+}: {
+  code: string
+  game: Sport
+  accept?: (score: number[]) => void
+}) {
   const [active, set] = useState(false),
     [feed, show] = useState<Feed>(),
     [error, warn] = useState("")
@@ -132,6 +140,21 @@ export function Watch({ code, game }: { code: string; game: Sport }) {
                 {game} · {feed.score.join(" – ")} · {Math.ceil(feed.time)} dtk
               </strong>
               <Radar sample={{ t: 0, xy: feed.xy }} game={game} />
+              {accept &&
+                feed.phase === "finished" &&
+                (feed.score[0] === feed.score[1] ? (
+                  <small>Seri · main ulang</small>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      accept([...feed.score])
+                      set(false)
+                    }}
+                  >
+                    Ambil skor akhir
+                  </button>
+                ))}
             </>
           ) : (
             "Menghubungkan…"

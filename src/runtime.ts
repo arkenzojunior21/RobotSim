@@ -137,7 +137,11 @@ export function mount(
       }
       const drive = (i: number) => calibrate(read(i), controllers?.current[i])
       const input = [drive(0), room ? room.remote() : drive(1)] as const
-      if ((!room || room.host) && sim.status.phase !== "ready" && sim.status.phase !== "finished") {
+      if (
+        (!room || (room.host && !room.recovering)) &&
+        sim.status.phase !== "ready" &&
+        sim.status.phase !== "finished"
+      ) {
         elapsed += delta
         while (elapsed >= stepTime) {
           sim.tick(input)
@@ -158,7 +162,7 @@ export function mount(
           startHits = sim.impacts
         }
       }
-      if (phase === "running" && !paused) {
+      if (phase === "running" && !paused && !room?.recovering) {
         record.sample(
           delta,
           sim.bots.map((b) => b.body.translation()),
@@ -187,6 +191,7 @@ export function mount(
             score,
             winner: winner ?? -1,
             mode: room ? "Online" : (setup.bot ?? "Lokal"),
+            contact: sim!.contactTime,
             hits: sim.impacts - startHits,
             kicks: 0,
           },

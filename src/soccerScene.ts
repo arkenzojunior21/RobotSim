@@ -256,6 +256,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
     ball.scale.setScalar(camera.aspect < 0.8 ? 1.15 : 1)
     const alpha = lead ? 1 - Math.exp(-seconds / 0.018) : 1
     ball.position.lerp(new T.Vector3(pos.x + vel.x * lead, radius, pos.z + vel.z * lead), alpha)
+    ball.rotation.y += game.ball.angvel().y * seconds
     ball.rotation.z -= (vel.x * seconds) / radius
     ball.rotation.x += (vel.z * seconds) / radius
     const labels: { x: number; y: number }[] = []

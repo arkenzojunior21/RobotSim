@@ -9,7 +9,10 @@ export function read<T>(key: string, fallback: T): T {
 }
 export function save(key: string, value: unknown) {
   try {
-    localStorage.setItem("rs:" + key, JSON.stringify(value))
+    const encoded = JSON.stringify(value)
+    if (localStorage.getItem("rs:" + key) === encoded) return true
+    localStorage.setItem("rs:" + key, encoded)
+    if (["player", "control0", "control1"].includes(key)) window.dispatchEvent(new Event("rs-account"))
     return true
   } catch {
     return false

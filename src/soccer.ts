@@ -50,7 +50,12 @@ export class SoccerGame {
   count = 4
   humans = 1
   localSlot = 0
-  chassis=[false,false,false,false]
+  power = [100, 100, 100, 100]
+  possession = [0, 0]
+  shots = [0, 0]
+  saves = [0, 0]
+  private lastTouch = 0
+  chassis = [false, false, false, false]
   configure(count: number, humans: number) {
     this.humans = humans
     if (this.count === count) return
@@ -109,6 +114,7 @@ export class SoccerGame {
     this.place(false)
   }
   place(restart: boolean) {
+    this.lastTouch = 0
     this.contacts = 0
     this.contest = 0
     this.trapped = 0
@@ -128,6 +134,9 @@ export class SoccerGame {
     }
   }
   start() {
+    this.possession = [0, 0]
+    this.shots = [0, 0]
+    this.saves = [0, 0]
     this.paused = false
     this.score = [0, 0]
     this.time = 180
@@ -145,7 +154,9 @@ export class SoccerGame {
     const sign = i % 2 ? -1 : 1
     const d = Math.hypot(b.x - p.x, b.z - p.z)
     const mate = this.robots[i < 2 ? i + 2 : i - 2].translation()
-    const support = i >= 2 && Math.hypot(mate.x - b.x, mate.z - b.z) < 0.61 && d > 0.24
+    const mateDistance = Math.hypot(mate.x - b.x, mate.z - b.z)
+    const support =
+      this.count === 4 && d > 0.24 && mateDistance < 0.7 && mateDistance + (i < 2 ? 0.18 : -0.06) < d
     if (d < 0.3 && this.trapped > 1.1) {
       const turn = Math.sign(b.z || 1) * sign
       if (this.trapped < 1.55) return { drive: [-0.69, -0.69], kick: false }
@@ -175,6 +186,11 @@ export class SoccerGame {
           z = b.z
         }
       }
+    }
+    if (!guard && !support && d > 0.35 && Math.abs(b.z) < 0.72 && Math.abs(b.x) < 1.3) {
+      const lead = clamp((d - 0.35) * 0.18, 0, 0.17)
+      x = clamp(x + lead * velocity.x, -1.37, 1.37)
+      z = clamp(z + lead * velocity.z, -0.745, 0.745)
     }
     const angle = heading(this.robots[i])
     const delta = Math.atan2(z - p.z, x - p.x) - angle
@@ -222,8 +238,14 @@ export class SoccerGame {
       front < 0.139 &&
       Math.abs(side) < 0.066
     ) {
-      this.ball.applyImpulse({ x: c * 0.183, y: 0, z: s * 0.183 }, true)
-      body.applyImpulse({ x: -c * 0.183, y: 0, z: -s * 0.183 }, true)
+      const impulse = 0.183 * clamp(this.power[i] / 100, 0.4, 1)
+      this.ball.applyImpulse({ x: c * impulse, y: 0, z: s * impulse }, true)
+      body.applyImpulse({ x: -c * impulse, y: 0, z: -s * impulse }, true)
+      this.shots[i % 2]++
+      this.ball.setAngvel(
+        { x: 0, y: clamp(this.ball.angvel().y + side * impulse * 950, -32, 32), z: 0 },
+        true,
+      )
       this.kicks++
       this.cooldown[i] = 0.52
     }
@@ -257,6 +279,8 @@ export class SoccerGame {
       speed = Math.hypot(v.x, v.z)
     const drag = Math.max(0, 1 - dt * (0.27 + 0.22 / Math.max(speed, 0.001)))
     this.ball.setLinvel({ x: v.x * drag, y: 0, z: v.z * drag }, true)
+    const before = this.ball.translation()
+    this.ball.setAngvel({ x: 0, y: this.ball.angvel().y * Math.exp(-dt * 2.1), z: 0 }, true)
     this.world.step()
     let mask = 0
     for (let i = 0; i < this.count; i++) {
@@ -288,6 +312,21 @@ export class SoccerGame {
           for (let n = 0; n < m.numContacts(); n++) if (m.contactDist(n) < 0.001) teams |= 1 << (i % 2)
         })
     })
+    if (teams === 1 || teams === 2) {
+      const side = teams - 1,
+        sign = side ? 1 : -1
+      this.possession[side] += dt
+      // A save needs an incoming shot on target and a deflection away.
+      if (
+        !(this.lastTouch & teams) &&
+        before.x * sign > 1 &&
+        v.x * sign > 0.3 &&
+        this.ball.linvel().x * sign <= 0 &&
+        Math.abs(before.z + ((X * sign - before.x) * v.z) / v.x) < M - Rb
+      )
+        this.saves[side]++
+    }
+    this.lastTouch = teams
     if (Math.hypot(b.x - this.anchor.x, b.z - this.anchor.z) > 0.085) {
       this.anchor = { x: b.x, z: b.z }
       this.trapped = 0

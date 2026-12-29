@@ -4,12 +4,33 @@ import { historyList } from "./record"
 export function Player({ backup }: { backup: () => void }) {
   const [user, set] = useState(() => read("player", { name: "Pilot", team: "", country: "Indonesia" }))
   const [status, note] = useState("")
+  const [color, paint] = useState(() => read("avatar", "#254bc2"))
   const rows = historyList()
+  const online = rows.filter((r) => r.mode.startsWith("Online"))
   const wins = rows.filter((r) => r.winner === r.side).length
   return (
     <>
       <div className="rs">
         <small>IDENTITAS LOKAL</small>
+        <div className="pilot">
+          <b style={{ backgroundColor: color }}>{user.name.slice(0, 2).toUpperCase()}</b>
+          <div>
+            {["#254bc2", "#6835b9", "#06664c", "#993a12"].map((v, i) => (
+              <button
+                key={v}
+                aria-label={"Warna avatar " + (i + 1)}
+                aria-pressed={color === v}
+                style={{ backgroundColor: v, color: "white" }}
+                onClick={() => {
+                  paint(v)
+                  save("avatar", v)
+                }}
+              >
+                {color === v ? "✓" : ""}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="rs-grid">
           {(["name", "team", "country"] as const).map((k) => (
             <label key={k}>
@@ -47,6 +68,19 @@ export function Player({ backup }: { backup: () => void }) {
           ? "★ Dua arena"
           : "☆ Coba dua arena"}
       </div>
+      <details className="rs">
+        <summary>Rekor online · {online.length} laga</summary>
+        {(["Sumo", "Soccer"] as const).map((game) => {
+          const games = online.filter((r) => r.game === game)
+          const won = games.filter((r) => r.side === r.winner).length
+          const draw = games.filter((r) => r.winner < 0).length
+          return (
+            <p key={game}>
+              {game} · {won} menang · {draw} seri · {games.length - won - draw} kalah
+            </p>
+          )
+        })}
+      </details>
       {rows.length > 0 && (
         <button
           onClick={async () => {
@@ -83,6 +117,13 @@ export function Player({ backup }: { backup: () => void }) {
             {r.game} · {r.score.join(" – ")} ·{" "}
             {r.winner < 0 ? "Seri" : r.winner === r.side ? "Menang" : "Kalah"}
           </h3>
+          {r.contact !== undefined && <p>Durasi kontak {r.contact.toFixed(2)} detik</p>}
+          {r.shots && (
+            <p>
+              Biru / Ungu · Tendangan {r.shots.join(" / ")} · Penyelamatan {r.saves?.join(" / ")} · Kontrol
+              bola {r.possession?.map((t) => t.toFixed(1)).join(" / ")} dtk
+            </p>
+          )}
           {r.distance.toFixed(2)} m · {r.hits} kontak {r.game === "Soccer" && " · " + r.kicks + " tendangan"}
         </div>
       ))}

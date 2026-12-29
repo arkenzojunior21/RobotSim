@@ -8,6 +8,7 @@ const prefix = prefixes.Soccer
 function frame(g: SoccerGame, slot: number) {
   return {
     slot,
+    metrics: [...g.possession, ...g.shots, ...g.saves],
     chassis: g.chassis.reduce((mask, v, i) => mask | (Number(v) << i), 0),
     count: g.count,
     kicks: g.kicks,
@@ -31,6 +32,10 @@ function valid(f: Frame) {
   return (
     f &&
     (f.chassis === undefined || (Number.isInteger(f.chassis) && f.chassis >= 0 && f.chassis < 16)) &&
+    (f.metrics === undefined ||
+      (Array.isArray(f.metrics) &&
+        f.metrics.length === 6 &&
+        f.metrics.every((n) => Number.isFinite(n) && n >= 0 && n < 1e5))) &&
     [2, 4].includes(f.count) &&
     [f.kicks ?? 0, f.impacts ?? 0].every(Number.isSafeInteger) &&
     Number.isInteger(f.slot) &&
@@ -59,6 +64,11 @@ function apply(g: SoccerGame, f: Frame) {
   g.configure(f.count, f.humans)
   g.impacts = f.impacts ?? 0
   g.kicks = f.kicks ?? 0
+  if (f.metrics) {
+    g.possession = f.metrics.slice(0, 2)
+    g.shots = f.metrics.slice(2, 4)
+    g.saves = f.metrics.slice(4)
+  }
   g.localSlot = f.slot
   g.chassis.forEach((_, i) => (g.chassis[i] = !!(f.chassis & (1 << i))))
   g.phase = f.phase
@@ -118,6 +128,10 @@ export class SoccerRoom {
   private last = 0
   private timeout = 0
   private seen = performance.now()
+  private missing = new Map<number, number>()
+  get recovering() {
+    return this.host ? this.missing.size > 0 : this.connected && !this.uplink?.open
+  }
   connected = false
   constructor(
     readonly host: boolean,
@@ -163,12 +177,17 @@ export class SoccerRoom {
           }
           for (const [id, seat] of this.seats) if (seat === slot) this.seats.delete(id)
           if (token) this.seats.set(token, slot)
+          this.missing.delete(slot)
           this.guests.set(slot, c)
+          if (previous === undefined)
+            this.game.power[slot] = [40, 60, 80, 100].includes(c.metadata?.power) ? c.metadata.power : 100
           if (previous === undefined) this.game.chassis[slot] = c.metadata?.compact === true
           this.game.humans |= 1 << slot
           this.update()
           const remove = () => {
             if (this.closed || this.guests.get(slot) !== c) return
+            if (!["finished", "ready"].includes(this.game.phase))
+              this.missing.set(slot, performance.now() + 15000)
             this.guests.delete(slot)
             this.held.delete(slot)
             this.inputs.delete(slot)
@@ -220,12 +239,14 @@ export class SoccerRoom {
           metadata: {
             resume: this.resumeId,
             team: this.team,
+            power: this.game.power[this.game.localSlot],
             compact: this.game.chassis[this.game.localSlot],
           },
         }))
         const lost = () => {
           if (this.closed || this.uplink !== c) return
           this.uplink = undefined
+          this.update()
           if (!this.connected) return error()
           this.probes.clear()
           this.samples.clear()
@@ -276,6 +297,12 @@ export class SoccerRoom {
       return
     }
     const g = this.game
+    for (const [slot, until] of this.missing) {
+      if (now >= until || g.phase === "ready") {
+        this.missing.delete(slot)
+        this.update()
+      }
+    }
     if (this.host)
       this.audience.send(() => ({
         xy: [...g.robots.slice(0, g.count), g.ball].map((b) => {

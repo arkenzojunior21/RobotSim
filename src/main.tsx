@@ -7,12 +7,13 @@ import { Lobby } from "./Lobby"
 import { Watch, Invite, invitation } from "./watch"
 import { Replay } from "./Replay"
 import { Player } from "./Hub"
+import { Engineering } from "./MotorCharts"
 import { Bench, Preview } from "./Bench"
 import { Guide } from "./Guide"
 import { Settings } from "./Settings"
 import { Cup } from "./Cup"
 const Soccer = lazy(() => import("./SoccerMatch").then((m) => ({ default: m.Soccer })))
-import { Profiles, returning } from "./Profiles"
+import { Profiles, returning, useAccountSync } from "./Profiles"
 import { newCode, Room, validMotor } from "./online"
 import { useMenu } from "./menu"
 import { Garage } from "./Garage"
@@ -188,6 +189,7 @@ function App() {
   const top = camera === "top"
   const [locked, setLock] = useState(false)
   const [profiles, setProfiles] = useState(loadProfiles)
+  useAccountSync(profiles, setProfiles)
   const [lastSetup, setLastSetup] = useState(() => read<Setup | null>("recent", null))
   const validLast =
     lastSetup &&
@@ -752,6 +754,12 @@ function App() {
                 <b key={status.countdown}>{status.countdown}</b>
               </div>
             )}
+            {room && ping === -1 && playing && (
+              <div className="overlay verdict">
+                <h2>Menunggu sambungan</h2>
+                <p>Permainan dijeda hingga 15 detik.</p>
+              </div>
+            )}
             {room && phase === "ready" && !error && (
               <div className="overlay verdict">
                 <small>DUEL ONLINE · {room.host ? "KAMU P1" : "KAMU P2"}</small>
@@ -1289,7 +1297,7 @@ function App() {
         </Modal>
       )}
       {modal === "cup" && (
-        <Modal title="Piala lokal" close={close}>
+        <Modal title="Piala RobotSim" close={close}>
           <Cup onOpen={close} />
         </Modal>
       )}
@@ -1319,6 +1327,7 @@ function App() {
           </div>
           <Garage profile={preview} />
           <section className="garage-motor">
+            <Engineering key={JSON.stringify(preview)} p={preview} />
             <Bench key={preview.id + preview.weight} p={preview} options={garageOptions} />
             <h3>Profil motor · Blade {preview.bladeAngle}°</h3>
             <div className="motor">
@@ -1499,7 +1508,7 @@ function App() {
           >
             <p>
               {robot.name} {weight} ·{" "}
-              <span>Parameter simulasi · {weight==="3 kg"?"motor estimasi":"profil acuan"}</span>
+              <span>Parameter simulasi · {weight === "3 kg" ? "motor estimasi" : "profil acuan"}</span>
             </p>
             <label>
               Nama profil

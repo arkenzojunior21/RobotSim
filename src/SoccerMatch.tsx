@@ -49,6 +49,12 @@ export function Soccer({
   help: () => void
 }) {
   const [record] = useState(() => new Recorder())
+  const [powers, changePower] = useState(() =>
+    [0, 1, 2, 3].map((i) => {
+      const v = read<number[]>("kick-power", [])?.[i]
+      return [40, 60, 80, 100].includes(v) ? v : 100
+    }),
+  )
   const [skins, setSkins] = useState(() => {
     const v = read<boolean[]>("soccer-model", [])
     return [0, 1, 2, 3].map((i) => v?.[i] === true)
@@ -135,6 +141,7 @@ export function Soccer({
       .then(() => {
         if (closed) return
         const g = new SoccerGame()
+        g.power = [...powers]
         g.chassis = [...skins]
         match.current = g
         const view = soccerScene(host.current!, g)
@@ -185,7 +192,7 @@ export function Soccer({
               return { drive: calibrate(drive, c), kick: !!pad?.buttons[2]?.pressed || kick.current[i] }
             })
             local = commands[0]!
-            if (!remote) {
+            if (!remote && !net?.recovering) {
               elapsed += delta
               while (elapsed >= dt) {
                 g.tick(commands)
@@ -202,7 +209,7 @@ export function Soccer({
             hits = g.impacts
             kicks = g.kicks
           }
-          if (g.phase === "live" && !g.paused)
+          if (g.phase === "live" && !g.paused && !net?.recovering)
             record.sample(
               delta,
               [...g.robots.slice(0, g.count), g.ball].map((b) => b.translation()),
@@ -223,6 +230,9 @@ export function Soccer({
               mode: (net ? "Online" : g.humans === 1 ? "Solo" : "Lokal") + (g.count === 4 ? " 2v2" : " 1v1"),
               side: g.localSlot % 2,
               score: g.score,
+              possession: [...g.possession],
+              saves: [...g.saves],
+              shots: [...g.shots],
               hits: g.impacts - hits,
               kicks: g.kicks - kicks,
               winner: g.winner,
@@ -288,6 +298,7 @@ export function Soccer({
     network.current = null
     if (g) {
       g.localSlot = 0
+      g.power = [...powers]
       g.chassis = [...skins]
       setup()
     }
@@ -373,6 +384,25 @@ export function Soccer({
                 Lihat P{i + 1} ↗
               </button>
             </div>
+            <label>
+              Daya tendang P{i + 1}
+              <select
+                value={powers[i]}
+                onChange={(e) => {
+                  if (!g || room) return
+                  const next = powers.map((n, k) => (k === i ? +e.target.value : n))
+                  changePower(next)
+                  save("kick-power", next)
+                  g.power = [...next]
+                }}
+              >
+                {[40, 60, 80, 100].map((v) => (
+                  <option key={v} value={v}>
+                    {v}%
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         ))}
       </dialog>
@@ -447,6 +477,12 @@ export function Soccer({
             <RotateCcw />
           </button>
         </div>
+        {room?.recovering && !ready && (
+          <div className="overlay verdict">
+            <h2>Menyambungkan pemain…</h2>
+            <p>Menunggu hingga 15 detik sebelum bot menggantikan pemain.</p>
+          </div>
+        )}
         {error && <div className="overlay">Lapangan gagal dimuat. Periksa dukungan WebGL 2.</div>}
         {g && !ready && !g.paused && !finished && (
           <>
@@ -489,6 +525,10 @@ export function Soccer({
               {finished ? (g.winner < 0 ? "Seri" : names[g.winner] + " menang") : "Pertandingan dijeda"}
             </h2>
             <p>Biru {g.score.join(" – ")} Ungu</p>
+            <small>
+              Tendangan {g.shots.join(" / ")} · Penyelamatan {g.saves.join(" / ")} · Kontrol bola{" "}
+              {g.possession.map((t) => t.toFixed(1)).join(" / ")} dtk
+            </small>
             {guest ? (
               <p>Menunggu host…</p>
             ) : (

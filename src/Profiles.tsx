@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react"
 import { type MotorProfile, profileFields, withBladeAngle } from "./config"
 import { read, save, steering } from "./preferences"
 import { validMotor } from "./online"
+import { reconcile } from "./merge"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 const url = "https://qhvbzduanaicpejcnunb.supabase.co"
@@ -65,6 +66,14 @@ export function Profiles({
   profiles: MotorProfile[]
   update: (p: MotorProfile[]) => void
 }) {
+  const [owner, identify] = useState("")
+  const [sync, auto] = useState(() => read("syncOwner", ""))
+  const [feedback, setFeedback] = useState(() => read("syncStatus", ""))
+  useEffect(() => {
+    const refresh = () => setFeedback(read("syncStatus", ""))
+    window.addEventListener("sync-status", refresh)
+    return () => window.removeEventListener("sync-status", refresh)
+  }, [])
   const [user, login] = useState("")
   const [google, enable] = useState(false)
   const [message, notify] = useState("")
@@ -76,7 +85,10 @@ export function Profiles({
     cloud()
       .then(async (db) => {
         const { data } = await db.auth.getSession()
-        if (active) login(data.session?.user.email ?? "")
+        if (active) {
+          identify(data.session?.user.id ?? "")
+          login(data.session?.user.email ?? "")
+        }
         if (!data.session) {
           const res = await fetch(url + "/auth/v1/settings", { headers: { apikey: key } })
           if (!res.ok) throw Error()
@@ -166,6 +178,27 @@ export function Profiles({
       {user ? (
         <>
           <section className="rs">
+            <label>
+              <input
+                type="checkbox"
+                checked={!!owner && owner === sync}
+                onChange={(e) => {
+                  const id = e.target.checked ? owner : ""
+                  if (!save("syncOwner", id)) return notify("Penyimpanan penuh.")
+                  auto(id)
+                  setFeedback("")
+                  window.dispatchEvent(new Event("sync-settings"))
+                }}
+              />{" "}
+              Sinkronisasi otomatis di perangkat ini
+            </label>
+            <p>
+              Gabungkan profil motor dengan akun {user}. Versi yang bentrok disimpan terpisah. Nama, tim dan
+              kendali dicadangkan saat diubah. Gunakan Pulihkan kendali di perangkat baru.
+            </p>
+            {owner === sync && <small role="status">{feedback || "Menyiapkan sinkronisasi…"}</small>}
+          </section>
+          <section className="rs">
             <h3>Nama, tim & respons kontrol</h3>
             <p>Unggah ke akun ini atau ganti setelan lokal dari akun. Muat ulang sesudah memulihkan.</p>
             <div className="rs-grid">
@@ -251,6 +284,9 @@ export function Profiles({
                 run(async () => {
                   const { error } = await (await cloud()).auth.signOut({ scope: "local" })
                   if (error) throw error
+                  save("syncOwner", "")
+                  auto("")
+                  window.dispatchEvent(new Event("sync-settings"))
                   login("")
                   enable(true)
                   notify("Keluar dari akun. Profil lokal tetap tersimpan.")
@@ -285,4 +321,94 @@ export function Profiles({
       {message && <p role="status">{message}</p>}
     </div>
   )
+}
+
+export function useAccountSync(profiles: MotorProfile[], update: (p: MotorProfile[]) => void) {
+  const [owner, enable] = useState(() => read("syncOwner", ""))
+  const [rev, bump] = useState(0)
+  useEffect(() => {
+    const settings = () => enable(read("syncOwner", ""))
+    const change = () => bump((v) => v + 1)
+    window.addEventListener("sync-settings", settings)
+    window.addEventListener("rs-account", change)
+    window.addEventListener("online", change)
+    return () => {
+      window.removeEventListener("sync-settings", settings)
+      window.removeEventListener("rs-account", change)
+      window.removeEventListener("online", change)
+    }
+  }, [])
+  useEffect(() => {
+    if (!owner || !key) return
+    let closed = false
+    const feedback = (text: string) => {
+      if (!closed) {
+        save("syncStatus", text)
+        window.dispatchEvent(new Event("sync-status"))
+      }
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const db = await cloud()
+        const {
+          data: { user },
+        } = await db.auth.getUser()
+        if (!user || user.id !== owner) return feedback("Masuk kembali dengan akun yang sesuai.")
+        const { data, error } = await db
+          .from("motor_profiles")
+          .select("settings")
+          .eq("owner_id", owner)
+          .limit(501)
+        if (closed) return
+        if (error || data.length > 500) throw Error()
+        const id = "baseline:" + owner
+        const plan = reconcile(
+          profiles.map(clean),
+          data.map((v) => clean(v.settings)),
+          read(id, {}),
+          () => crypto.randomUUID(),
+        )
+        if (plan.merged.length > 500) throw Error()
+        if (plan.uploads.length) {
+          const { error } = await db.from("motor_profiles").upsert(
+            plan.uploads.map((p) => ({ owner_id: owner, profile_id: p.id, settings: p })),
+            { onConflict: "owner_id,profile_id" },
+          )
+          if (error) throw error
+        }
+        if (closed) return
+        const identity = {
+          player: read("player", { name: "Pilot", team: "", country: "Indonesia" }),
+          controls: [steering(0), steering(1)],
+        }
+        const previous = read<string>("identity:" + owner, "")
+        const signature = JSON.stringify(identity)
+        const hasBackup = !!user.user_metadata.robotsim
+        if (
+          (!hasBackup || (previous && previous !== signature)) &&
+          (await db.auth.getSession()).data.session?.user.id === owner &&
+          !closed
+        ) {
+          const { error } = await db.auth.updateUser({ data: { robotsim: identity } })
+          if (error) throw error
+        }
+        if (closed) return
+        save("identity:" + owner, signature)
+        const sorted = (items: MotorProfile[]) =>
+          JSON.stringify([...items].sort((a, b) => a.id.localeCompare(b.id)))
+        if (sorted(profiles.map(clean)) !== sorted(plan.merged)) {
+          localStorage.setItem("sumo-sim-motors", JSON.stringify(plan.merged))
+          update(plan.merged)
+        }
+        save(id, plan.base)
+        feedback("Motor tersinkron · " + new Date().toLocaleTimeString("id-ID"))
+      } catch {
+        feedback("Sinkronisasi tertunda. Data lokal tetap ada. Coba lagi saat online.")
+      }
+    }, 1500)
+    return () => {
+      closed = true
+      clearTimeout(timer)
+    }
+  }, [profiles, owner, rev, update])
 }
