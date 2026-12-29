@@ -164,7 +164,8 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
       height,
     )
     camera.updateProjectionMatrix()
-    const spread = radius * 1.23
+    // Leave room for the score and camera controls on short landscape screens.
+    const spread = radius * (aspect > 1 && height < 550 ? Math.max(1.23, height / Math.max(180, height - 120)) : 1.23)
     const horizontal = spread * Math.max(1, aspect)
     const vertical = spread * Math.max(1, 1 / aspect)
     overhead.left = -horizontal

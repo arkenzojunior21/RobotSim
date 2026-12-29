@@ -616,9 +616,23 @@ dialog:has(.studio) {
   background: #161e34;
   color-scheme: dark;
 }
+.garage-motor {
+  color-scheme: light;
+  padding: 16px 20px 20px;
+  color: #152149;
+  background: #f4f6fc;
+}
+.garage-motor h3 { margin: 0 0 10px }
+.garage-motor button, .garage-motor select,
 dialog:has(.studio) header button:not(.primary) {
   color: #161f39;
 }
+dialog .garage-motor .row button[aria-pressed="true"] {
+  background: #e4eaff;
+  border-color: #758eef;
+  color: #1c37a7;
+}
+dialog .garage-motor .backup-link { color: var(--blue); background: white }
 dialog:has(.studio) header {
   padding: 16px 20px;
 }
@@ -904,7 +918,18 @@ dialog .studio button:not(.primary) {
 }
 @media (max-width: 900px), (pointer: coarse) {
   .in-match .tools {
+    z-index: 4;
+    right: 50%;
+    transform: translateX(50%);
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .in-match .tools:before,
+  .in-match .tools button:nth-child(n+3):nth-child(-n+5) {
     display: none;
+  }
+  .in-match .tools button { min-width: 40px; padding: 0 9px; height: 36px }
+  @media (orientation: portrait) {
+    .in-match:has(.touch-controls) .tools { bottom: 156px }
   }
   .touch-controls {
     position: absolute;
@@ -1029,6 +1054,73 @@ dialog .studio button:not(.primary) {
     .throttle button {
       pointer-events: auto;
     }
+  }
+}
+@media (orientation: landscape) and (max-width: 900px), (orientation: landscape) and (pointer: coarse) {
+  .in-match .stage-actions {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+  }
+  .in-match .touch-controls {
+    --edge: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right));
+    inset: 0;
+    padding: 0 var(--edge) max(12px, env(safe-area-inset-bottom));
+    background: none;
+    pointer-events: none;
+  }
+  .in-match .touch-pad {
+    position: relative;
+    height: 100%;
+    align-items: flex-end;
+    flex-direction: row;
+    gap: 4px;
+  }
+  .duo .touch-pad {
+    width: calc(50% - 116px);
+  }
+  .in-match .stick {
+    width: clamp(86px, 28dvh, 138px);
+    font-size: 11px;
+    pointer-events: auto;
+  }
+  .in-match .duo .stick {
+    width: min(48%, 24dvh, 112px);
+    font-size: clamp(9px, 1.3vw, 12px);
+  }
+  .in-match .stick:first-child:before,
+  .in-match .stick:nth-child(2):after { display:none }
+  .in-match .throttle {
+    position: absolute;
+    top: max(64px, 18dvh);
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .in-match .throttle button {
+    pointer-events: auto;
+    flex-direction: row;
+    height: clamp(44px, 12dvh, 56px);
+    width: min(48%, 104px);
+    border: 1px solid #b1c3ff80;
+    background: #14213ee6;
+    border-radius: 12px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .in-match .throttle b { color: var(--team); font-size: 15px }
+  .in-match .throttle button:active,
+  .in-match .throttle button:active b { background: var(--team); color: #10182d }
+  .in-match .tools:before { display:none }
+  @media (max-height: 460px) {
+    .in-match .verdict { padding: 12px; top: 49%; }
+    .in-match .verdict p { margin: 6px 0 }
+    .in-match .verdict button { height: 38px }
+  }
+  @media (max-width: 680px) {
+    .in-match .throttle button { flex-direction: column; gap: 0; font-size: 10px }
+    .in-match .stage-actions { top: 42px }
+    .in-match .throttle { top: 86px }
   }
 }
 @media (max-width: 360px) {

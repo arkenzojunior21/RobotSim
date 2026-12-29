@@ -22,7 +22,10 @@ for (const weight of classes)
           [0.8, 0.8],
           [0, 0],
         ])
-      assert.ok(a.body.linvel().x > 0.55, "reach driving speed before release")
+      const speed = a.body.linvel().x
+      if (!turn) console.log(weight, surface, "speed after 300 ms", speed.toFixed(3))
+      const [min, max] = { "500 g": [0.47, 0.58], "1 kg": [0.58, 0.71], "3 kg": [0.75, 0.86] }[weight]
+      assert.ok(speed > min && speed < max, "normal speed outside tuned range")
       const start = a.body.translation()
       let slip = 0
       for (let j = 0; j < 60; j++) {
@@ -41,6 +44,6 @@ for (const weight of classes)
     const coast = measure(false),
       slide = measure(true)
     console.log(weight, surface, { coast, slide })
-    assert.ok(coast > 10 && coast < 80, "release should stop smoothly within 8 cm")
+    assert.ok(coast > 10 && coast < (weight === "3 kg" ? 42 : 26), "excessive coasting after release")
     assert.ok(slide < (weight === "3 kg" ? 69 : 40), "excessive lateral travel at the axle")
   }

@@ -5,7 +5,7 @@ export type Diameter = (typeof diameters)[number]
 export const modes = ["Analog", "Motor individual", "Tombol", "Custom"] as const
 export type Mode = (typeof modes)[number]
 export const modesHelp: Record<Mode, string> = {
-  Analog: "Stik kiri untuk maju dan mundur. Stik kanan untuk putar. R1 untuk boost.",
+  Analog: "Stik kiri untuk maju dan mundur. Gerakkan stik kanan bersamaan untuk belok sambil melaju.",
   "Motor individual": "D-pad atas dan bawah mengatur motor kiri. Segitiga dan silang mengatur motor kanan. R1 untuk boost.",
   Tombol: "R2 dan L2 untuk maju dan mundur. D-pad kiri dan kanan untuk putar. R1 untuk boost.",
   Custom: "Stik kiri mengatur gas dan belok secara proporsional. R1 untuk boost.",
@@ -39,7 +39,9 @@ export const robots = {
 
 export function defaultProfile(weight: WeightClass): MotorProfile {
   const highTorque = {"500 g":4,"1 kg":30,"3 kg":15}
-  return {...referenceProfile(weight),id:"default",name:"Torsi tinggi",torque:highTorque[weight],power:80,response:.09}
+  const gearing = {"500 g":1.2,"1 kg":1.5,"3 kg":1}
+  return {...referenceProfile(weight),id:"default",name:"Torsi tinggi",torque:highTorque[weight],
+    gearing: gearing[weight], power:80, response:weight === "1 kg" ? .115 : .09}
 }
 
 export function referenceProfile(weight:WeightClass):MotorProfile {

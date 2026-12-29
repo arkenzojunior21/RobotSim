@@ -290,8 +290,10 @@ export class Simulation {
     const braking = driving === 0 ? Math.min(1, Math.max(...bot.input.map(Math.abs)) * 18) : 0
     const steering = Math.abs(command[0] - command[1]) * 0.5
     const lateralSpeed = across.dot(body.linvel())
-    const wheelGrip =
-      (surfaces[this.setup.surface].grip * profile.grip * shape.mass * gravity) / (2 * shape.wheelZ.length)
+    const traction = surfaces[this.setup.surface].grip * profile.grip * 1.25
+    const wheelGrip = (traction * shape.mass * gravity) / (2 * shape.wheelZ.length)
+    // Cap each side's motor force to avoid overshooting wheel speed in a single step.
+    const forceLimit = Math.min(stallForce, (shape.mass * freeSpeed) / (2 * stepTime))
     for (let side = 0; side < 2; side++) {
       bot.input[side] += (command[side] - bot.input[side]) * (1 - Math.exp(-stepTime / profile.response))
       const duty = bot.input[side]
@@ -308,23 +310,23 @@ export class Simulation {
         if (upright > 0.25 && Math.abs(contact.y - surfaceY) < 0.005) {
           // Dampen small impacts even at zero throttle. Cap passive resistance per
           // side so continuous thrust can still overcome rolling and lateral drag.
-          const motorForce = clamp(duty - speed / freeSpeed) * stallForce
-          const rolling = clamp(speed * 18, -1.05, 1.05)
-          const coast = -shape.mass * (rolling + speed * braking * 14)
+          const motorForce = clamp(duty - speed / freeSpeed) * forceLimit
+          const rolling = clamp(speed * 26, -1.35, 1.35)
+          const coast = -shape.mass * (rolling + speed * braking * 22)
           const engaged = Math.min(1, Math.abs(duty) * 10, Math.abs(command[side]) * 10)
           const desired = (motorForce * engaged + coast * (1 - engaged)) / shape.wheelZ.length
           const sideSpeed = velocity.dot(across)
-          const passive = clamp(lateralSpeed * 18, -1.2, 1.2)
-          const cornering = shape.axles === 1 ? 44 : 19
+          const passive = clamp(lateralSpeed * 28, -1.65, 1.65)
+          const cornering = shape.axles === 1 ? 40 : 29
           const scrub =
             (sideSpeed - lateralSpeed) * cornering +
             passive +
-            Math.min(1, driving * 6 + braking) * (lateralSpeed * cornering - passive)
+            Math.min(1, driving * 6 + braking) * (lateralSpeed * (shape.axles === 1 ? cornering : 21) - passive)
           const lateral = (-scrub * shape.mass) / shape.wheelZ.length
           const grip = wheelGrip * (withinRing ? 1 : 0.65)
           // Reserve part of the friction circle for cornering even at motor stall.
-          const reserve = grip * (shape.axles === 1 ? 0.85 : 0.65)
-          const sideForce = clamp(lateral, -reserve, reserve) * steering
+          const reserve = grip * (shape.axles === 1 ? 0.93 : 0.6)
+          const sideForce = clamp(lateral, -reserve, reserve) * Math.max(steering, 0.7)
           const driveLimit = Math.sqrt(Math.max(0, grip * grip - sideForce * sideForce))
           const scale = Math.min(1, driveLimit / Math.max(0.0001, Math.abs(desired)))
           const scrubLimit = Math.sqrt(Math.max(0, grip * grip - (desired * scale) ** 2))

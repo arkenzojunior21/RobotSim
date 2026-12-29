@@ -49,6 +49,11 @@ const pad = {
 } as Gamepad
 assert.deepEqual(padDrive(pad, "Motor individual", 0.7, 0.1, false), [0.7, -0.7])
 assert.deepEqual(padDrive(pad, "Analog", 0.7, 0.1, false), [0.7, 0.7])
+for (const y of [-1, 1]) for (const x of [-1, 1]) {
+  const keys = new Set([y < 0 ? "KeyW" : "KeyS", x < 0 ? "KeyA" : "KeyD"])
+  assert.deepEqual(padDrive({ ...pad, axes: [0, y, x] }, "Analog", 0.7, 0.12, false), keyboardDrive(keys, 0, 0.7))
+}
+assert.deepEqual(padDrive({ ...pad, axes: [0, -1, 0.09] }, "Analog", 0.7, 0.12, false), [0.7, 0.7])
 assert.deepEqual(padDrive(pad, "Tombol", 0.7, 0.1, false), [0.7, 0.7])
 assert.deepEqual(padDrive(pad, "Custom", 0.7, 0.1, false), [0.7, 0])
 assert.deepEqual(keyboardDrive(new Set(["ArrowUp", "ShiftRight"]), 1, 0.7), [1, 1])

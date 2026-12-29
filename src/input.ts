@@ -9,7 +9,7 @@ export const keyboardLayouts = [
   ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftRight"],
 ] as const
 
-function mix(forward: number, turn: number, power: number): Drive {
+export function mix(forward: number, turn: number, power: number): Drive {
   const norm = Math.max(1, Math.abs(forward + turn), Math.abs(forward - turn))
   return [((forward + turn) * power) / norm, ((forward - turn) * power) / norm]
 }
@@ -44,9 +44,9 @@ export function padDrive(
   }
   if (mode === "Custom")
     return mix(proportional(-axis(map.gas)) * (invert ? -1 : 1), proportional(axis(map.steer)), limit)
-  const turn =
-    mode === "Analog" ? signed(axis(map.steer), 0.045) : press(map.right) ? 1 : press(map.left) ? -1 : 0
-  const forward =
-    mode === "Analog" ? signed(-axis(map.gas), 0.045) : press(map.forward) ? 1 : press(map.reverse) ? -1 : 0
+  if (mode === "Analog")
+    return mix(signed(-axis(map.gas), deadzone) * (invert ? -1 : 1), signed(axis(map.steer), deadzone), limit)
+  const turn = press(map.right) ? 1 : press(map.left) ? -1 : 0
+  const forward = press(map.forward) ? 1 : press(map.reverse) ? -1 : 0
   return turn ? mix(0, turn, limit) : mix(forward, 0, limit)
 }

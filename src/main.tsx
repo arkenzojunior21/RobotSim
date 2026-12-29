@@ -502,8 +502,10 @@ function App() {
               <button
                 aria-label="Atur ulang kamera"
 
-                disabled={locked || top}
-                onClick={() => engine.current?.home()}
+                onClick={() => {
+                  setTop(false)
+                  engine.current?.home()
+                }}
               >
                 <RotateCcw />
               </button>
@@ -515,6 +517,7 @@ function App() {
                     <TouchPad
                       key={i}
                       player={i}
+                      team={room && !room.host ? 1 : i}
                       output={touch.current}
                       power={(room && !room.host ? match.profiles[1] : profile).power / 100}
                       slow={controls[i].binding.percent / 100}
@@ -790,8 +793,8 @@ function App() {
             <button onClick={leaveRoom}>Batalkan</button>
           )}
           <p>
-            WebRTC mengutamakan koneksi langsung. Alamat IP bisa terlihat oleh lawan. Biarkan
-            tab aktif selama duel.
+            WebRTC mengutamakan koneksi langsung. Alamat IP bisa terlihat oleh lawan. Biarkan tab aktif selama
+            duel.
           </p>
         </Modal>
       )}
@@ -912,7 +915,7 @@ function App() {
                   ))}
                 </select>
               </label>
-              {active.mode === "Custom" && (
+              {(active.mode === "Custom" || active.mode === "Analog") && (
                 <div className="custom">
                   <label>
                     Zona mati {Math.round(active.deadzone * 100)}%
@@ -993,44 +996,46 @@ function App() {
             ))}
           </div>
           <Garage profile={preview} />
-          <h3>Profil motor</h3>
-          <div className="motor">
-            <select
-              aria-label="Profil motor garasi"
-              value={preview.id}
-              onChange={(e) => setPreview(garageOptions[e.target.selectedIndex])}
-            >
-              {garageOptions.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {p.torque} kgf·cm
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={() => {
-                edit(preview)
-                show("tune")
-              }}
-            >
-              <Settings2 /> Atur motor
+          <section className="garage-motor">
+            <h3>Profil motor</h3>
+            <div className="motor">
+              <select
+                aria-label="Profil motor garasi"
+                value={preview.id}
+                onChange={(e) => setPreview(garageOptions[e.target.selectedIndex])}
+              >
+                {garageOptions.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {p.torque} kgf·cm
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={() => {
+                  edit(preview)
+                  show("tune")
+                }}
+              >
+                <Settings2 /> Atur motor
+              </button>
+            </div>
+            <p>Profil tersimpan di browser ini. Pilih pemain untuk memakai robot dan profilnya.</p>
+            <div className="row">
+              {names.map((name, i) => {
+                const p = setup.profiles[i]
+                const selected = p.weight === inspect && p.id === preview.id
+                return (
+                  <button key={name} onClick={() => changeProfile(i, preview)} aria-pressed={selected}>
+                    {selected ? "Aktif · " : "Pakai · "}
+                    {name}
+                  </button>
+                )
+              })}
+            </div>
+            <button className="backup-link" onClick={() => show("profiles")}>
+              Cadangan profil <ArrowRight />
             </button>
-          </div>
-          <p>Profil tersimpan di browser ini. Pilih pemain untuk memakai robot dan profilnya.</p>
-          <div className="row">
-            {names.map((name, i) => {
-              const p = setup.profiles[i]
-              const selected = p.weight === inspect && p.id === preview.id
-              return (
-                <button key={name} onClick={() => changeProfile(i, preview)} aria-pressed={selected}>
-                  {selected ? "Aktif · " : "Pakai · "}
-                  {name}
-                </button>
-              )
-            })}
-          </div>
-          <button className="backup-link" onClick={() => show("profiles")}>
-            Cadangan profil <ArrowRight />
-          </button>
+          </section>
         </Modal>
       )}
       {modal === "help" && (
@@ -1056,8 +1061,8 @@ function App() {
           </p>
           <h3>Layar sentuh</h3>
           <p>
-            Geser stik untuk maju, mundur, atau berbelok. Tahan Pelan atau Boost dengan jari kedua. Dalam duel
-            lokal, tiap pemain punya stik sendiri.
+            Di HP horizontal, stik kiri mengatur gas dan stik kanan mengatur belokan. Tahan L1 untuk pelan
+            atau R1 untuk boost. Di posisi tegak, satu stik mengatur kedua arah.
           </p>
           <h3>Keyboard</h3>
           <p>
