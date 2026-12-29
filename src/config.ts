@@ -5,7 +5,7 @@ export type Diameter = (typeof diameters)[number]
 export const modes = ["Analog", "Motor individual", "Tombol", "Custom"] as const
 export type Mode = (typeof modes)[number]
 export const modesHelp: Record<Mode, string> = {
-  Analog: "Stik kiri untuk maju dan mundur. Gerakkan stik kanan bersamaan untuk belok sambil melaju.",
+  Analog: "Stik kiri mengatur gas. Miringkan stik kanan sedikit untuk belok landai atau penuh untuk belok lebih tajam. Lepas gas untuk berputar di tempat.",
   "Motor individual": "D-pad atas dan bawah mengatur motor kiri. Segitiga dan silang mengatur motor kanan. R1 untuk boost.",
   Tombol: "R2 dan L2 untuk maju dan mundur. D-pad kiri dan kanan untuk putar. R1 untuk boost.",
   Custom: "Stik kiri mengatur gas dan belok secara proporsional. R1 untuk boost.",

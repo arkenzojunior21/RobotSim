@@ -33,7 +33,6 @@ export function padDrive(
 ): Drive {
   const press = (index: number) => Boolean(pad.buttons[index]?.pressed)
   const axis = (index: number) => pad.axes[index] ?? 0
-  const signed = (n: number, threshold: number) => (Math.abs(n) > threshold ? Math.sign(n) : 0)
   const proportional = (n: number) => Math.sign(n) * clamp((Math.abs(n) - deadzone) / (1 - deadzone), 0, 1)
   const limit = press(map.slow) ? (power * map.percent) / 100 : press(map.boost) ? 1 : power
   if (mode === "Motor individual") {
@@ -44,8 +43,15 @@ export function padDrive(
   }
   if (mode === "Custom")
     return mix(proportional(-axis(map.gas)) * (invert ? -1 : 1), proportional(axis(map.steer)), limit)
-  if (mode === "Analog")
-    return mix(signed(-axis(map.gas), deadzone) * (invert ? -1 : 1), signed(axis(map.steer), deadzone), limit)
+  if (mode === "Analog") {
+    const throttle = proportional(-axis(map.gas)) * (invert ? -1 : 1)
+    const steer = proportional(axis(map.steer))
+    if (!throttle) return mix(0, steer, limit)
+    // Reduce only the inside wheel. Even at full lock it keeps 68% of the outer wheel's speed.
+    const outer = throttle * limit
+    const inner = outer * (1 - 0.32 * Math.abs(steer))
+    return throttle * steer > 0 ? [outer, inner] : [inner, outer]
+  }
   const turn = press(map.right) ? 1 : press(map.left) ? -1 : 0
   const forward = press(map.forward) ? 1 : press(map.reverse) ? -1 : 0
   return turn ? mix(0, turn, limit) : mix(forward, 0, limit)

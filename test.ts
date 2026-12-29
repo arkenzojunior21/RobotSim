@@ -67,9 +67,27 @@ const pad = {
 } as Gamepad
 assert.deepEqual(padDrive(pad, "Motor individual", 0.7, 0.1, false), [0.7, -0.7])
 assert.deepEqual(padDrive(pad, "Analog", 0.7, 0.1, false), [0.7, 0.7])
-for (const y of [-1, 1]) for (const x of [-1, 1]) {
-  const keys = new Set([y < 0 ? "KeyW" : "KeyS", x < 0 ? "KeyA" : "KeyD"])
-  assert.deepEqual(padDrive({ ...pad, axes: [0, y, x] }, "Analog", 0.7, 0.12, false), keyboardDrive(keys, 0, 0.7))
+const analog = (y: number, x: number) => padDrive({ ...pad, axes: [0, y, x] }, "Analog", 0.8, 0.12, false)
+for (const y of [-1, -0.4, 0.4, 1]) for (const x of [-1, 1]) {
+  const [left, right] = analog(y, x)
+  assert.ok(left * y < 0 && right * y < 0)
+  assert.equal(Math.sign(left - right), x)
+  const gentle = analog(y, x / 2)
+  assert.ok(Math.abs(gentle[0] - gentle[1]) < Math.abs(left - right))
+}
+for (const weight of classes) for (const turn of [-1, 1]) {
+  const profile = defaultProfile(weight)
+  const sim = new Simulation({ profiles: [profile, profile], diameter: 150, surface: "melamine" }, () => {})
+  sim.start()
+  while (sim.status.phase === "countdown") sim.tick([idle, idle])
+  const body = sim.bots[0].body
+  const start = body.translation()
+  const command = analog(-1, turn)
+  // P1 faces +X. After 0.6s it should be ahead of its start and off to the requested side.
+  for (let i = 0; i < 72; i++) sim.tick([command, idle])
+  const end = body.translation()
+  assert.ok(end.x - start.x > 0.12 && (end.z - start.z) * turn > 0.08, weight + " steering " + turn)
+  sim.dispose()
 }
 assert.deepEqual(padDrive({ ...pad, axes: [0, -1, 0.09] }, "Analog", 0.7, 0.12, false), [0.7, 0.7])
 assert.deepEqual(padDrive(pad, "Tombol", 0.7, 0.1, false), [0.7, 0.7])
