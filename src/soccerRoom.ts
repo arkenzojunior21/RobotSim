@@ -6,6 +6,8 @@ function frame(g: SoccerGame, slot: number) {
   return {
     slot,
     count: g.count,
+    kicks: g.kicks,
+    impacts: g.impacts,
     humans: g.humans,
     phase: g.phase,
     paused: g.paused,
@@ -25,6 +27,7 @@ function valid(f: Frame) {
   return (
     f &&
     [2, 4].includes(f.count) &&
+    [f.kicks ?? 0, f.impacts ?? 0].every(Number.isSafeInteger) &&
     Number.isInteger(f.slot) &&
     f.slot > 0 &&
     f.slot < f.count &&
@@ -49,6 +52,8 @@ function valid(f: Frame) {
 }
 function apply(g: SoccerGame, f: Frame) {
   g.configure(f.count, f.humans)
+  g.impacts = f.impacts ?? 0
+  g.kicks = f.kicks ?? 0
   g.localSlot = f.slot
   g.phase = f.phase
   g.paused = f.paused

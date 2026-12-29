@@ -75,6 +75,8 @@ export class Simulation {
   readonly bots: [Bot, Bot]
   readonly platform: RAPIER.Collider
   readonly ground: RAPIER.Collider
+  impacts = 0
+  private touching = false
   status = initialStatus()
   private think?: ReturnType<typeof opponent>
   private remaining = maxRound
@@ -250,6 +252,7 @@ export class Simulation {
     this.remaining = maxRound
     const bot = this.setup.bot
     this.think = bot === "Practice" ? () => [0, 0] : bot ? opponent(bot, this.status.rounds) : undefined
+    this.touching = false
     this.countdown = 3
     this.publish({ phase: "countdown", countdown: 3, time: maxRound, winner: null, reason: "" })
   }
@@ -577,7 +580,21 @@ export class Simulation {
       this.world.step()
       this.resolveBlades(a, b, left, right)
       if (mirrored) this.mirrorContact(a, b)
-    } else this.world.step()
+      // A matched blade pair can stop at a small clearance before Rapier makes a manifold.
+      let contact = gap >= -0.005 && gap < 0.003 && left.nose.distanceTo(right.nose) < a.shape.width * 0.65
+      if (!contact)
+        for (const c of a.colliders) {
+          this.world.contactPairsWith(c, (other) => {
+            if (other.parent()?.handle === b.body.handle) contact = true
+          })
+          if (contact) break
+        }
+      if (contact && !this.touching) this.impacts++
+      this.touching = contact
+    } else {
+      this.touching = false
+      this.world.step()
+    }
     const practice = this.setup.bot === "Practice"
     if (!practice) this.remaining -= stepTime
     const time = Math.max(0, Math.ceil(this.remaining))

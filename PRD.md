@@ -132,3 +132,8 @@ Versi pertama berjalan secara lokal di browser dengan TypeScript, React, Vite, T
 - Format 1 vs 1 menggunakan dua robot aktif. Format 2 vs 2 mendukung empat pemain lokal atau empat perangkat online. P1 dan P3 biru di kiri, P2 dan P4 ungu di kanan.
 - Host menjalankan fisika, skor, jeda dan waktu. Tamu mengirim kendali sendiri melalui WebRTC. Slot kosong diisi bot, termasuk ketika tamu terputus. Kode berlaku selama host membuka room. Jaringan yang memblokir WebRTC dapat menggagalkan koneksi.
 - Layar sentuh lokal mendukung dua pemain. Gunakan stik atau keyboard untuk pemain tambahan. Model Soccer mengacu pada foto rangka terbuka dengan dua roda, tiang, pemandu depan dan elektronik terbuka. Dimensi visual merupakan perkiraan.
+
+## Suara pertandingan dan aula Soccer
+- Sumo dan Soccer memakai enam efek orisinal dari Sound. Hitung mundur, peluit, putaran motor, benturan, tendangan dan sorakan mengikuti peristiwa pertandingan. Audio aktif setelah interaksi. Pilihan senyap tersimpan per browser.
+- Host mengirim penghitung benturan serta tendangan Soccer bersama data pertandingan agar pengiriman ulang status tidak mengulang bunyi. Audio dihentikan saat keluar dari simulator. Demo beranda tetap senyap.
+- Kamera Orbit Soccer memperlihatkan tribun modular, penonton, lampu, meja petugas serta papan skor dengan waktu, fase dan skor kedua tim. Sisi terdekat disembunyikan. Kamera Atas dan inspeksi robot menyembunyikan tribun agar pandangan tetap jelas.

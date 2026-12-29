@@ -1,3 +1,4 @@
+import { MatchAudio } from "./matchAudio"
 import { useEffect, useState, useRef, type ReactNode } from "react"
 import {
   ArrowRight,
@@ -76,6 +77,7 @@ export function Soccer({
     publish(snapshot(g))
   }
   useEffect(() => {
+    const sound = new MatchAudio()
     let closed = false,
       frame = 0
     const key = (e: KeyboardEvent) => {
@@ -175,8 +177,18 @@ export function Soccer({
             } else kick.current.fill(false)
           }
           net?.sync(local)
+          sound.update(
+            g.phase,
+            Math.ceil(g.timer),
+            g.paused,
+            g.robots.slice(0, g.count).map((r) => r.translation()),
+            g.impacts,
+            g.kicks,
+            g.ball.translation().x * 0.3,
+          )
           const state = snapshot(g)
           if (state !== last) {
+            if (!playing) view.draw(0, true)
             publish(state)
             last = state
           }
@@ -190,6 +202,7 @@ export function Soccer({
     return () => {
       network.current?.close()
       network.current = null
+      sound.dispose()
       closed = true
       cancelAnimationFrame(frame)
       scene.current?.dispose()
@@ -234,7 +247,7 @@ export function Soccer({
       g,
       () => {
         refresh((v) => v + 1)
-        scene.current?.draw(0.001)
+        scene.current?.draw(0, true)
       },
       leave,
     )

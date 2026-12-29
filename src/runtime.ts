@@ -1,3 +1,4 @@
+import { MatchAudio } from "./matchAudio"
 import type { Binding } from "./bindings"
 import { createScene } from "./scene"
 import { keyboardDrive, keyboardLayouts, padDrive, type Drive } from "./input"
@@ -28,10 +29,17 @@ export function mount(
   room?: Room,
 ) {
   const scene = createScene(host, setup)
+  const sound = controllers ? new MatchAudio() : null
   let paused = false
   const keys = new Set<string>()
   const onKey = (event: KeyboardEvent) => {
-    if (!keyboardLayouts.slice(0, 2).flat().some((key) => key === event.code)) return
+    if (
+      !keyboardLayouts
+        .slice(0, 2)
+        .flat()
+        .some((key) => key === event.code)
+    )
+      return
     if (event.type === "keyup") keys.delete(event.code)
     else if (!paused && (sim?.status.phase === "running" || sim?.status.phase === "countdown")) {
       event.preventDefault()
@@ -113,6 +121,13 @@ export function mount(
     }
     // Smooth the guest display between snapshots without changing authoritative physics.
     const smooth = room && !room.host && sim.status.phase === "running"
+    sound?.update(
+      sim.status.phase === "round" && sim.status.reason === "Waktu habis" ? "timeout" : sim.status.phase,
+      sim.status.countdown,
+      paused,
+      sim.bots.map((b) => b.body.translation()),
+      sim.impacts,
+    )
     if (!paused) scene.free.tick(delta)
     if (!dirty && !smooth) return
     const alpha = smooth ? 1 - Math.exp(-Math.max(delta, 0) / 0.018) : 1
@@ -159,6 +174,7 @@ export function mount(
       window.removeEventListener("keyup", onKey)
       window.removeEventListener("blur", blur)
       resize.disconnect()
+      sound?.dispose()
       scene.dispose()
       sim?.dispose()
     },

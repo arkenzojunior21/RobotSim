@@ -16,11 +16,12 @@ export function validMotor(p: MotorProfile) {
   )
 }
 
-type Frame = { status: MatchStatus; poses: number[][] }
+type Frame = { impacts?: number; status: MatchStatus; poses: number[][] }
 function validFrame(f: Frame) {
   const s = f?.status
   return (
     !!s &&
+    (f.impacts === undefined || Number.isSafeInteger(f.impacts)) &&
     ["ready", "countdown", "running", "round", "finished"].includes(s.phase) &&
     [s.time, s.rounds, s.countdown].every(Number.isFinite) &&
     typeof s.reason === "string" &&
@@ -209,10 +210,11 @@ export class Room {
         q = b.body.rotation()
       return [p.x, p.y, p.z, q.x, q.y, q.z, q.w, ...b.wheelAngles]
     })
-    this.send({ seq, frame: { poses, status: sim.status } })
+    this.send({ seq, frame: { poses, impacts: sim.impacts, status: sim.status } })
   }
   receive(sim: Simulation, publish: (s: MatchStatus) => void) {
     if (!this.frame) return false
+    sim.impacts = this.frame.impacts ?? 0
     const { poses, status } = this.frame
     this.frame = undefined
     if (JSON.stringify(status) !== JSON.stringify(sim.status)) {

@@ -29,6 +29,7 @@ for (const side of [-1, 1]) {
   robot.setTranslation({ x: side * 1.1, y: 0, z: 0 }, true)
   robot.setRotation({ x: 0, y: side > 0 ? 0 : 1, z: 0, w: side > 0 ? 1 : 0 }, true)
   const commands = neutral.map((cmd, i) => ({ ...cmd, kick: g.robots[i] === robot }))
+  const kicks = g.kicks
   ball(side * 0.999, 0)
   g.tick(commands)
   assert.ok(Math.abs(g.ball.linvel().x) < 0.01)
@@ -36,12 +37,14 @@ for (const side of [-1, 1]) {
   g.tick(neutral)
   g.tick(commands)
   assert.ok(Math.abs(g.ball.linvel().x) < 0.01)
+  assert.equal(g.kicks, kicks)
   ball(side * 1.202, 0)
   g.tick(neutral)
   g.tick(commands)
   assert.ok(g.ball.linvel().x * side > 2)
   for (let n = 0; n < 28; n++) g.tick(neutral)
   assert.equal(g.phase, "goal")
+  assert.equal(g.kicks, kicks + 1)
   assert.equal(g.score[side > 0 ? 0 : 1], 1)
   const time = g.time
   for (let n = 0; n < 195; n++) g.tick(neutral)
@@ -94,6 +97,7 @@ const solo = new SoccerGame()
 solo.start()
 for (let n = 0; n < 42000 && solo.phase !== "finished"; n++) solo.tick([rest])
 assert.equal(solo.phase, "finished")
+assert.ok(solo.impacts > 0 && solo.kicks > 0)
 assert.ok(solo.score[0] + solo.score[1] > 0)
 console.log(
   "Soccer 2v2: kickoff, kick, goal line, posts, wall, contests, restart, controls, final",

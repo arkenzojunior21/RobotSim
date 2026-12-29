@@ -57,6 +57,9 @@ export class SoccerGame {
     this.place(false)
   }
   cooldown = [0, 0, 0, 0]
+  kicks = 0
+  impacts = 0
+  private contacts = 0
   private contest = 0
   private trapped = 0
   private anchor = { x: 0, z: 0 }
@@ -104,6 +107,7 @@ export class SoccerGame {
     this.place(false)
   }
   place(restart: boolean) {
+    this.contacts = 0
     this.contest = 0
     this.trapped = 0
     this.anchor = { x: 0, z: 0 }
@@ -210,6 +214,7 @@ export class SoccerGame {
     ) {
       this.ball.applyImpulse({ x: c * 0.183, y: 0, z: s * 0.183 }, true)
       body.applyImpulse({ x: -c * 0.183, y: 0, z: -s * 0.183 }, true)
+      this.kicks++
       this.cooldown[i] = 0.52
     }
     this.lastKick[i] = cmd.kick
@@ -243,6 +248,19 @@ export class SoccerGame {
     const drag = Math.max(0, 1 - dt * (0.27 + 0.22 / Math.max(speed, 0.001)))
     this.ball.setLinvel({ x: v.x * drag, y: 0, z: v.z * drag }, true)
     this.world.step()
+    let mask = 0
+    for (let i = 0; i < this.count; i++) {
+      const body = this.robots[i]
+      for (let j = 0; j < body.numColliders(); j++) {
+        this.world.contactPairsWith(body.collider(j), (other) => {
+          const h = other.parent()?.handle
+          const index = this.robots.findIndex((r) => r.handle === h)
+          if (index > i) mask |= 1 << (i * 4 + index)
+        })
+      }
+    }
+    if (mask & ~this.contacts) this.impacts++
+    this.contacts = mask
     const b = this.ball.translation()
     const goal = goalAt(b.x, b.z)
     if (goal >= 0) {

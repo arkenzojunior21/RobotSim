@@ -1,3 +1,4 @@
+import { muted, setMuted } from "./matchAudio"
 import { Dashboard } from "./Dashboard"
 import { Soccer } from "./SoccerMatch"
 import { Profiles, returning } from "./Profiles"
@@ -15,6 +16,8 @@ import {
   Menu,
   Target,
   Maximize,
+  Volume2,
+  VolumeX,
   Minimize,
   Pause,
   Play,
@@ -359,14 +362,28 @@ function App() {
     setPadEditor(0)
     show("pad")
   }
+  const [silent, silence] = useState(muted)
   const fullButton = (
-    <button
-      className="fullscreen"
-      aria-label={full ? "Keluar layar penuh" : "Layar penuh"}
-      onClick={fullscreen}
-    >
-      {full ? <Minimize /> : <Maximize />}
-    </button>
+    <>
+      <button
+        className="audio-toggle"
+        aria-label={silent ? "Aktifkan suara" : "Matikan suara"}
+        aria-pressed={!silent}
+        onClick={() => {
+          setMuted(!silent)
+          silence(!silent)
+        }}
+      >
+        {silent ? <VolumeX /> : <Volume2 />}
+      </button>
+      <button
+        className="fullscreen"
+        aria-label={full ? "Keluar layar penuh" : "Layar penuh"}
+        onClick={fullscreen}
+      >
+        {full ? <Minimize /> : <Maximize />}
+      </button>
+    </>
   )
   useEffect(() => {
     engine.current?.pause(modal === "pause")

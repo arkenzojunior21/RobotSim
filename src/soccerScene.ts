@@ -1,3 +1,4 @@
+import { soccerVenue } from "./soccerVenue"
 import * as T from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js"
@@ -56,6 +57,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   renderer.domElement.setAttribute("aria-label", "Harpastum Arena dengan robot dan bola")
   host.append(renderer.domElement)
   scene.background = new T.Color("#10192b")
+  const venue = soccerVenue(scene, teams)
   const pm = new T.PMREMGenerator(renderer),
     room = new RoomEnvironment(),
     studio = pm.fromScene(room, 0.04)
@@ -124,7 +126,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   })
   const floor = mesh(
     scene,
-    new T.PlaneGeometry(6, 6),
+    new T.PlaneGeometry(10, 10),
     new T.MeshBasicMaterial({ map: surround }),
     0,
     -0.125,
@@ -334,9 +336,9 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
     inspecting = false
     orbit.minDistance = 1
     const aspect = host.clientWidth / Math.max(1, host.clientHeight)
-    const d = Math.max(3.9, 5.75 / aspect)
+    const d = Math.max(4.32, 5.75 / aspect)
     camera.position.set(0, d * 0.83, d * 0.558)
-    orbit.target.set(0, 0, 0)
+    orbit.target.set(0, 0, -0.125)
     orbit.update()
     dirty = true
   }
@@ -359,9 +361,9 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   observer.observe(host)
   resize()
   orbit.addEventListener("change", () => (dirty = true))
-  function draw(seconds: number) {
+  function draw(seconds: number, force = false) {
     if (inspecting && game.phase !== "ready") reset()
-    if (!dirty && !seconds) return
+    if (!dirty && !seconds && !force) return
     dirty = false
     const view = overhead ? top : camera
     const pos = game.ball.translation(),
@@ -396,6 +398,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
       tag.style.top =
         "calc(" + (1 - label.y) * 50 + "% - " + (overhead ? Math.round(host.clientHeight * 0.045) : 5) + "px)"
     })
+    venue(game, view, inspecting)
     renderer.render(scene, view)
   }
   return {
@@ -423,6 +426,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
       models.forEach((m) => m.tag.remove())
       scene.traverse((obj) => {
         if (obj instanceof T.Mesh) {
+          if (obj instanceof T.InstancedMesh) obj.dispose()
           obj.geometry.dispose()
           obj.material.map?.dispose()
           obj.material.dispose()
