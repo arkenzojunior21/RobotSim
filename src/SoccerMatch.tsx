@@ -1,4 +1,5 @@
 import { takeSeat, linkSummary } from "./quality"
+import { buttons, soccerKick } from "./bindings"
 import { localFrame, resumeLocal } from "./soccerRoom"
 import { useMatchGuard, checkpoint, Restore, GraphicsError, useCompactHud, ShowCamera } from "./safety"
 import { calibrate, graphics, read, save } from "./preferences"
@@ -134,10 +135,18 @@ export function Soccer({
     }
     const blur = () => {
       keys.current.clear()
+      touch.current.fill([0,0])
       kick.current.fill(false)
       if (!network.current && match.current && !match.current.paused) pause()
     }
-    const park = () => network.current?.park()
+    const park = (event: PageTransitionEvent) => {
+      if (!event.persisted) network.current?.departing()
+    }
+    const visibility = () => {
+      if (document.hidden) blur()
+      network.current?.visibility(document.hidden)
+    }
+    document.addEventListener("visibilitychange", visibility)
     window.addEventListener("pagehide", park)
     window.addEventListener("keydown", key)
     window.addEventListener("keyup", key)
@@ -167,16 +176,15 @@ export function Soccer({
           const net = network.current
           const remote = net && !net.host
           let local: Command = { drive: [0, 0], kick: false }
-          if (playing) {
+          if (playing && !document.hidden) {
             const pads = getPads()
             const controls = liveControls.current
-            const extras = pads.filter((p) => !controls.some((c) => c.pad === p.index))
             const commands = g.robots.map((_, i) => {
               if (i >= g.count) return undefined
               if (net && i > 0) return elapsed + delta >= dt ? net.command(i) : undefined
               if (!net && !(g.humans & (1 << i))) return undefined
               const c = controls[i]
-              const pad = c ? pads.find((p) => p.index === c.pad) : extras[i - 2]
+              const pad = pads.find((p) => p.index === c.pad)
               const kb = keyboardDrive(keys.current, i, 0.83)
               const keyboard =
                 i < 2 && (net || g.humans === 1 || controls[1 - i].pad !== null) && !kb.some(Boolean)
@@ -194,7 +202,7 @@ export function Soccer({
                       c?.binding,
                     )
                   : keyboard
-              return { drive: calibrate(drive, c), kick: !!pad?.buttons[2]?.pressed || kick.current[i] }
+              return { drive: calibrate(drive, c), kick: !!pad?.buttons[soccerKick(c)]?.pressed || kick.current[i] }
             })
             local = commands[0]!
             if (!remote && !net?.recovering) {
@@ -237,7 +245,8 @@ export function Soccer({
           if (g.phase === "finished" && record.active)
             record.finish({
               game: "Soccer",
-              matchId: net && g.count === 2 ? g.matchId : undefined,
+              matchId: net && g.humans === (1 << g.count) - 1 ? g.matchId : undefined,
+              slot: g.localSlot,
               link: linkSummary(net?.stats),
               mode: (net ? "Online" : g.humans === 1 ? "Solo" : "Lokal") + (g.count === 4 ? " 2v2" : " 1v1"),
               side: g.localSlot % 2,
@@ -274,7 +283,7 @@ export function Soccer({
           }
           drawTime += playing ? delta : 0
           if (!document.hidden && now - rendered >= 1000 / fps - 1) {
-            view.draw(drawTime, false, remote && g.phase === "live" && !g.paused ? net.lead(now) : 0)
+            view.draw(drawTime, false, remote && g.phase === "live" && !g.paused && !net.recovering ? net.lead(now) : 0, remote ? local.drive : undefined)
             rendered = now
             drawTime = 0
           }
@@ -294,6 +303,7 @@ export function Soccer({
       scene.current = null
       match.current?.dispose()
       match.current = null
+      document.removeEventListener("visibilitychange", visibility)
       window.removeEventListener("pagehide", park)
       window.removeEventListener("keydown", key)
       window.removeEventListener("keyup", key)
@@ -368,7 +378,7 @@ export function Soccer({
         scene.current?.draw(0, true)
       },
       leave,
-      autoCode ? "purple" : team,
+      token ? "auto" : autoCode ? "purple" : team,
     )
     if (token) session.resume(token)
     network.current = session
@@ -376,7 +386,7 @@ export function Soccer({
     void session.open()
   }
   function start() {
-    if (!g) return
+    if (!g || (room && (!room.host || !room.allReady))) return
     keys.current.clear()
     kick.current.fill(false)
     g.start()
@@ -495,7 +505,7 @@ export function Soccer({
             <small
               className="rs-ping"
               data-link={room.stats?.level}
-              title={room.stats?.detail}
+              title={room.connectionDetails()}
               data-high={room.rtt !== undefined && room.rtt >= 120}
             >
               {room.migrated && room.host ? "Host baru · " : ""}
@@ -558,7 +568,7 @@ export function Soccer({
         {room?.recovering && !ready && (
           <div className="overlay verdict">
             <h2>Menyambungkan pemain…</h2>
-            <p>Menunggu hingga 15 detik sebelum bot menggantikan pemain.</p>
+            <p>Menunggu hingga 60 detik agar pemain kembali.</p>
           </div>
         )}
         {error && <GraphicsError />}
@@ -571,7 +581,7 @@ export function Soccer({
                   player={i}
                   team={room ? g.localSlot % 2 : i}
                   power={0.83}
-                  slow={0.35}
+                  slow={controls[i].binding.percent / 100}
                   deadzone={controls[i].deadzone}
                   output={touch.current}
                   kick={() => (kick.current[i] = true)}
@@ -692,7 +702,7 @@ export function Soccer({
               </div>
               {online ? (
                 room ? (
-                  <p role="status">
+                  <p>
                     {room.connected ? (
                       <>
                         <button
@@ -716,6 +726,11 @@ export function Soccer({
                     )}{" "}
                     {room.stats && <small data-link={room.stats.level}>{room.stats.detail}</small>}
                     <button onClick={() => leave()}>Keluar</button>
+                    {room.connected && <span className="seat-list">
+                      {Array.from({length: size}, (_, i) => <span key={i} data-team={i%2}>
+                        P{i+1} · {room.seatStatus(i)}
+                      </span>)}
+                    </span>}
                   </p>
                 ) : (
                   <div className="join-soc">
@@ -740,6 +755,9 @@ export function Soccer({
                         <option value="auto">Otomatis</option>
                         <option value="blue">Biru · 2v2</option>
                         <option value="purple">Ungu</option>
+                        <option value="1">P2 · Ungu</option>
+                        <option value="2">P3 · Biru</option>
+                        <option value="3">P4 · Ungu</option>
                       </select>
                     </label>
                     {g && <Quick pool={"soccer-" + size} join={connect} />}
@@ -769,18 +787,18 @@ export function Soccer({
                 {online
                   ? room
                     ? guest
-                      ? "Menunggu host"
+                      ? room.ready ? "Menunggu host" : "Tekan Siap untuk bermain"
                       : "Bagikan kode room"
                     : "Main dari perangkat berbeda"
                   : "Putar robot ke tengah"}
               </strong>
               <p>
                 {online
-                  ? message || "Slot kosong diisi bot. P1 & P3 biru, P2 & P4 ungu."
+                  ? message || (room ? "Pindah tab menjeda laga hingga 60 detik." : "Slot kosong diisi bot. P1 & P3 biru, P2 & P4 ungu.")
                   : matchMedia("(pointer: coarse)").matches
                     ? "Geser stik untuk bergerak · Ketuk Tendang di depan bola"
                     : solo
-                      ? "WASD + Spasi · Stik □ untuk tendang"
+                      ? "WASD + Spasi · Stik " + buttons[soccerKick(controls[0])] + " untuk tendang"
                       : "P1 WASD + Spasi · P2 Panah + Enter" +
                         (players > 2 ? " · P3 IJKL + U" : "") +
                         (players > 3 ? " · P4 TFGH + R" : "")}
@@ -791,10 +809,10 @@ export function Soccer({
           <div className="launch">
             <button
               className="primary"
-              disabled={!g || error || guest || (!!room && !room.connected)}
-              onClick={() => (online && !room ? connect(true) : start())}
+              disabled={!g || error || (!!room && (!room.connected || (!guest && !room.allReady)))}
+              onClick={() => (online && !room ? connect(true) : room && guest ? room.toggleReady() : start())}
             >
-              {!g ? "Memuat…" : online && !room ? "Buat room" : guest ? "Menunggu…" : "Mulai Soccer"}
+              {!g ? "Memuat…" : online && !room ? "Buat room" : guest ? room?.ready ? "Batal siap" : "Siap" : room && !room.allReady ? "Menunggu pemain" : "Mulai Soccer"}
               <ArrowRight />
             </button>
           </div>

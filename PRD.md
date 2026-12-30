@@ -184,3 +184,9 @@ Vercel menjadi tujuan produksi. Pages hanya dijalankan manual. GitHub Actions me
 8. Undangan aktif lintas menu selama tab terbuka setelah persetujuan pemain. Peringkat komunitas bersifat opsional dan hanya untuk dua laporan yang cocok.
 9. Piala menolak skor Sumo yang belum final dan hasil dari impor arsip. WebRTC tetap memakai simulasi host.
 10. Pengujian rilis mencakup fisika, validasi paket, backup JSON, perpindahan halaman cepat, smoke test tiga viewport dan pemeriksaan produksi. Pengukuran hardware, jaringan lintas ISP dan persetujuan migrasi produksi tetap terpisah.
+
+### Soccer empat pemain dan pemulihan tab
+
+- Kendali P1–P4 independen, pemetaan tendang bebas konflik, L1 dan R1, serta pilihan slot saat bergabung. Semua tamu aktif harus siap. Lobi menampilkan ping ke host per pemain.
+- Saat menerima pemberitahuan tab tersembunyi, Sumo dan Soccer menjeda hingga 60 detik. Tamu Soccer dapat memulihkan slot setelah reload singkat. Jika host terputus saat laga, tamu terpilih mengambil alih. Prediksi input lokal dan interpolasi hanya diterapkan pada tampilan.
+- Peringkat 2v2 terpisah memerlukan empat laporan yang cocok dari akun berbeda. Laporan mentah privat dengan RLS.

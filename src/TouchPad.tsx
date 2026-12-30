@@ -139,9 +139,8 @@ export function TouchPad({
         </div>
       ))}
       <div className="throttle" style={{ opacity: prefs.buttons / 100 }}>
-        {kick && <button onPointerDown={kick}>Tendang</button>}
         {(["slow", "boost"] as const).map((key) =>
-          kick && key === "slow" ? null : (
+          (
             <button
               key={key}
               onPointerDown={(e) => {
@@ -170,6 +169,7 @@ export function TouchPad({
             </button>
           ),
         )}
+        {kick && <button className="soccer-kick" onPointerDown={kick}>Tendang</button>}
       </div>
     </div>
   )

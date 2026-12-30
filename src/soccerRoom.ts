@@ -1,5 +1,5 @@
 import { newCode } from "./online"
-import { isMatchId, validBoard, KickBuffer, LinkStats, leadSeconds, parkSeat } from "./quality"
+import { isMatchId, validBoard, KickBuffer, LinkStats, leadSeconds, parkSeat, clearSeat } from "./quality"
 import { validDrive } from "./input"
 import type { Peer, DataConnection } from "peerjs"
 import { Audience, prefixes } from "./watch"
@@ -107,10 +107,65 @@ export function resumeLocal(g: SoccerGame, f: Frame) {
 }
 // Only the host simulates physics. Each connection owns one input, never a pose or score.
 export class SoccerRoom {
+  private readySeats = new Set<number>()
+  private sleeping = new Map<number, number>()
+  private hostAway = 0
+  private hostSlot = 0
+  private teamReady = 0
+  private teamPing: number[] = []
+  private teamAway = 0
+  private wasReady = true
+  ready = false
+  get allReady() {
+    return !this.recovering && [...this.guests.keys()].every(i => this.readySeats.has(i))
+  }
+  toggleReady() {
+    if (this.host || !this.uplink?.open || this.game.phase !== "ready") return
+    this.ready = !this.ready
+    this.uplink.send({ready:this.ready})
+    this.update()
+  }
+  seatStatus(i: number) {
+    if (!(this.game.humans & (1 << i))) return "Bot"
+    const away = this.host ? this.sleeping.has(i) : this.teamAway & (1 << i)
+    const ready = this.host ? this.readySeats.has(i) : this.teamReady & (1 << i)
+    const isHost = i === (this.host ? this.game.localSlot : this.hostSlot)
+    const ping = this.host ? this.samples.get(i) : this.teamPing[i]
+    return (away ? "Jeda" : isHost ? "Host" : this.game.phase !== "ready" ? "Main" : ready ? "Siap" : "Menunggu") +
+      (i && ping != null && ping >= 0 ? " · " + ping + " ms" : "")
+  }
+  connectionDetails() {
+    return Array.from({length:this.game.count}, (_,i) => "P"+(i+1)+" · "+this.seatStatus(i)).join("\n")
+  }
+  private broadcastSeats() {
+    const mask = (ids: Iterable<number>) => Array.from(ids).reduce((n,i) => n | (1 << i),0)
+    const seats = { host:this.game.localSlot, ready: mask(this.readySeats), away: mask(this.sleeping.keys()),
+      ping: [0,1,2,3].map(i=>this.samples.get(i) ?? -1) }
+    for(const c of this.guests.values()) if(c.open) c.send({seats})
+  }
+  visibility(hidden: boolean) {
+    if (!this.connected || this.closed) return
+    if (hidden) this.park()
+    else {
+      this.park()
+      this.seen = performance.now()
+      this.last = 0
+      this.previous = ""
+      if (!this.host && !this.uplink?.open && this.nextHost && !this.handoff)
+        this.handoff = window.setTimeout(() => { this.handoff=0; this.promote() }, 6500)
+    }
+    if (this.host) {
+      for(const c of this.guests.values()) if(c.open) c.send({away:hidden})
+    } else if(this.uplink?.open) {
+      this.uplink.send({away:hidden})
+      if (hidden) this.uplink.send([0,0,false])
+    }
+  }
   private audience = new Audience()
   private previous = ""
   private kicksPending = new KickBuffer()
   private sentPing = 0
+  private savedSeatAt = -10000
   private probes = new Map<number, LinkStats>()
   get stats() {
     return [...this.probes.values()].map((p) => p.read()).sort((a, b) => (b.rtt ?? 0) - (a.rtt ?? 0))[0]
@@ -142,6 +197,13 @@ export class SoccerRoom {
   resume(token: string) {
     this.resumeId = token
   }
+  // A discarded page cannot resume its simulation. A frozen page can.
+  departing() {
+    if (!this.host) return this.park()
+    if (["ready","finished"].includes(this.game.phase)) return
+    this.shareBackup()
+    for (const c of this.guests.values()) if (c.open) c.send({handoff:true})
+  }
   park() {
     if (!this.host && this.connected) parkSeat("soccer", this.code, this.resumeId)
   }
@@ -169,6 +231,7 @@ export class SoccerRoom {
   private promote() {
     const plan = this.nextHost
     if (
+      document.hidden ||
       !plan ||
       this.closed ||
       this.host ||
@@ -181,7 +244,10 @@ export class SoccerRoom {
     this.nextHost = undefined
     this.code = plan.code
     this.resumeId = plan.seat
+    clearSeat("soccer")
     this.migrated = true
+    this.teamAway = 0
+    this.hostAway = 0
     this.seen = performance.now()
     this.game.power = [...plan.power]
     if (plan.roster) {
@@ -190,7 +256,7 @@ export class SoccerRoom {
       for (const [i, t] of plan.roster)
         if (i !== seat) {
           this.seats.set(t, i)
-          this.missing.set(i, this.seen + 15000)
+          this.missing.set(i, this.seen + 60000)
         }
     }
     this.connected = !this.host
@@ -212,8 +278,8 @@ export class SoccerRoom {
   private missing = new Map<number, number>()
   get recovering() {
     return this.host
-      ? (this.migrated && !this.connected) || this.missing.size > 0
-      : this.connected && !this.uplink?.open
+      ? (this.migrated && !this.connected) || this.missing.size > 0 || this.sleeping.size > 0
+      : this.connected && (!this.uplink?.open || this.hostAway > performance.now() || this.teamAway !== 0)
   }
   connected = false
   constructor(
@@ -245,16 +311,18 @@ export class SoccerRoom {
         }
         if (this.audience.accept(c)) return
         c.on("open", () => {
-          const token = typeof c.metadata?.resume === "string" ? c.metadata.resume : ""
+          const token = typeof c.metadata?.resume === "string" && /^[0-9a-f-]{36}$/.test(c.metadata.resume) ? c.metadata.resume : ""
           const previous = this.seats.get(token)
           const choices =
+            ["1","2","3"].includes(c.metadata?.team) ? [Number(c.metadata.team)] :
             c.metadata?.team === "blue" ? [2] : c.metadata?.team === "purple" ? [1, 3] : [1, 2, 3]
           const slot =
             previous ??
             choices.find((i) => i !== this.game.localSlot && i < this.game.count && !this.guests.has(i))
           if (
             slot === undefined ||
-            this.guests.has(slot) ||
+            (this.guests.has(slot) && previous === undefined) ||
+            slot === this.game.localSlot ||
             (this.game.phase !== "ready" && previous === undefined)
           ) {
             c.send("full")
@@ -264,19 +332,29 @@ export class SoccerRoom {
           for (const [id, seat] of this.seats) if (seat === slot) this.seats.delete(id)
           if (token) this.seats.set(token, slot)
           this.missing.delete(slot)
+          this.readySeats.delete(slot)
+          const stale = this.guests.get(slot)
           this.guests.set(slot, c)
+          this.sleeping.delete(slot)
+          this.inputs.delete(slot)
+          this.held.delete(slot)
+          stale?.close()
           if (previous === undefined)
             this.game.power[slot] = [40, 60, 80, 100].includes(c.metadata?.power) ? c.metadata.power : 100
           if (previous === undefined) this.game.chassis[slot] = c.metadata?.compact === true
           this.game.humans |= 1 << slot
           this.tickets.set(slot, crypto.randomUUID())
+          this.broadcastSeats()
           this.shareBackup()
           this.update()
           const remove = () => {
             if (this.closed || this.guests.get(slot) !== c) return
             if (!["finished", "ready"].includes(this.game.phase))
-              this.missing.set(slot, performance.now() + 15000)
+              this.missing.set(slot, performance.now() + 60000)
             this.guests.delete(slot)
+            this.readySeats.delete(slot)
+            this.sleeping.delete(slot)
+            this.broadcastSeats()
             this.tickets.delete(slot)
             this.shareBackup()
             this.held.delete(slot)
@@ -289,7 +367,24 @@ export class SoccerRoom {
           c.on("close", remove)
           c.on("error", remove)
           c.on("data", (d) => {
-            if (this.ping(c, slot, d)) return
+            if (this.closed || this.guests.get(slot) !== c || this.ping(c, slot, d)) return
+            if (d && typeof d === "object" && !Array.isArray(d)) {
+              const event = d as {ready?:boolean;away?:boolean}
+              if (typeof event.away === "boolean") {
+                if (event.away) {
+                  this.sleeping.set(slot, performance.now()+60000)
+                  this.readySeats.delete(slot)
+                  this.inputs.delete(slot)
+                } else this.sleeping.delete(slot)
+              } else if (typeof event.ready === "boolean" && this.game.phase === "ready") {
+                if (event.ready) this.readySeats.add(slot)
+                else this.readySeats.delete(slot)
+              }
+              else return
+              this.broadcastSeats()
+              this.update()
+              return
+            }
             if (
               this.closed ||
               this.guests.get(slot) !== c ||
@@ -336,7 +431,8 @@ export class SoccerRoom {
         const lost = () => {
           if (this.closed || this.uplink !== c) return
           this.uplink = undefined
-          if (this.connected && !this.handoff && this.nextHost)
+          this.hostAway = 0
+          if (!document.hidden && this.connected && !this.handoff && this.nextHost)
             this.handoff = window.setTimeout(() => {
               this.handoff = 0
               this.promote()
@@ -352,6 +448,32 @@ export class SoccerRoom {
         c.on("data", (data) => {
           if (this.closed) return
           if (this.uplink !== c || this.ping(c, 0, data)) return
+          if (data && typeof data === "object" && "handoff" in data && data.handoff === true && this.nextHost) {
+            this.uplink = undefined
+            this.hostAway = 0
+            c.close()
+            this.promote()
+            return
+          }
+          if (data && typeof data === "object" && "away" in data && typeof data.away === "boolean") {
+            this.hostAway = data.away ? performance.now()+60000 : 0
+            this.seen = performance.now()
+            this.update()
+            return
+          }
+          if (data && typeof data === "object" && "seats" in data) {
+            const s = data.seats as { host:number; ready:number; away:number; ping:number[] }
+            if (s && Number.isInteger(s.ready) && Number.isInteger(s.away) &&
+              Array.isArray(s.ping) && s.ping.length === 4 && s.ping.every(Number.isFinite)) {
+              if ([0,1,2,3].includes(s.host)) this.hostSlot = s.host
+              this.teamReady = s.ready
+              this.teamAway = s.away
+              this.teamPing = s.ping
+              this.ready = !!(s.ready & (1 << this.game.localSlot))
+              this.update()
+            }
+            return
+          }
           if (data && typeof data === "object" && "backup" in data) {
             const b = data.backup as NonNullable<typeof this.nextHost>
             const ticket = (s: unknown) => typeof s === "string" && /^[0-9a-f-]{36}$/.test(s)
@@ -388,6 +510,11 @@ export class SoccerRoom {
             this.game.paused !== f.paused
           this.connected = true
           apply(this.game, f)
+          if (this.seen - this.savedSeatAt >= 10000) {
+            this.park()
+            this.savedSeatAt = this.seen
+          }
+          this.ready = !!(this.teamReady & (1 << f.slot))
           if (change) this.update()
         })
       }
@@ -407,6 +534,20 @@ export class SoccerRoom {
   sync(cmd: Command) {
     if (!this.connected || this.closed) return
     const now = performance.now()
+    if (document.hidden || (!this.host && now < this.hostAway)) return
+    if (this.hostAway) { this.hostAway = 0; this.seen = now; this.update() }
+    if (this.host) {
+      if (this.wasReady && this.game.phase !== "ready") {
+        this.readySeats.clear()
+        this.broadcastSeats()
+      }
+      this.wasReady = this.game.phase === "ready"
+      for (const [i, until] of this.sleeping) if(now >= until) {
+        this.sleeping.delete(i)
+        this.broadcastSeats()
+        this.update()
+      }
+    }
     if (
       !this.host &&
       now - this.seen > 6000 &&
@@ -418,7 +559,7 @@ export class SoccerRoom {
       this.promote()
       return
     }
-    if (!this.host && now - this.seen > 15000) {
+    if (!this.host && now - this.seen > 60000) {
       this.fail("Koneksi host terputus.")
       return
     }
@@ -426,6 +567,7 @@ export class SoccerRoom {
     for (const [slot, until] of this.missing) {
       if (now >= until || g.phase === "ready") {
         this.missing.delete(slot)
+        for (const [id,i] of this.seats) if(i === slot) this.seats.delete(id)
         this.update()
       }
     }
@@ -441,7 +583,10 @@ export class SoccerRoom {
       }))
     if (now - this.sentPing > 1000) {
       this.sentPing = now
-      if (this.host && this.guests.size) this.shareBackup()
+      if (this.host && this.guests.size) {
+        this.shareBackup()
+        this.broadcastSeats()
+      }
       const peers = this.host ? this.guests : new Map([[0, this.uplink]])
       for (const [slot, c] of peers)
         if (c?.open) {
@@ -467,6 +612,8 @@ export class SoccerRoom {
     }
   }
   close() {
+    clearSeat("soccer")
+    if (this.host) this.departing()
     this.closed = true
     clearTimeout(this.handoff)
     clearTimeout(this.timeout)

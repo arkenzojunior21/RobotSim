@@ -83,3 +83,9 @@ export function loadBinding(i: number, mode: Mode) {
   } catch {}
   return forMode(mode)
 }
+
+export function soccerKick(c: { mode: Mode; binding: Binding; kick?: number }) {
+  const used = actions(c.mode).filter(k => choices(k) === buttons).map(k => c.binding[k])
+  return [c.kick, 2, ...buttons.map((_, i) => i)].find((i): i is number =>
+    typeof i === "number" && !!buttons[i] && !used.includes(i))!
+}

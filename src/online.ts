@@ -1,4 +1,4 @@
-import { isMatchId,validBoard, LinkStats, leadSeconds, parkSeat } from "./quality"
+import { isMatchId,validBoard, LinkStats, leadSeconds, parkSeat, clearSeat } from "./quality"
 import type { DataConnection, Peer } from "peerjs"
 import {
   validColors,
@@ -74,6 +74,18 @@ export class Room {
   private peerCode=""
   private takingOver=false
   side=0
+  private awayUntil = 0
+  visibility(hidden:boolean) {
+    if (!this.joined || this.closed) return
+    if (hidden) {
+      const destination = this.host ? this.peerCode : this.code
+      if(destination) parkSeat("sumo",destination,this.resumeId)
+    } else {
+      this.lastSeen = this.lastPacket = Date.now()
+      this.lastSent = -1000
+    }
+    if(this.channel?.open) this.send({away:hidden})
+  }
   park() {
     if(this.joined){
       const destination=this.host?this.peerCode:this.code
@@ -133,8 +145,10 @@ export class Room {
             time: 60,
             phase: "ready",
           }))
+        if (document.hidden || now < this.awayUntil) return
+        if (this.awayUntil) return this.fail("Lawan tidak kembali dalam 60 detik.")
         if (this.retryUntil && now > this.retryUntil)
-          return this.fail("Sambungan tidak pulih dalam 15 detik.")
+          return this.fail("Sambungan tidak pulih dalam 60 detik.")
         if (this.retryUntil) return
         if (this.channel?.open) {
           if (now - this.lastSeen > 15000 || now - this.lastPacket > 20000)
@@ -164,7 +178,7 @@ export class Room {
           this.host=true
           this.takingOver=true
           this.code=this.standby
-          this.retryUntil=Date.now()+15000
+          this.retryUntil=Date.now()+60000
           clearTimeout(this.retry)
           const prior=this.channel
           this.channel=undefined
@@ -213,6 +227,7 @@ export class Room {
     this.channel = c
     c.on("open", () => {
       if (this.channel !== c) return
+      this.awayUntil = 0
       this.retryUntil = 0
       this.lastPacket = this.lastSeen = Date.now()
       this.lastSeq = -1
@@ -228,7 +243,7 @@ export class Room {
       if (this.closed || this.channel !== c) return
       this.channel = undefined
       if (!this.joined) return this.fail("Koneksi gagal. Coba jaringan lain.")
-      this.retryUntil ||= Date.now() + 15000
+      this.retryUntil ||= Date.now() + 60000
       this.drive = [0, 0]
       this.events.ping(-1)
       if (!this.host) this.retry = window.setTimeout(() => this.dial(), 900)
@@ -247,14 +262,22 @@ export class Room {
         drive: number[]
         frame: Frame
         seq: number
+        away?: boolean
         leave: boolean
       }
       this.lastSeen = Date.now()
+      if (this.joined && typeof m.away === "boolean") {
+        this.awayUntil = m.away ? Date.now()+60000 : 0
+        this.lastPacket = Date.now()
+        this.drive = [0,0]
+        this.events.ping(m.away ? -1 : 0)
+        return
+      }
       if (m.leave) return this.fail("Lawan meninggalkan room.")
       if (Number.isFinite(m.ping)) return this.send({ pong: m.ping })
       if (Number.isFinite(m.pong)) {
         const ms = this.stats.reply(m.pong, performance.now())
-        if (ms !== undefined) this.events.ping(ms)
+        if (ms !== undefined && !this.awayUntil) this.events.ping(ms)
         return
       }
       if (!this.joined && !this.host && !m.arena) return
@@ -321,7 +344,7 @@ export class Room {
     if (!this.host) this.send({ ready: true })
   }
   get recovering() {
-    return !!this.retryUntil
+    return !!this.retryUntil || !!this.awayUntil || document.hidden
   }
   remote(): Drive {
     return performance.now() - this.lastDrive < 350 ? this.drive : [0, 0]
@@ -394,7 +417,10 @@ export class Room {
     this.closed = true
     clearInterval(this.timer)
     clearTimeout(this.retry)
-    if (notify) this.send({ leave: true })
+    if (notify) {
+      clearSeat("sumo")
+      this.send({ leave: true })
+    }
     this.peer?.destroy()
   }
 }

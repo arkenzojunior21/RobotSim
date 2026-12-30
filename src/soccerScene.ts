@@ -235,7 +235,7 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
   window.addEventListener("rs-redraw", redraw)
   orbit.addEventListener("change", redraw)
   const temp=new T.Vector3()
-  function draw(seconds: number, force = false, lead = 0) {
+  function draw(seconds: number, force = false, lead = 0, drive?: import("./input").Drive) {
     if (inspecting && game.phase !== "ready") reset()
     models.forEach((old, i) => {
       const compact = game.chassis[i]
@@ -278,8 +278,19 @@ export function soccerScene(host: HTMLDivElement, game: SoccerGame) {
         p = robot.translation(),
         angle = heading(robot)
       const v = robot.linvel()
-      root.position.lerp(temp.set(p.x + v.x * lead, 0, p.z + v.z * lead), alpha)
-      root.rotation.y = -angle + robot.angvel().y * lead
+      // Predict the local input only for display. The host owns collisions and scoring.
+      let advance = 0, yaw = robot.angvel().y
+      const c = Math.cos(angle), s = Math.sin(angle)
+      if (lead && drive && i === game.localSlot) {
+        const error = (drive[0] + drive[1]) * 0.77 - v.x*c - v.z*s
+        advance = 0.5 * Math.max(-9, Math.min(9, error*14)) * lead * lead
+        const desired = -7.4 * (drive[2] ?? (drive[0]-drive[1])/2)
+        yaw += Math.max(-39*lead, Math.min(39*lead, desired-yaw))
+      }
+      root.position.lerp(temp.set(p.x + v.x * lead + c*advance, 0, p.z + v.z * lead + s*advance), alpha)
+      const target = -angle + yaw * lead
+      const diff = target - root.rotation.y
+      root.rotation.y = lead ? root.rotation.y + Math.atan2(Math.sin(diff), Math.cos(diff))*alpha : target
       wheels.forEach(
         (wheel, j) =>
           (wheel.rotation.z -=

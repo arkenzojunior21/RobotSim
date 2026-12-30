@@ -286,3 +286,14 @@
 .model-picker .rs-grid {grid-template-columns:1fr 1fr auto}
 .football aside .inspect-robot button{min-height:40px}
 @media(max-width:520px){.model-picker .rs-grid{grid-template-columns:1fr 1fr}.model-picker .rs-grid button:last-child{grid-column:span 2}}
+
+.seat-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin-block:6px }
+.seat-list > span { font-size:12px; padding-inline-start:6px; border-inline-start:3px solid #497af5 }
+.seat-list > [data-team="1"] { border-color:#ab76eb }
+
+.football .throttle .soccer-kick { order: -1 }
+.football .throttle button:first-child { order: -2 }
+@media (orientation: landscape) {
+  .football.in-match .duo .throttle { gap: 2px }
+  .football.in-match .duo .throttle button { height: 9dvh }
+}

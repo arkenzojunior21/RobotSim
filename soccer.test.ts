@@ -1,3 +1,4 @@
+import { soccerKick, forMode } from "./src/bindings"
 import { strict as assert } from "node:assert"
 import { initPhysics } from "./src/simulation"
 import { SoccerGame, goalAt, dt, rest, pitch } from "./src/soccer"
@@ -168,3 +169,9 @@ for (const power of [0.83, 1])
     assert.equal(soccerTurn(1, steer, power, true), soccerTurn(1, steer, power))
     for (const gas of [-1, 1]) assert.ok(Math.abs(soccerTurn(gas, steer, power) - pivot) < 0.01)
   }
+
+const kickSetup = {mode:"Analog" as const, binding:forMode("Analog")}
+assert.equal(soccerKick(kickSetup),2)
+assert.equal(soccerKick({...kickSetup,kick:3}),3)
+assert.equal(soccerKick({...kickSetup,kick:kickSetup.binding.boost}),2)
+assert.notEqual(soccerKick({...kickSetup,binding:{...kickSetup.binding,slow:2}}),2)

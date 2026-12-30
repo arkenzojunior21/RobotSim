@@ -62,6 +62,9 @@ export function parkSeat(game: string, code: string, token: string) {
     sessionStorage.setItem("rs:seat:" + game, JSON.stringify({ at: Date.now(), code, token }))
   } catch {}
 }
+export function clearSeat(game: string) {
+  try { sessionStorage.removeItem("rs:seat:" + game) } catch {}
+}
 export function takeSeat(game: string) {
   try {
     const key = "rs:seat:" + game
@@ -71,8 +74,8 @@ export function takeSeat(game: string) {
       seat &&
       performance
         .getEntriesByType("navigation")
-        .some((n) => (n as PerformanceNavigationTiming).type === "reload") &&
-      Date.now() - seat.at < 14000 &&
+        .some((n) => (n as PerformanceNavigationTiming).type === "reload" || (n as PerformanceNavigationTiming).type === "back_forward") &&
+      Date.now() - seat.at < 60000 &&
       /^[A-Z2-9]{9}$/.test(seat.code) &&
       /^[a-f0-9-]{36}$/.test(seat.token)
     )

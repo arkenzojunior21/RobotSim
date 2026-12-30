@@ -40,8 +40,11 @@ type Ranking = { pilot: string; played: number; wins: number; draws: number }
 export function Community({ checked, owner }: Props) {
   const [status, note] = useState(""),
     [busy, wait] = useState(false)
-  const [game, select] = useState<Sport>("Sumo"),
+  const [board, select] = useState<Sport | "Soccer 2v2">("Sumo"),
     [rank, set] = useState<Ranking[]>()
+  const teams = board === "Soccer 2v2"
+  const game: Sport = board === "Sumo" ? "Sumo" : "Soccer"
+  const reports = teams ? "robotsim_team_reports" : "robotsim_reports"
   const file = useRef<HTMLInputElement>(null)
   const [enabled, enable] = useState(false)
   useEffect(() => {
@@ -82,6 +85,8 @@ export function Community({ checked, owner }: Props) {
     (r) =>
       r.game === game &&
       r.mode.startsWith("Online") &&
+      r.mode.includes("2v2") === teams &&
+      (!teams || (r.slot != null && [0,1,2,3].includes(r.slot) && r.slot % 2 === r.side)) &&
       isMatchId(r.matchId) &&
       validScore(game, r.score, true),
   )
@@ -186,28 +191,30 @@ export function Community({ checked, owner }: Props) {
               Hapus cadangan privat
             </button>
           </div>
-          <h3>Peringkat komunitas · 1 vs 1</h3>
+          <h3>Peringkat komunitas · {teams ? "2 vs 2" : "1 vs 1"}</h3>
           <p>
-            Dua akun lawan harus melaporkan skor yang sama. Nama pemain dan statistik terlihat bagi pengguna
+            {teams ? "Keempat pemain harus melaporkan skor yang sama dari akun berbeda." : "Dua akun lawan harus melaporkan skor yang sama."} Nama pemain dan statistik terlihat bagi pengguna
             yang masuk. Hasil berasal dari pemain.
           </p>
           <select
             disabled={busy}
             aria-label="Peringkat game"
-            value={game}
+            value={board}
             onChange={(e) => {
-              select(e.target.value as Sport)
+              select(e.target.value as typeof board)
               set(undefined)
             }}
           >
             <option>Sumo</option>
-            <option>Soccer</option>
+            <option value="Soccer">Soccer 1v1</option>
+            <option>Soccer 2v2</option>
           </select>
           <button
             disabled={busy}
             onClick={() =>
               run(async () => {
-                const { data, error } = await (await checked()).rpc("robotsim_standings", { game })
+                const db = await checked()
+                const { data, error } = teams ? await db.rpc("robotsim_team_standings") : await db.rpc("robotsim_standings", { game })
                 if (error) throw error
                 set(data)
                 return data.length ? "Diurutkan berdasarkan kemenangan." : "Belum ada hasil yang cocok."
@@ -232,12 +239,11 @@ export function Community({ checked, owner }: Props) {
                   run(async () => {
                     if (!confirm("Laporkan skor ini sebagai " + alias + " untuk peringkat komunitas?"))
                       return "Dibatalkan."
-                    const { error } = await (await checked()).from("robotsim_reports").insert({
+                    const { error } = await (await checked()).from(reports).insert({
                       owner_id: owner,
                       alias,
                       match_id: r.matchId,
-                      sport: game,
-                      side: r.side,
+                      ...(teams ? {slot:r.slot} : {sport:game,side:r.side}),
                       blue: r.score[0],
                       purple: r.score[1],
                     })
@@ -257,7 +263,7 @@ export function Community({ checked, owner }: Props) {
                     const { error } = await (
                       await checked()
                     )
-                      .from("robotsim_reports")
+                      .from(reports)
                       .delete()
                       .eq("owner_id", owner)
                       .eq("match_id", r.matchId)

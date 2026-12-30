@@ -9,6 +9,7 @@ export type Result = {
   game: Sport
   mode: string
   score: number[]
+  slot?: number
   side: number
   matchId?: string
   link?: string

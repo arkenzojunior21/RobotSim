@@ -11,6 +11,7 @@ import { Quaternion, Vector3 } from "three"
 
 import { calibrate, graphics, steering } from "./preferences"
 export interface Controller extends ReturnType<typeof steering> {
+  kick?: number
   binding: Binding
   mode: Mode
   deadzone: number

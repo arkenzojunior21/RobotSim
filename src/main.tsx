@@ -34,7 +34,7 @@ import { useMenu } from "./menu"
 import { Garage } from "./Garage"
 import { TouchPad } from "./TouchPad"
 import type { Drive } from "./input"
-import { actions, bind, buttons, choices, forMode, labels, loadBinding, type Binding } from "./bindings"
+import { soccerKick, actions, bind, buttons, choices, forMode, labels, loadBinding, type Binding } from "./bindings"
 import { levels } from "./bot"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
@@ -76,7 +76,6 @@ import {
   loadProfiles,
   modes,
   modesHelp,
-  players,
   profileFields,
   withBladeAngle,
   modelName,
@@ -146,6 +145,7 @@ function App() {
       if (matchMedia("(max-width:760px)").matches) expand(false)
       leaveRoom()
       edit(undefined)
+      setPadEditor(0)
       setRouteHash(location.hash)
       show(null)
       window.scrollTo(0, 0)
@@ -338,12 +338,16 @@ function App() {
     show(null)
   }
   useEffect(() => {
-    const stop = () => {
+    const stop = (e:PageTransitionEvent) => {
+      if(e.persisted) return
       link.current?.park()
       leaveRoom()
     }
+    const visibility = () => link.current?.visibility(document.hidden)
+    document.addEventListener("visibilitychange", visibility)
     window.addEventListener("pagehide", stop)
     return () => {
+      document.removeEventListener("visibilitychange", visibility)
       window.removeEventListener("pagehide", stop)
       link.current?.close()
     }
@@ -379,7 +383,8 @@ function App() {
   const [storageError, warn] = useState(false)
   const [pads, setPads] = useState(getPads)
   const [controls, setControls] = useState<Controller[]>(() =>
-    players.map((_, i) => ({
+    [0, 1, 2, 3].map((i) => ({
+      kick: read<number>("soccer-kick" + i, 2),
       ...steering(i),
       binding: loadBinding(i, steering(i).mode),
       pad: pads[i]?.index ?? null,
@@ -441,13 +446,13 @@ function App() {
     engine.current?.view(top, locked, camera === "free")
   }, [camera, top, locked, sceneSetup, home])
   const names = soccer
-    ? ["Pemain 1", "Pemain 2"]
+    ? ["Pemain 1", "Pemain 2", "Pemain 3", "Pemain 4"]
     : room
       ? room.side===0
         ? ["Kamu · P1", "P2"]
         : ["P1", "Kamu · P2"]
       : ["Pemain 1", practice ? "Bot diam" : setup.bot ? "Bot" : "Pemain 2"]
-  const weight = draft?.weight ?? setup.profiles[padEditor].weight
+  const weight = draft?.weight ?? setup.profiles[soccer ? 0 : padEditor].weight
   const { phase, score, time, winner, reason, rounds } = status
   const playing = phase === "countdown" || phase === "running"
   const result = phase === "round" || phase === "finished"
@@ -492,6 +497,7 @@ function App() {
       ),
     )
   const active = controls[padEditor]
+  const kickOptions = buttons.map((_, i) => i).filter(i => !actions(active.mode).some(k => choices(k) === buttons && active.binding[k] === i))
   function changeBinding(binding: Binding) {
     update(padEditor, { binding })
     try {
@@ -501,7 +507,7 @@ function App() {
       warn(true)
     }
   }
-  const motor = setup.profiles[padEditor]
+  const motor = setup.profiles[soccer ? 0 : padEditor]
   const garageOptions = [
     defaultProfile(inspect),
     referenceProfile(inspect),
@@ -584,6 +590,7 @@ function App() {
     if (i === 1 && setup.bot && !soccer) return "Atur motor"
     const pad = controls[i].pad
     if (pad !== null) return "Stik " + (pad + 1)
+    if (soccer) return "Keyboard · " + ["WASD", "↑↓", "IJKL", "TFGH"][i]
     if (touchscreen) return "Layar sentuh"
     return !soccer && (setup.bot || controls[1 - i].pad !== null)
       ? "Keyboard · WASD / ↑↓"
@@ -915,7 +922,7 @@ function App() {
             {room && ping === -1 && playing && (
               <div className="overlay verdict">
                 <h2>Menunggu sambungan</h2>
-                <p>Permainan dijeda hingga 15 detik.</p>
+                <p>Permainan dijeda hingga 60 detik.</p>
               </div>
             )}
             {room && phase === "ready" && !error && (
@@ -1298,7 +1305,7 @@ function App() {
       {modal === "pad" && (
         <Modal title={soccer ? "Kendali Soccer" : "Kendali & motor"} close={close}>
           <p role="status">
-            {controls
+            {controls.slice(0, names.length)
               .map(
                 (c, i) =>
                   names[i] +
@@ -1312,15 +1319,24 @@ function App() {
               .join("　/　")}
           </p>
           <div className="tabs">
-            {players.map((_, i) => (
+            {names.map((_, i) => (
               <button key={i} aria-pressed={padEditor === i} onClick={() => setPadEditor(i)}>
-                {names[i]}
+                {soccer ? "P" + (i + 1) : names[i]}
               </button>
             ))}
           </div>
           <Settings control={active} change={(patch) => update(padEditor, patch)} />
           {soccer ? (
-            <p>Tendang dengan tombol kotak atau {padEditor ? "Enter" : "Spasi"}.</p>
+            <label>Tendang · {["WASD + Spasi", "Panah + Enter", "IJKL + U", "TFGH + R"][padEditor]}
+              <select aria-label="Tombol tendang" value={soccerKick(active)}
+                onChange={e => {
+                  update(padEditor, {kick: +e.target.value})
+                  save("soccer-kick" + padEditor, +e.target.value)
+                }}>
+                {kickOptions.map(j => <option key={j} value={j}>{buttons[j]}</option>)}
+              </select>
+              <small>Online memakai pengaturan P1 di perangkat ini. Tombol yang sudah dipakai akan dilewati.</small>
+            </label>
           ) : (
             <>
               <h3>Motor & blade · {weight}</h3>
@@ -1378,12 +1394,13 @@ function App() {
                 {active.pad === null
                   ? touchscreen
                     ? "Geser stik layar untuk bergerak. Putar HP ke posisi horizontal untuk memakai dua stik."
-                    : deviceName(padEditor) + " · Shift untuk boost"
+                    : deviceName(padEditor) + " · " + ["Shift kiri","Shift kanan","O","Y"][padEditor] + " untuk boost"
                   : "Stik aktif. Keyboard tersedia untuk pemain lain."}
               </p>
               <label>
                 Perangkat
                 <select
+                  aria-label="Perangkat"
                   value={active.pad ?? ""}
                   onChange={(e) => update(padEditor, { pad: e.target.value === "" ? null : +e.target.value })}
                 >
@@ -1391,7 +1408,7 @@ function App() {
                   {pads.map((p) => (
                     <option key={p.index} value={p.index}>
                       Stik {p.index + 1} · {p.id}{" "}
-                      {controls[1 - padEditor].pad === p.index ? "(pindahkan)" : ""}
+                      {controls.some((c,j) => j !== padEditor && c.pad === p.index) ? "(pindahkan)" : ""}
                     </option>
                   ))}
                 </select>
@@ -1465,7 +1482,13 @@ function App() {
               </p>
               {storageError && <p>Setelan hanya berlaku sampai halaman dimuat ulang.</p>}
               <div className="row">
-                <button onClick={() => changeBinding(forMode(active.mode))}>Pulihkan bawaan</button>
+                <button onClick={() => {
+                  changeBinding(forMode(active.mode))
+                  if (soccer) {
+                    update(padEditor, {kick:2})
+                    save("soccer-kick" + padEditor, 2)
+                  }
+                }}>Pulihkan bawaan</button>
                 <button className="primary" onClick={close}>
                   Selesai
                 </button>
@@ -1577,14 +1600,16 @@ function App() {
           <p>
             Biru (P1 dan P3) menyerang ke kanan dan ungu (P2 dan P4) ke kiri pada kamera Atas. Robot mulai
             membelakangi bola. Putar dulu, lalu kejar bola. Untuk main online, buat room dan bagikan kodenya.
-            Host memulai pertandingan. Slot kosong atau pemain yang keluar digantikan bot.
+            Pilih slot, lalu tekan Siap. Host bisa memulai setelah semua tamu siap. Slot kosong diisi bot.
+            Pindah tab menjeda pertandingan hingga 60 detik. Kembali ke tab yang sama untuk melanjutkan.
           </p>
           <h3>Kendali</h3>
           <p>
             Online memakai WASD dan Spasi atau kontrol sentuh. Lokal memakai WASD dan Spasi untuk P1, panah
             dan Enter untuk P2, IJKL dan U untuk P3, TFGH dan R untuk P4. Layar sentuh lokal mendukung dua
-            pemain. Stik tambahan mengendalikan P3 dan P4. Pada stik, gunakan analog kiri untuk gas, analog
-            kanan untuk belok, kotak untuk menendang dan R1 untuk boost. Di HP gunakan tombol Tendang.
+            pemain. Buka Kendali untuk memetakan stik P1–P4. Online memakai setelan P1 di perangkat masing-masing.
+            Secara default, analog kiri untuk gas, analog kanan untuk belok, kotak untuk menendang,
+            L1 untuk pelan dan R1 untuk boost. Di HP gunakan tombol Tendang.
           </p>
           <p>
             Dekati bola dari belakang dan arahkan bagian depan robot ke gawang. Hanya bola yang sepenuhnya
