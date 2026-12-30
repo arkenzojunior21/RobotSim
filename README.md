@@ -77,7 +77,7 @@ Gunakan **Simpan offline** saat terhubung untuk menyiapkan permainan lokal. Sete
 
 Jalankan `npm test`, `npm run build`, lalu `npm run smoke` dengan Chromium Playwright. Untuk Chrome terpasang gunakan `CHROME_CHANNEL=chrome`. Uji WebRTC di perangkat berbeda sebelum menyelenggarakan piala. Kualitas sambungan bergantung pada perangkat, rute dan ketersediaan layanan.
 
-Untuk mengaktifkan penghapusan akun mandiri pada proyek Supabase khusus RobotSim, tinjau dan terapkan migrasi `20261230000100_robotsim_self_service.sql` lalu aktifkan `VITE_SELF_DELETE_ENABLED=true` saat build. Fungsi hanya menghapus akun pemanggil yang baru login. Uji dengan akun percobaan. Jangan aktifkan pada proyek yang menyimpan identitas untuk aplikasi lain.
+Untuk mengaktifkan penghapusan akun mandiri pada proyek Supabase khusus RobotSim, tinjau dan terapkan migrasi `20261230000100_robotsim_self_service.sql` di proyek khusus tersebut. Tombol muncul setelah RPC mengonfirmasi dukungan. Gunakan `VITE_SELF_DELETE_ENABLED=false` saat build untuk menonaktifkan tombol. Fungsi hanya menghapus akun pemanggil jika sesi yang digunakan dibuat kurang dari 10 menit lalu. Uji dengan akun percobaan. Jangan aktifkan pada proyek yang menyimpan identitas untuk aplikasi lain.
 
 Gunakan Profil untuk mengelola teman, mencadangkan skor dan menyalin diagnostik sesi. Kartu teman dan bagan publik memuat informasi yang sengaja dibagikan dalam tautan. Profil lokal tetap di browser setelah keluar akun. Gunakan profil browser terpisah pada perangkat bersama.
 

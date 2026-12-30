@@ -91,6 +91,7 @@ export function Profiles({
   const [message, notify] = useState("")
   const [busy, setBusy] = useState(false)
   const [favorite, pin] = useState(() => read("favorite", ""))
+  const [selfService, enableSelfService] = useState(false)
   const [erase, ask] = useState(false)
   const [typed, type] = useState("")
   async function checked() {
@@ -129,6 +130,9 @@ export function Profiles({
           if (!res.ok) throw Error()
           const settings = await res.json()
           if (active) enable(settings.external?.google === true)
+        } else if (import.meta.env.VITE_SELF_DELETE_ENABLED !== "false") {
+          const { data: enabled, error } = await db.rpc("robotsim_self_service_enabled")
+          if (active && !error) enableSelfService(enabled === true)
         }
       })
       .catch(() => notify("Layanan akun tidak terhubung. Gunakan berkas profil."))
@@ -393,7 +397,7 @@ export function Profiles({
             >
               Keluar dari perangkat lain
             </button>
-            {import.meta.env.VITE_SELF_DELETE_ENABLED === "true" ? (
+            {selfService ? (
               <button onClick={() => ask(!erase)}>Hapus akun</button>
             ) : (
               <p>Penghapusan akun mandiri belum aktif pada server ini.</p>
