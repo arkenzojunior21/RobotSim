@@ -73,7 +73,9 @@ try {
       await open("#tanding")
       await page.locator("aside .launch").waitFor()
       await open("#soccer")
+      await page.setViewportSize({width: 844, height: 390})
       await open("#lab")
+      await page.setViewportSize({width, height})
       await button("Main Sumo").waitFor()
     }
     if (!(await button("Piala").isVisible())) await button("Buka navigasi").click()

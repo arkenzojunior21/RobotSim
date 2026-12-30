@@ -161,9 +161,11 @@ function App() {
         transition?.skipTransition()
         const next = document.startViewTransition(() => flushSync(changePage))
         transition = next
-        // Rapid navigation cancels the visual transition, not the route change.
+        // A replacement navigation or viewport resize can skip the animation.
+        // Callback failures still propagate through finished.
         void next.ready.catch((err: unknown) => {
-          if (!(err instanceof DOMException && err.name === "AbortError")) throw err
+          if (err instanceof DOMException && ["AbortError", "InvalidStateError"].includes(err.name)) return
+          throw err
         })
         void next.finished.then(() => {
           if (transition === next) transition = undefined
