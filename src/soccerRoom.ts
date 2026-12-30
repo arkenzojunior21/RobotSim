@@ -9,7 +9,8 @@ const prefix = prefixes.Soccer
 function frame(g: SoccerGame, slot: number) {
   return {
     slot,
-    matchId: g.matchId,
+    // BinaryPack serializes explicit undefined as null. Omit the ID until kickoff.
+    ...(g.matchId ? { matchId: g.matchId } : {}),
     onTarget: [...g.onTarget],
     metrics: [...g.possession, ...g.shots, ...g.saves],
     chassis: g.chassis.reduce((mask, v, i) => mask | (Number(v) << i), 0),
@@ -31,10 +32,10 @@ function frame(g: SoccerGame, slot: number) {
   }
 }
 type Frame = ReturnType<typeof frame>
-function valid(f: Frame, local = false) {
+export function validSoccerFrame(f: Frame, local = false) {
   return (
     f &&
-    (f.matchId === undefined || isMatchId(f.matchId)) &&
+    (f.matchId == null || isMatchId(f.matchId)) &&
     (f.chassis === undefined || (Number.isInteger(f.chassis) && f.chassis >= 0 && f.chassis < 16)) &&
     (f.metrics === undefined ||
       (Array.isArray(f.metrics) &&
@@ -77,7 +78,7 @@ function apply(g: SoccerGame, f: Frame) {
     g.shots = f.metrics.slice(2, 4)
     g.saves = f.metrics.slice(4)
   }
-  g.matchId = f.matchId
+  g.matchId = f.matchId ?? undefined
   g.localSlot = f.slot
   g.chassis.forEach((_, i) => (g.chassis[i] = !!(f.chassis & (1 << i))))
   g.phase = f.phase
@@ -98,7 +99,7 @@ export function localFrame(g: SoccerGame) {
   return frame(g, 0)
 }
 export function resumeLocal(g: SoccerGame, f: Frame) {
-  if (!valid(f, true) || f.time <= 0 || f.time > 180 || f.phase === "finished" || f.phase === "ready")
+  if (!validSoccerFrame(f, true) || f.time <= 0 || f.time > 180 || f.phase === "finished" || f.phase === "ready")
     return false
   apply(g, f)
   g.paused = true
@@ -375,7 +376,7 @@ export class SoccerRoom {
             return
           }
           const f = data as Frame
-          if (!valid(f)) return
+          if (!validSoccerFrame(f)) return
           clearTimeout(this.handoff)
           this.handoff = 0
           clearTimeout(this.timeout)

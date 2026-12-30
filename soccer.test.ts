@@ -2,8 +2,27 @@ import { strict as assert } from "node:assert"
 import { initPhysics } from "./src/simulation"
 import { SoccerGame, goalAt, dt, rest, pitch } from "./src/soccer"
 import { keyboardDrive, padDrive, mix, touchDrive } from "./src/input"
+import { localFrame, validSoccerFrame } from "./src/soccerRoom"
+import { pack, unpack } from "peerjs-js-binarypack"
 await initPhysics()
 const g = new SoccerGame()
+// Test the actual encoding used by the guest, including older hosts with no match ID.
+for (const count of [2, 4]) {
+  const lobby = new SoccerGame()
+  const slot = count === 4 ? 2 : 1
+  lobby.configure(count, 1 | (1 << slot))
+  const packet = () => unpack(pack({ ...localFrame(lobby), slot }))
+  const ready = packet()
+  assert.ok(validSoccerFrame(ready))
+  assert.ok(!Object.hasOwn(ready, "matchId"))
+  assert.ok(validSoccerFrame({ ...ready, matchId: null }))
+  assert.ok(!validSoccerFrame({ ...ready, matchId: "bad-id" }))
+  lobby.start()
+  const playing = packet()
+  assert.ok(validSoccerFrame(playing))
+  assert.equal(playing.matchId, lobby.matchId)
+  lobby.dispose()
+}
 const neutral = [rest, rest, rest, rest]
 const { x, z, radius: r, mouth } = pitch
 function start() {

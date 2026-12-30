@@ -25,6 +25,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.188.0",
+    "peerjs-js-binarypack": "^2.1.0",
     "playwright": "1.66.1",
     "tsx": "^4.23.16",
     "typescript": "^5.9.0",
