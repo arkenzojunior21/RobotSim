@@ -47,6 +47,35 @@ try {
       )
     }
     await open("#lab")
+    if (width === 1366) {
+      await button("Profil").click()
+      await button("Akun & cadangan").click()
+      const library = page.locator("details").filter({ hasText: "Teman & riwayat lintas perangkat" }).last()
+      await library.locator("summary").click()
+      const snapshot = { version: 1, contacts: [], scores: [[Date.now() - 500, 0, 0, 0, 2, 1]] }
+      page.once("dialog", (d) => d.accept())
+      await library.locator("input[type=file]").setInputFiles({
+        name: "robot.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(snapshot)),
+      })
+      await library.getByText(/Data digabungkan/).waitFor()
+      const download = page.waitForEvent("download")
+      await button("Ekspor teman & skor").click()
+      const data = await (await download).createReadStream()
+      const chunks = []
+      for await (const chunk of data) chunks.push(chunk)
+      assert.deepEqual(JSON.parse(Buffer.concat(chunks).toString()), snapshot)
+      await page.keyboard.press("Escape")
+      await button("Akun & cadangan").waitFor()
+      await page.keyboard.press("Escape")
+      await page.locator("dialog[open]").waitFor({ state: "hidden" })
+      await open("#tanding")
+      await page.locator("aside .launch").waitFor()
+      await open("#soccer")
+      await open("#lab")
+      await button("Main Sumo").waitFor()
+    }
     if (!(await button("Piala").isVisible())) await button("Buka navigasi").click()
     await button("Piala").click()
     await button("Buat bagan").click()

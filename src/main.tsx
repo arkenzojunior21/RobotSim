@@ -1,5 +1,5 @@
 import { initDiagnostics } from "./diagnostics"
-import { SharedCard } from "./Social"
+import { Invitations, SharedCard } from "./Social"
 import { takeSeat } from "./quality"
 import "./matchUX.css"
 import {
@@ -150,15 +150,25 @@ function App() {
       show(null)
       window.scrollTo(0, 0)
     }
+    let transition: ViewTransition | undefined
     const route = (e: HashChangeEvent) => {
       if (!allowed(e)) return
       if (
         document.startViewTransition &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches &&
         !document.querySelector(".in-match")
-      )
-        document.startViewTransition(() => flushSync(changePage))
-      else changePage()
+      ) {
+        transition?.skipTransition()
+        const next = document.startViewTransition(() => flushSync(changePage))
+        transition = next
+        // Rapid navigation cancels the visual transition, not the route change.
+        void next.ready.catch((err: unknown) => {
+          if (!(err instanceof DOMException && err.name === "AbortError")) throw err
+        })
+        void next.finished.then(() => {
+          if (transition === next) transition = undefined
+        })
+      } else changePage()
     }
     window.addEventListener("hashchange", route)
     return () => window.removeEventListener("hashchange", route)
@@ -440,6 +450,13 @@ function App() {
   const playing = phase === "countdown" || phase === "running"
   const result = phase === "round" || phase === "finished"
   const final = score.includes(2)
+  const trialKey = "trial:" + [...match.profiles.map(p=>p.weight), match.diameter, match.surface].join(":")
+  const bestTime = practice && !playing ? read<number>(trialKey, 0) : 0
+  useEffect(() => {
+    if (!practice || !result || winner !== 0 || !sim || sim.practiceTime <= 0) return
+    if (!Number.isFinite(bestTime) || bestTime <= 0 || sim.practiceTime < bestTime)
+      save(trialKey, sim.practiceTime)
+  }, [practice, result, winner, sim, trialKey, bestTime])
   const changeProfile = (i: number, p: MotorProfile, shared = false) => {
     const assigned = (slot: number) => {
       const current = setup.profiles[slot]
@@ -758,7 +775,8 @@ function App() {
               </h2>
               {practice ? (
                 <div className="practice-goal">
-                  <Target /> Bot diam · Tanpa timer
+                  <Target /> Bot diam · Target 5 dtk
+                  {Number.isFinite(bestTime) && bestTime > 0 && <span>Terbaik {bestTime.toFixed(2)} dtk</span>}
                   {playing && <span className="practice-drive" />}
                 </div>
               ) : (
@@ -937,6 +955,10 @@ function App() {
                     "Seri"
                   )}
                 </h2>
+                {practice && sim && <p>
+                  {winner===0?(sim.practiceTime<=5?"Target tercapai":"Coba lagi di bawah 5 detik"):"Jaga jarak dari tepi dan luruskan blade sebelum boost."}
+                  {sim.practiceTime>0&&<> · {sim.practiceTime.toFixed(2)} dtk dari input pertama · kontak {sim.contactTime.toFixed(2)} dtk</>}
+                </p>}
                 {!practice && (
                   <p>
                     {reason} · {score.join(" – ")}
@@ -1164,7 +1186,7 @@ function App() {
                 </button>
                 <p aria-live="polite">
                   {practice
-                    ? "Dorong bot diam keluar ring. Ulangi sepuasnya."
+                    ? "Dorong bot dalam 5 detik dari input pertama. Tanpa batas waktu."
                     : setup.bot
                       ? "Lawan bot " + setup.bot + ". Raih 2 poin untuk menang."
                       : "Main berdua di satu perangkat. Raih 2 poin."}
@@ -1575,12 +1597,12 @@ function App() {
       )}
       {modal === "help" && !soccer && (
         <Modal title="Panduan tanding" close={close}>
-          <Guide />
+          <Guide launch={!busy?()=>{close();fromHome(setup.profiles[0].weight,true)}:undefined}/>
           <h3>Pertama kali main?</h3>
           <p>
             Pilih Latihan, lalu Mulai latihan. Kamu mengendalikan P1. Dekati bot diam dari depan dan dorong
             sampai keluar ring. Tekan Ulangi latihan untuk mengembalikan kedua robot ke posisi awal. Latihan
-            bebas tanpa timer dan skor.
+            tidak dibatasi waktu. Target 5 detik dihitung sejak input pertama dan tidak memengaruhi skor.
           </p>
           <h3>Pertandingan</h3>
           <p>
@@ -1741,4 +1763,4 @@ function App() {
   )
 }
 initDiagnostics()
-createRoot(document.getElementById("root")!).render(<App />)
+createRoot(document.getElementById("root")!).render(<Invitations><App /></Invitations>)

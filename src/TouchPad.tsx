@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 import { ChevronsUp, Gauge } from "lucide-react"
-import { touchDrive, type Drive } from "./input"
+import { analogAxis, touchDrive, type Drive } from "./input"
 
 import { display } from "./preferences"
 const landscape = matchMedia("(orientation: landscape)")
@@ -43,7 +43,7 @@ export function TouchPad({
           : s.ids[0] < 0
             ? "P" + (team + 1)
             : axis(Math.max(Math.abs(gas), Math.abs(turn ?? 0)))
-      if (b) b.textContent = s.ids[1] < 0 ? "Belok" : axis(turn ?? gas)
+      if (b) b.textContent = s.ids[1] < 0 ? "Belok" : axis(analogAxis(s.x,deadzone))
     }
   }
   function center(i: number) {

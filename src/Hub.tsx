@@ -103,6 +103,10 @@ export function Player({ backup }: { backup: () => void }) {
         100 hasil terakhir di perangkat ini untuk P1 atau timmu saat online. Latihan bebas tidak dihitung.
       </p>
       <div className="rs">
+        {rows.some((r) => r.game === "Soccer" && r.saves?.[r.side]) && <>★ Penjaga gawang · </>}
+        {rows.some((r) => r.game === "Sumo" && r.winner === r.side && r.score[1 - r.side] === 0) && (
+          <>★ Sapu bersih · </>
+        )}
         {wins > 0 ? "★ Kemenangan pertama" : "☆ Menangkan pertandingan pertama"} ·{" "}
         {rows.some((r) => r.game === "Soccer") && rows.some((r) => r.game === "Sumo")
           ? "★ Dua arena"
@@ -161,13 +165,23 @@ export function Player({ backup }: { backup: () => void }) {
           {r.contact !== undefined && <p>Durasi kontak {r.contact.toFixed(2)} detik</p>}
           {r.shots && (
             <p>
-              Biru / Ungu · Tendangan {r.shots.join(" / ")} · Penyelamatan {r.saves?.join(" / ")} · Kontrol
-              bola {r.possession?.map((t) => t.toFixed(1)).join(" / ")} dtk
+              Biru / Ungu · Tendangan {r.shots.join(" / ")}
+              {r.onTarget && (
+                <>
+                  {" "}
+                  · Akurasi arah{" "}
+                  {r.shots
+                    .map((n, i) => (n ? Math.round((r.onTarget![i] * 100) / n) + "%" : "—"))
+                    .join(" / ")}
+                </>
+              )}{" "}
+              · Penyelamatan {r.saves?.join(" / ")} · Kontrol bola{" "}
+              {r.possession?.map((t) => t.toFixed(1)).join(" / ")} dtk
             </p>
           )}
           {!r.mode.includes("arsip skor") && (
             <span>
-              {r.distance.toFixed(2)} m · {r.hits} kontak{" "}
+              {r.distance.toFixed(2)} m · Puncak {r.peak.toFixed(2)} m/s · {r.hits} kontak{" "}
               {r.game === "Soccer" && " · " + r.kicks + " tendangan"}
             </span>
           )}

@@ -171,3 +171,16 @@ Vercel menjadi tujuan produksi. Pages hanya dijalankan manual. GitHub Actions me
 - Grafik otomatis membatasi beban piksel. Penghitung performa dan error hanya ada di sesi lokal. Untuk audit periksa Profil lalu Diagnostik sesi. Pengujian otomatis mengukur panel persiapan, perubahan sudut, gerak, penjagaan navigasi dan pergantian mode.
 - Parameter eksperimen meliputi stall current per motor, motor braking, kompon ban, beban per poros, slip dan voltage sag. Model termal menghitung respons orde pertama dari suhu awal 25 °C dengan tegangan nominal 12 V, kapasitas panas 30 J/K dan konstanta waktu 45 s. Hasil membutuhkan pengukuran fisik untuk kalibrasi. Bot Sumo menilai pola potong lintasan, kelas dan skor. Bot Soccer memperkirakan pantulan, peran, jalur operan dan jarak rekan.
 - Profil motor dapat difavoritkan dan dihapus. Sinkronisasi meminta konfirmasi saat berpindah akun. Penanda penghapusan mencegah salinan lama kembali otomatis. Cadangan skor opsional mencakup 16 hasil tanpa rekaman atau identitas lawan. Kartu pemain menyertakan kode kontak perangkat, nama, tim serta jumlah main dan menang yang dilaporkan sendiri. Peringkat teman merupakan perbandingan kartu tersimpan. Kiriman undangan memerlukan penerima yang mengaktifkan penerimaan dan menyimpan kartu pengirim. Jangan gunakan nama sensitif untuk kartu atau piala. Tautan piala adalah salinan statis berisi nama peserta dan skor, tanpa kode room.
+
+## Audit beta lintas perangkat
+
+1. Navigasi cepat dapat membatalkan transisi visual tanpa membatalkan rute. Data riwayat rusak disaring sebelum statistik ditampilkan.
+2. Kalibrasi stik memakai titik tengah, noise dan rentang per slot. Pemetaan stik standar dan layar sentuh tetap identik tanpa trim.
+3. Batas FPS berlaku selama persiapan. Indikator gas dan belok HP menunjukkan sumbu masing-masing.
+4. Input tendang Soccer menunggu paling lama 120 ms ketika saluran penuh. Skor, fase dan jam diperiksa juga di penonton.
+5. Perpindahan data menggunakan JSON privat, dengan pustaka Supabase opsional dan pembatasan akses per pemilik.
+6. Target latihan Sumo dimulai dari input pertama. Bot Soccer mengecek jalur operan. Audio motor memperhitungkan putaran roda dan beban Sumo.
+7. Penanda replay mengacu ke waktu aktif. Akurasi arah Soccer dilaporkan terpisah dari gol.
+8. Undangan aktif lintas menu selama tab terbuka setelah persetujuan pemain. Peringkat komunitas bersifat opsional dan hanya untuk dua laporan yang cocok.
+9. Piala menolak skor Sumo yang belum final dan hasil dari impor arsip. WebRTC tetap memakai simulasi host.
+10. Pengujian rilis mencakup fisika, validasi paket, backup JSON, perpindahan halaman cepat, smoke test tiga viewport dan pemeriksaan produksi. Pengukuran hardware, jaringan lintas ISP dan persetujuan migrasi produksi tetap terpisah.

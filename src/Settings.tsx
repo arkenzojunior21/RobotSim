@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { padAxes } from "./input"
+import { padAxes, learnAxis, setTrim } from "./input"
 import type { Controller } from "./runtime"
 import { display, save, qualities } from "./preferences"
 export function Settings({
@@ -47,7 +47,9 @@ export function Settings({
         <input type="checkbox" checked={c.fine} onChange={(e) => change({ fine: e.target.checked })} />{" "}
         Haluskan gerakan kecil
       </label>
-      {c.pad !== null && <Calibration c={c} />}
+      {c.pad !== null && ["Analog", "Custom"].includes(c.mode) && (
+        <Calibration key={[c.pad, c.binding.gas, c.binding.steer].join("-")} c={c} />
+      )}
       <h3>Audio & getaran</h3>
       {(["motor", "crowd", "fx"] as const).map((k) => (
         <label key={k}>
@@ -171,14 +173,77 @@ export function Settings({
 
 function Calibration({ c }: { c: Controller }) {
   const el = useRef<HTMLOutputElement>(null)
+  const [message, note] = useState("")
+  const samples = useRef<number[][] | null>(null)
+  const axes = [c.binding.gas, c.binding.steer]
   useEffect(() => {
     const timer = setInterval(() => {
+      if (!el.current?.closest("details[open]") || document.hidden) {
+        if (samples.current) note("Kalibrasi dibatalkan.")
+        samples.current = null
+        return
+      }
       const pad = c.pad === null ? null : navigator.getGamepads?.()[c.pad]
-      if (!pad || !el.current) return
+      if (!el.current) return
+      if (!pad) {
+        if (samples.current) note("Kalibrasi dibatalkan.")
+        samples.current = null
+        el.current.value = "Stik terputus"
+        return
+      }
+      const series = samples.current
+      if (series) {
+        axes.forEach((axis, i) => series[i].push(pad.axes[axis]))
+        const n = series[0].length
+        if (n === 15) note("Gerakkan kedua analog sampai mentok ke semua arah selama 5 detik.")
+        if (n >= 78) {
+          samples.current = null
+          const values = series.map((a) => learnAxis(a, 15))
+          if (values.some((v) => !v)) note("Rentang belum lengkap atau stik bergerak saat diam. Coba lagi.")
+          else
+            try {
+              axes.forEach((axis, i) => setTrim(pad, axis, values[i]))
+              note("Kalibrasi tersimpan untuk stik dan slot ini.")
+            } catch {
+              note("Kalibrasi gagal disimpan.")
+            }
+        }
+      }
       const [a, b] = padAxes(pad, c.deadzone, c.invert, c.binding)
       el.current.value = "Gas " + Math.round(a * 100) + "% · Belok " + Math.round(b * 100) + "%"
     }, 80)
     return () => clearInterval(timer)
   }, [c])
-  return <output ref={el}>Gerakkan kedua analog</output>
+  return (
+    <section data-calibrating={!!samples.current}>
+      <output ref={el}>Gerakkan kedua analog</output>
+      <p>Lepaskan kedua analog sebelum mulai. Tunggu instruksi untuk menggerakkannya.</p>
+      <div className="row">
+        <button
+          onClick={() => {
+            samples.current = [[], []]
+            note("Diamkan kedua analog…")
+          }}
+        >
+          Kalibrasi stik
+        </button>
+        <button
+          onClick={() => {
+            samples.current = null
+            const pad = c.pad === null ? null : navigator.getGamepads?.()[c.pad]
+            if (!pad) return note("Stik terputus.")
+            try {
+              axes.forEach((axis) => setTrim(pad, axis))
+              note("Kalibrasi direset.")
+            } catch {
+              note("Gagal mereset kalibrasi.")
+            }
+          }}
+        >
+          Reset kalibrasi
+        </button>
+      </div>
+      <p role="status">{message}</p>
+    </section>
+  )
 }

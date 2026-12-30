@@ -1,4 +1,4 @@
-import { LinkStats, leadSeconds, parkSeat } from "./quality"
+import { isMatchId,validBoard, LinkStats, leadSeconds, parkSeat } from "./quality"
 import type { DataConnection, Peer } from "peerjs"
 import {
   validColors,
@@ -27,21 +27,21 @@ export function validMotor(p: MotorProfile) {
   )
 }
 
-type Frame = { contact?: number; impacts?: number; status: MatchStatus; poses: number[][] }
+type Frame = { loads?:number[];contact?: number; impacts?: number; status: MatchStatus; poses: number[][] }
 function validFrame(f: Frame) {
   const s = f?.status
   return (
-    !!s &&
+    !!s && (s.matchId===undefined||isMatchId(s.matchId)) &&
+    (f.loads===undefined||(Array.isArray(f.loads)&&f.loads.length===2&&f.loads.every(n=>Number.isFinite(n)&&n>=0&&n<=1))) &&
     (f.contact === undefined || Number.isFinite(f.contact)) &&
     (f.impacts === undefined || Number.isSafeInteger(f.impacts)) &&
-    ["ready", "countdown", "running", "round", "finished"].includes(s.phase) &&
-    [s.time, s.rounds, s.countdown].every(Number.isFinite) &&
+    validBoard("Sumo",s.score,s.time,s.phase) &&
+    Number.isSafeInteger(s.rounds) && s.rounds>=0 &&
+    Number.isInteger(s.countdown) && s.countdown>=0 && s.countdown<=3 &&
     typeof s.reason === "string" &&
     s.reason.length < 160 &&
     [null, 0, 1].includes(s.winner) &&
-    Array.isArray(s.score) &&
-    s.score.length === 2 &&
-    s.score.every(Number.isFinite) &&
+    (s.phase!=="finished" || (s.winner!==null && s.score[s.winner]===2)) &&
     Array.isArray(f.poses) &&
     f.poses.length === 2 &&
     f.poses.every(
@@ -291,12 +291,13 @@ export class Room {
       }
       if (this.host && m.ready === true) return this.events.ready()
       if (!Number.isSafeInteger(m.seq) || m.seq <= this.lastSeq) return
-      this.lastSeq = m.seq
       if (this.host && validDrive(m.drive)) {
+        this.lastSeq = m.seq
         this.drive = m.drive
         this.lastPacket = Date.now()
         this.lastDrive = performance.now()
       } else if (!this.host && validFrame(m.frame)) {
+        this.lastSeq = m.seq
         this.lastPacket = Date.now()
         const now = performance.now(),
           dt = (now - this.receivedAt) / 1000
@@ -362,13 +363,13 @@ export class Room {
         q = b.body.rotation()
       return [p.x, p.y, p.z, q.x, q.y, q.z, q.w, ...b.wheelAngles]
     })
-    this.send({ seq, frame: { poses, contact: sim.contactTime, impacts: sim.impacts, status: sim.status } })
+    this.send({ seq, frame: { poses,loads:sim.bots.map(b=>Math.max(0,Math.min(1,b.load))), contact: sim.contactTime, impacts: sim.impacts, status: sim.status } })
   }
   receive(sim: Simulation, publish: (s: MatchStatus) => void) {
     if (!this.frame) return false
     sim.contactTime = this.frame.contact ?? 0
     sim.impacts = this.frame.impacts ?? 0
-    const { poses, status } = this.frame
+    const { poses, status,loads } = this.frame
     this.frame = undefined
     if (JSON.stringify(status) !== JSON.stringify(sim.status)) {
       sim.status = status
@@ -379,6 +380,7 @@ export class Room {
       bot.body.setTranslation({ x, y, z }, true)
       bot.body.setRotation({ x: i, y: j, z: k, w }, true)
       bot.wheelAngles = [left, right]
+      bot.load=loads?.[n]??0
     })
     return true
   }

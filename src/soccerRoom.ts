@@ -1,5 +1,5 @@
 import { newCode } from "./online"
-import { LinkStats, leadSeconds, parkSeat } from "./quality"
+import { isMatchId, validBoard, KickBuffer, LinkStats, leadSeconds, parkSeat } from "./quality"
 import { validDrive } from "./input"
 import type { Peer, DataConnection } from "peerjs"
 import { Audience, prefixes } from "./watch"
@@ -9,6 +9,8 @@ const prefix = prefixes.Soccer
 function frame(g: SoccerGame, slot: number) {
   return {
     slot,
+    matchId: g.matchId,
+    onTarget: [...g.onTarget],
     metrics: [...g.possession, ...g.shots, ...g.saves],
     chassis: g.chassis.reduce((mask, v, i) => mask | (Number(v) << i), 0),
     count: g.count,
@@ -32,11 +34,16 @@ type Frame = ReturnType<typeof frame>
 function valid(f: Frame, local = false) {
   return (
     f &&
+    (f.matchId === undefined || isMatchId(f.matchId)) &&
     (f.chassis === undefined || (Number.isInteger(f.chassis) && f.chassis >= 0 && f.chassis < 16)) &&
     (f.metrics === undefined ||
       (Array.isArray(f.metrics) &&
         f.metrics.length === 6 &&
         f.metrics.every((n) => Number.isFinite(n) && n >= 0 && n < 1e5))) &&
+    (f.onTarget === undefined ||
+      (Array.isArray(f.onTarget) &&
+        f.onTarget.length === 2 &&
+        f.onTarget.every((n, i) => Number.isInteger(n) && n >= 0 && n <= (f.metrics?.[2 + i] ?? 0)))) &&
     [2, 4].includes(f.count) &&
     [f.kicks ?? 0, f.impacts ?? 0].every(Number.isSafeInteger) &&
     Number.isInteger(f.slot) &&
@@ -47,13 +54,12 @@ function valid(f: Frame, local = false) {
     (f.humans & (1 << f.slot)) !== 0 &&
     f.humans > 0 &&
     f.humans < 1 << f.count &&
-    ["ready", "countdown", "live", "goal", "restart", "finished"].includes(f.phase) &&
+    validBoard("Soccer", f.score, f.time, f.phase) &&
     typeof f.paused === "boolean" &&
     [f.time, f.timer, f.scorer].every(Number.isFinite) &&
     [-1, 0, 1].includes(f.scorer) &&
-    Array.isArray(f.score) &&
-    f.score.length === 2 &&
-    f.score.every(Number.isFinite) &&
+    f.timer >= -0.1 &&
+    f.timer <= 3 &&
     Array.isArray(f.poses) &&
     f.poses.length === 5 &&
     f.poses.every(
@@ -65,11 +71,13 @@ function apply(g: SoccerGame, f: Frame) {
   g.configure(f.count, f.humans)
   g.impacts = f.impacts ?? 0
   g.kicks = f.kicks ?? 0
+  g.onTarget = f.onTarget?.slice() ?? [0, 0]
   if (f.metrics) {
     g.possession = f.metrics.slice(0, 2)
     g.shots = f.metrics.slice(2, 4)
     g.saves = f.metrics.slice(4)
   }
+  g.matchId = f.matchId
   g.localSlot = f.slot
   g.chassis.forEach((_, i) => (g.chassis[i] = !!(f.chassis & (1 << i))))
   g.phase = f.phase
@@ -100,6 +108,7 @@ export function resumeLocal(g: SoccerGame, f: Frame) {
 export class SoccerRoom {
   private audience = new Audience()
   private previous = ""
+  private kicksPending = new KickBuffer()
   private sentPing = 0
   private probes = new Map<number, LinkStats>()
   get stats() {
@@ -441,7 +450,9 @@ export class SoccerRoom {
           c.send({ ping: now })
         }
     }
-    const key = this.host ? g.phase + g.humans + g.paused : cmd.drive.join() + cmd.kick
+    // Preserve a short tap while the data channel is congested. Expire it before a restart.
+    const kick = this.kicksPending.read(now, cmd.kick, !this.host && g.phase === "live" && !g.paused)
+    const key = this.host ? g.phase + g.humans + g.paused : cmd.drive.join() + kick
     if (key === this.previous && now - this.last < (g.phase === "ready" ? 180 : this.host ? 16 : 80)) return
     if (!this.host && (!this.uplink?.open || this.uplink.dataChannel.bufferedAmount > 4096)) return
     this.previous = key
@@ -449,7 +460,10 @@ export class SoccerRoom {
     if (this.host) {
       for (const [i, c] of this.guests)
         if (c.open && c.dataChannel.bufferedAmount < 4096) c.send(frame(this.game, i))
-    } else if (this.uplink?.open) this.uplink.send([...cmd.drive, cmd.kick])
+    } else if (this.uplink?.open) {
+      this.uplink.send([...cmd.drive, kick])
+      this.kicksPending.sent()
+    }
   }
   close() {
     this.closed = true

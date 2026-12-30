@@ -33,6 +33,7 @@ export function mount(
 ) {
   const record = new Recorder()
   record.profiles = setup.profiles.slice()
+  let startContact=0
   let startHits = 0,
     meters = 0,
     peak = 0
@@ -159,11 +160,13 @@ export function mount(
       if (phase === "ready") record.active = false
       if (phase === "countdown" && !record.active) {
         record.reset()
+        startContact=sim.contactTime
         if (!rounds) {
           meters = peak = 0
           startHits = sim.impacts
         }
       }
+      if(record.active && sim.contactTime>startContact)record.mark("Kontak pertama")
       if (phase === "running" && !paused && !room?.recovering) {
         record.sample(
           delta,
@@ -183,12 +186,13 @@ export function mount(
         meters += record.distance
         peak = Math.max(peak, record.peak)
         if (score.includes(2)) {
+          if(peak>record.peak)record.peakFrame=-1
           record.distance = meters
           record.peak = peak
         }
         record.finish(
           {
-            game: "Sumo",link:linkSummary(room?.stats.read()),
+            game: "Sumo",matchId:room?sim.status.matchId:undefined,link:linkSummary(room?.stats.read()),
             side,
             score,
             winner: winner ?? -1,
@@ -207,14 +211,14 @@ export function mount(
       sim.status.phase === "round" && sim.status.reason === "Waktu habis" ? "timeout" : sim.status.phase,
       sim.status.countdown,
       paused,
-      sim.bots.map((b) => b.body.translation()),
+      sim.bots.map((b) => ({...b.body.translation(),wheels:[...b.wheelAngles],load:b.load})),
       sim.impacts,
     )
     if (!paused) scene.free.tick(delta)
     if (!dirty && !smooth) return
     if(document.hidden||(!room&&document.querySelector("dialog[open]")&&rendered>0))return
     const alpha = smooth ? 1 - Math.exp(-Math.max(now-rendered, 0) / (18+Math.min(30,room.stats.read(now).jitter))) : 1
-    if (!paused && sim.status.phase === "running" && now - rendered < 1000 / fps - 1) return
+    if (now - rendered < 1000 / fps - 1) return
     rendered = now
     dirty = false
     const lead = smooth ? room.lead(now) : 0

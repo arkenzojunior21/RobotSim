@@ -113,6 +113,55 @@ export function Replay({ record: r, game }: { record: Recorder; game: Sport }) {
             Ekspor CSV
           </button>
         </div>
+        <div className="rs-grid">
+          <button
+            onClick={() => {
+              set(0)
+              seek(Math.max(0, i - 1))
+            }}
+          >
+            −1 frame
+          </button>
+          <button
+            onClick={() => {
+              set(0)
+              seek(Math.min(f.length - 1, i + 1))
+            }}
+          >
+            +1 frame
+          </button>
+          {r.peakFrame >= 0 && (
+            <button
+              onClick={() => {
+                set(0)
+                seek(r.peakFrame)
+              }}
+            >
+              Puncak
+            </button>
+          )}
+          {r.markers.length > 0 && (
+            <select
+              aria-label="Momen tayangan"
+              value=""
+              onChange={(e) => {
+                const mark = r.markers[+e.target.value]
+                if (!mark) return
+                seek(Math.max(0, mark.frame - 15))
+                set(0.5)
+              }}
+            >
+              <option value="" disabled>
+                Momen
+              </option>
+              {r.markers.map((m, n) => (
+                <option key={n} value={n}>
+                  {m.label} · {f[m.frame].t.toFixed(1)} dtk
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
         {orbit ? (
           <Suspense fallback={<p>Menyiapkan 3D…</p>}>
             <Review record={r} sample={f[i] ?? f[0]} />

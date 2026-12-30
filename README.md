@@ -71,7 +71,7 @@ Saat gas dilepas, efek pengereman mereda seiring turunnya daya motor. Saat berbe
 
 Pilih **Sumo → Kendali → Pemain 1 atau Pemain 2**. Untuk kelas 3 kg, pilih RS Baja, Saga, Arang atau Nila. Geser sudut blade dari 2° hingga 14° sambil memutar model untuk memeriksa ujung pelat. Gunakan **Atur motor** untuk menyimpan sudut bersama profil. Di Garasi, buka bagian teknik untuk membandingkan akselerasi dan pengereman. Di Soccer, pilih RS Arus atau RS Laju lewat **Model robot**.
 
-Gunakan **Simpan offline** saat terhubung untuk menyiapkan permainan lokal. Setelah pembaruan, buka ulang aplikasi saat online untuk memuat versi terbaru. Pencarian lawan, ruang online, sinkronisasi akun dan Piala Online membutuhkan internet. Host harus tetap terhubung sampai pertandingan selesai.
+Gunakan **Simpan offline** saat terhubung untuk menyiapkan permainan lokal. Setelah pembaruan, buka ulang aplikasi saat online untuk memuat versi terbaru. Pencarian lawan, ruang online, sinkronisasi akun dan Piala Online membutuhkan internet. Jaga koneksi host selama pertandingan. Saat koneksi terputus, pemulihan bergantung pada peserta yang tersisa dan waktu sambung ulang.
 
 ## Pemeriksaan rilis dan akun
 
@@ -80,3 +80,11 @@ Jalankan `npm test`, `npm run build`, lalu `npm run smoke` dengan Chromium Playw
 Untuk mengaktifkan penghapusan akun mandiri pada proyek Supabase khusus RobotSim, tinjau dan terapkan migrasi `20261230000100_robotsim_self_service.sql` lalu aktifkan `VITE_SELF_DELETE_ENABLED=true` saat build. Fungsi hanya menghapus akun pemanggil yang baru login. Uji dengan akun percobaan. Jangan aktifkan pada proyek yang menyimpan identitas untuk aplikasi lain.
 
 Gunakan Profil untuk mengelola teman, mencadangkan skor dan menyalin diagnostik sesi. Kartu teman dan bagan publik memuat informasi yang sengaja dibagikan dalam tautan. Profil lokal tetap di browser setelah keluar akun. Gunakan profil browser terpisah pada perangkat bersama.
+
+## Latihan, replay dan data pemain
+
+- Di Kendali, buka Respons belok & tampilan dengan stik Analog atau Custom. Pilih Kalibrasi stik, diamkan analog selama 1,2 detik lalu gerakkan kedua sumbu sampai batas positif dan negatif selama 5 detik. Kalibrasi disimpan lokal berdasarkan model, slot dan sumbu. Gunakan Reset kalibrasi setelah menukar dua stik identik.
+- Di Latihan bot diam, target 5 detik dihitung sejak input pertama. Rekor dibedakan menurut kelas kedua robot, diameter dan permukaan. Replay menyediakan langkah satu frame, puncak kecepatan dan pintasan sebelum kontak atau gol. Akurasi Soccer memakai arah awal sesudah tendangan menuju mulut gawang dengan memperhitungkan radius bola. Pantulan, penghadangan dan gol sesudahnya bisa berbeda.
+- Aktifkan Terima undangan di Profil untuk menerima undangan dari kartu tersimpan sepanjang sesi tab. Undangan kedaluwarsa setelah 90 detik. Saat bertanding, notifikasi ditunda agar tidak menutup kendali. Kode kartu merupakan alamat kontak, bukan bukti identitas. Konfirmasi pengirim sendiri.
+- Profil → Akun & cadangan → Teman & riwayat lintas perangkat menyediakan JSON privat hingga 50 teman dan 100 skor. Kode kontak milik perangkat sendiri tetap lokal. Tukar kartu lagi setelah pindah perangkat. Berkas ini tidak berisi bukti laga untuk peringkat.
+- Migrasi opsional `20261230000200_robotsim_library.sql` menambah penyimpanan privat dan peringkat komunitas untuk pengguna yang masuk. UI menguji ketersediaannya setelah login. Hanya duel online Sumo dan Soccer 1 vs 1 dengan ID pertandingan baru yang dapat dilaporkan lewat UI. Kedua pihak secara eksplisit melaporkan hasil. Nama dan agregat ditampilkan setelah dua akun berbeda mengirim skor identik dari sisi berlawanan. Gunakan Tarik laporan untuk membatalkan. Peringkat ini tidak mencegah kolusi atau pengaturan skor oleh host.

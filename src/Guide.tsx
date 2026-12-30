@@ -1,5 +1,5 @@
 import { useState } from "react"
-export function Guide({ soccer = false }: { soccer?: boolean }) {
+export function Guide({ soccer = false, launch }: { soccer?: boolean; launch?: () => void }) {
   const [step, set] = useState(0)
   const mobile = matchMedia("(pointer: coarse)").matches
   const steps = [
@@ -28,6 +28,11 @@ export function Guide({ soccer = false }: { soccer?: boolean }) {
       <small>LANGKAH {step + 1} / 3</small>
       <h3>{steps[step][0]}</h3>
       <p>{steps[step][1]}</p>
+      {launch && step === 2 && (
+        <button className="primary" onClick={launch}>
+          Coba latihan 5 detik
+        </button>
+      )}
       <progress max="3" value={step + 1} />
       <div className="rs-grid">
         <button disabled={!step} onClick={() => set(step - 1)}>

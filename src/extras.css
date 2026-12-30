@@ -356,3 +356,8 @@
 .review-3d canvas{display:block;width:100%;height:100%;touch-action:none}.verdict .replay .rs-grid{display:flex;flex-wrap:wrap;gap:5px}.verdict .replay button{padding:7px 10px;min-height:40px;flex:1}
 
 .pilot{display:flex;gap:14px;align-items:center}.pilot b{border-radius:50%;display:grid;place-items:center;color:white;width:54px;height:54px;font-size:22px}.pilot div{display:flex;gap:5px}.rs .pilot button{width:35px;height:35px;min-height:0;min-width:0;border-radius:50%;padding:0}
+
+.invite-toast{position:fixed;right:16px;bottom:max(18px,env(safe-area-inset-bottom));z-index:100;background:#142144;color:white;padding:12px 16px;box-shadow:0 6px 24px #07143a42;max-width:calc(100vw - 32px);overflow-wrap:anywhere;border-left:4px solid #819fff}
+.invite-toast p{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+.invite-toast button{color:#17295b;background:white;padding:10px 14px;min-height:44px}
+body:has(dialog[open],.in-match) .invite-toast{display:none}

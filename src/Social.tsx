@@ -1,15 +1,19 @@
+import { createContext, useContext, type ReactNode } from "react"
+import { validScore } from "./quality"
 import { useState, useEffect } from "react"
 import { read, save } from "./preferences"
 import { historyList, type Sport } from "./record"
 import type { Peer } from "peerjs"
 
 type Pilot = { key: string; name: string; team: string; played: number; won: number }
-const keyPattern = /^[a-f0-9-]{36}$/
-const friends = () => {
+const keyPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
+export const friends = () => {
   const list = read<Pilot[]>("friends", [])
-  return Array.isArray(list) ? list.filter(validPilot) : []
+  return Array.isArray(list)
+    ? list.filter(validPilot).map(({ key, name, team, played, won }) => ({ key, name, team, played, won }))
+    : []
 }
-function validPilot(p: Pilot) {
+export function validPilot(p: Pilot) {
   return (
     !!p &&
     typeof p.key === "string" &&
@@ -40,31 +44,41 @@ function card() {
   }
 }
 const base = "rs-pilot-"
-export function Social() {
-  const [me] = useState(card),
-    [list, setList] = useState(friends)
-  const [msg, note] = useState(""),
-    [listen, toggle] = useState(false),
-    [input, edit] = useState("")
+type Invitation = { name: string; game: Sport; code: string }
+const Inbox = createContext<{
+  listen: boolean
+  toggle: (v: boolean) => void
+  status: string
+  invite?: Invitation
+  offer: (v?: Invitation) => void
+} | null>(null)
+export function Invitations({ children }: { children: ReactNode }) {
+  const [listen, toggle] = useState(false),
+    [status, note] = useState("")
   const [invite, offer] = useState<{ name: string; game: Sport; code: string }>()
   useEffect(() => {
-    if (!listen) return
+    if (!listen) {
+      offer(undefined)
+      return
+    }
     let peer: Peer | undefined,
       stop = false
     note("Menghubungkan…")
     import("peerjs")
       .then(({ Peer }) => {
         if (stop) return
-        const p = (peer = new Peer(base + me.key))
-        p.on("open", () => note("Siap menerima undangan selama Profil terbuka."))
+        const p = (peer = new Peer(base + handle()))
+        p.on("open", () => note("Siap menerima undangan selama tab ini terbuka."))
         p.on("error", () => {
+          if (stop) return
           note("Undangan tidak tersedia. Coba ulang atau gunakan kode room.")
           toggle(false)
         })
         p.on("connection", (c) => {
           c.on("data", (raw) => {
+            if (stop) return
             const data = raw as { key: string; game: Sport; code: string }
-            const friend = list.find((f) => f.key === data?.key)
+            const friend = friends().find((f) => f.key === data?.key)
             if (
               !friend ||
               !["Soccer", "Sumo"].includes(data.game) ||
@@ -85,7 +99,57 @@ export function Social() {
       stop = true
       peer?.destroy()
     }
-  }, [listen, me, list])
+  }, [listen])
+
+  useEffect(() => {
+    if (!invite) return
+    const id = setTimeout(() => offer(undefined), 90000)
+    return () => clearTimeout(id)
+  }, [invite])
+  return (
+    <Inbox.Provider value={{ listen, toggle, status, invite, offer }}>
+      {children}
+      {invite && (
+        <aside className="invite-toast" role="status">
+          <InvitationActions />
+        </aside>
+      )}
+    </Inbox.Provider>
+  )
+}
+function InvitationActions() {
+  const { invite, offer } = useContext(Inbox)!
+  return (
+    <>
+      {" "}
+      {invite && (
+        <p>
+          {invite.name} · {invite.game}{" "}
+          <button
+            onClick={() => {
+              location.hash = (invite.game === "Sumo" ? "tanding" : "soccer") + "?join=" + invite.code
+              offer(undefined)
+            }}
+          >
+            Buka undangan
+          </button>
+          <button onClick={() => offer(undefined)}>Tolak</button>
+        </p>
+      )}
+    </>
+  )
+}
+export function Social() {
+  const [me] = useState(card),
+    [list, setList] = useState(friends)
+  useEffect(() => {
+    const update = () => setList(friends())
+    window.addEventListener("rs-friends", update)
+    return () => window.removeEventListener("rs-friends", update)
+  }, [])
+  const [msg, note] = useState(""),
+    [input, edit] = useState("")
+  const { listen, toggle, status } = useContext(Inbox)!
   function store(next: Pilot[]) {
     if (!save("friends", next)) return note("Penyimpanan penuh.")
     setList(next)
@@ -139,20 +203,12 @@ export function Social() {
       >
         {listen ? "Berhenti menerima" : "Terima undangan"}
       </button>
-      <p>WebRTC dapat memperlihatkan IP. Pastikan pengirimnya benar sebelum bergabung.</p>
-      {invite && (
-        <p>
-          {invite.name} · {invite.game}{" "}
-          <button
-            onClick={() =>
-              (location.hash = (invite.game === "Sumo" ? "tanding" : "soccer") + "?join=" + invite.code)
-            }
-          >
-            Buka undangan
-          </button>
-          <button onClick={() => offer(undefined)}>Tolak</button>
-        </p>
-      )}
+      <p>
+        Aktif sampai dinonaktifkan atau tab dimuat ulang. WebRTC dapat memperlihatkan IP. Pastikan pengirimnya
+        benar sebelum bergabung.
+      </p>
+      <InvitationActions />
+      <p role="status">{listen || !status.startsWith("Siap") ? status : ""}</p>
       <p role="status" style={{ overflowWrap: "anywhere" }}>
         {msg}
       </p>
@@ -252,15 +308,13 @@ export function shareCard(kind: "pilot" | "cup", hash: string) {
       ["Sumo", "Soccer"].includes(item.sport) &&
       Array.isArray(item.players) &&
       item.players.length === 4 &&
-      item.players.every((s: unknown) => typeof s === "string" && s.length < 64) &&
+      item.players.every((s: unknown) => typeof s === "string" && !!s.trim() && s.length < 64) &&
+      new Set(item.players.map((s: string) => s.trim().toLowerCase())).size === 4 &&
       Array.isArray(item.results) &&
       item.results.length <= 3 &&
       item.results.every(
         (r: number[]) =>
-          Array.isArray(r) &&
-          r.length === 2 &&
-          r[0] !== r[1] &&
-          r.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 1000),
+          Array.isArray(r) && r.length === 2 && r[0] !== r[1] && validScore(item.sport, r, true),
       )
     )
       return item as Bracket

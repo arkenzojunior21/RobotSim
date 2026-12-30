@@ -29,7 +29,8 @@ export function mix(forward: number, turn: number, power: number): Drive {
   return turn ? [speed, speed, turn * power] : [speed, speed]
 }
 
-function analogAxis(value: number, deadzone: number) {
+export function analogAxis(value: number, deadzone: number) {
+  if (!Number.isFinite(value)) return 0
   // Allow for sticks that stop slightly short of the nominal endpoint.
   const magnitude = Math.abs(value)
   const calibrated = magnitude > 0.8 ? 0.8 + (magnitude - 0.8) * (0.2 / 0.15) : magnitude
@@ -49,8 +50,51 @@ export function keyboardDrive(keys: ReadonlySet<string>, player: number, power: 
   )
 }
 
+// Keep trim local to this device and slot. Identical pad models can have different drift.
+type Trim = { center: number; range: number; noise: number }
+const cache = new Map<string, Trim>()
+const trimKey = (pad: Gamepad, axis: number) => "rs:axis:" + JSON.stringify([pad.id, pad.index, axis])
+function trim(pad: Gamepad, axis: number) {
+  const key = trimKey(pad, axis)
+  if (!cache.has(key)) {
+    let t: Trim = { center: 0, range: 1, noise: 0 }
+    try {
+      const v = typeof window !== "undefined" && JSON.parse(localStorage.getItem(key) ?? "null")
+      if (
+        v &&
+        [v.center, v.range, v.noise].every(Number.isFinite) &&
+        Math.abs(v.center) <= 0.25 &&
+        v.range >= 0.55 &&
+        v.range <= 1.25 &&
+        v.noise >= 0 &&
+        v.noise <= 0.25
+      )
+        t = v
+    } catch {}
+    cache.set(key, t)
+  }
+  return cache.get(key)!
+}
+export function learnAxis(samples: number[], centerCount: number): Trim | undefined {
+  if (centerCount < 5 || samples.length <= centerCount || !samples.every(Number.isFinite)) return
+  const idle = samples.slice(0, centerCount)
+  const center = idle.reduce((a, b) => a + b, 0) / idle.length
+  const noise = Math.max(...idle.map((x) => Math.abs(x - center)))
+  const range = Math.min(Math.max(...samples) - center, center - Math.min(...samples))
+  if (Math.abs(center) > 0.25 || noise > 0.15 || range < 0.55 || range > 1.25) return
+  return { center, range, noise: Math.min(0.25, (noise + 0.015) / range) }
+}
+export function setTrim(pad: Gamepad, axis: number, value?: Trim) {
+  const key = trimKey(pad, axis)
+  if (value) localStorage.setItem(key, JSON.stringify(value))
+  else localStorage.removeItem(key)
+  cache.delete(key)
+}
 export function padAxes(pad: Gamepad, deadzone: number, invert: boolean, map: Binding) {
-  const axis = (index: number) => analogAxis(pad.axes[index] ?? 0, deadzone)
+  const axis = (index: number) => {
+    const t = trim(pad, index)
+    return analogAxis(((pad.axes[index] ?? t.center) - t.center) / t.range, Math.max(t.noise, deadzone))
+  }
   return [axis(map.gas) * (invert ? 1 : -1), axis(map.steer)] as const
 }
 

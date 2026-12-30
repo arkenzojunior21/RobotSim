@@ -13,6 +13,13 @@ export function goalAt(x: number, z: number) {
   if (Math.abs(z) + Rb > M + 1e-8 || Math.abs(x) <= X + Rb + 1e-8) return -1
   return x > 0 ? 0 : 1
 }
+// Geometric shot direction immediately after contact, before bounces or saves.
+export function shotOnTarget(team: number, x: number, z: number, vx: number, vz: number) {
+  const sign = team === 0 ? 1 : -1
+  if (sign * vx <= 0) return false
+  const t = (sign * (X + Rb) - x) / vx
+  return t >= 0 && Math.abs(z + t * vz) + Rb <= M + 1e-8
+}
 export const walls: number[][] = []
 for (const sign of [-1, 1]) {
   walls.push([0, sign * (Z + 0.015), X + 0.03, 0.015], [sign * (X + D + 0.015), 0, 0.015, M + 0.03])
@@ -43,6 +50,7 @@ export class SoccerGame {
   robots: Physics.RigidBody[] = []
   phase: SoccerState = "ready"
   score = [0, 0]
+  matchId?: string
   time = 180
   timer = 0
   scorer = -1
@@ -53,6 +61,7 @@ export class SoccerGame {
   power = [100, 100, 100, 100]
   possession = [0, 0]
   shots = [0, 0]
+  onTarget = [0, 0]
   saves = [0, 0]
   private lastTouch = 0
   chassis = [false, false, false, false]
@@ -134,8 +143,10 @@ export class SoccerGame {
     }
   }
   start() {
+    this.matchId = globalThis.crypto?.randomUUID?.()
     this.possession = [0, 0]
     this.shots = [0, 0]
+    this.onTarget = [0, 0]
     this.saves = [0, 0]
     this.paused = false
     this.score = [0, 0]
@@ -171,8 +182,19 @@ export class SoccerGame {
         const ahead = (o.x - b.x) * sign
         return ahead > 0 && ahead < 0.55 && Math.abs(o.z - b.z) < 0.16
       })
+    // Do not pass across an opponent who is already in the lane.
+    const openLane = () =>
+      !this.robots.some((r, j) => {
+        if (j % 2 === i % 2) return false
+        const o = r.translation(),
+          dx = mate.x - b.x,
+          dz = mate.z - b.z
+        const t = clamp(((o.x - b.x) * dx + (o.z - b.z) * dz) / Math.max(0.001, dx * dx + dz * dz), 0, 1)
+        return Math.hypot(o.x - b.x - t * dx, o.z - b.z - t * dz) < 0.135
+      })
     const pass =
       blocked &&
+      openLane() &&
       !support &&
       (mate.x - b.x) * sign > 0.22 &&
       mateDistance < 1.2 &&
@@ -273,6 +295,8 @@ export class SoccerGame {
       this.ball.applyImpulse({ x: c * impulse, y: 0, z: s * impulse }, true)
       body.applyImpulse({ x: -c * impulse, y: 0, z: -s * impulse }, true)
       this.shots[i % 2]++
+      const outgoing = this.ball.linvel()
+      if (shotOnTarget(i % 2, ball.x, ball.z, outgoing.x, outgoing.z)) this.onTarget[i % 2]++
       this.ball.setAngvel(
         { x: 0, y: clamp(this.ball.angvel().y + side * impulse * 950, -32, 32), z: 0 },
         true,

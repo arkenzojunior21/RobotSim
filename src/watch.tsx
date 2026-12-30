@@ -1,3 +1,4 @@
+import {validBoard} from "./quality"
 import {FriendInvite} from './Social'
 import { useEffect, useState } from "react"
 import type { Peer, DataConnection } from "peerjs"
@@ -99,12 +100,9 @@ export function Watch({
             if (
               !d ||
               !Array.isArray(d.xy) ||
-              ![2, 3, 5].includes(d.xy.length) ||
+              !(game==="Sumo"?[2]:[3,5]).includes(d.xy.length) ||
               !d.xy.every((a) => Array.isArray(a) && a.length === 2 && a.every(Number.isFinite)) ||
-              !Array.isArray(d.score) ||
-              d.score.length !== 2 ||
-              !d.score.every(Number.isFinite) ||
-              !Number.isFinite(d.time)
+              !validBoard(game,d.score,d.time,d.phase)
             )
               return
             clearTimeout(timer)

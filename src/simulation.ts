@@ -35,6 +35,7 @@ export interface Setup {
 }
 
 export interface MatchStatus {
+  matchId?:string
   phase: "ready" | "countdown" | "running" | "round" | "finished"
   time: number
   countdown: number
@@ -101,6 +102,7 @@ export class Simulation {
   readonly platform: Physics.Collider
   readonly ground: Physics.Collider
   impacts = 0
+  practiceTime=0
   contactTime = 0
   private touching = false
   status = initialStatus()
@@ -291,12 +293,13 @@ export class Simulation {
     if (reset || this.status.phase === "finished") this.status = initialStatus()
     if (!this.status.rounds) this.contactTime = 0
     this.place()
+    this.practiceTime=0
     this.remaining = maxRound
     const bot = this.setup.bot
     this.think = bot === "Practice" ? () => [0, 0] : bot ? opponent(bot, this.status.rounds) : undefined
     this.touching = false
     this.countdown = 3
-    this.publish({ phase: "countdown", countdown: 3, time: maxRound, winner: null, reason: "" })
+    this.publish({ matchId:this.status.matchId??globalThis.crypto?.randomUUID?.(), phase: "countdown", countdown: 3, time: maxRound, winner: null, reason: "" })
   }
 
   checkpoint() {
@@ -324,7 +327,7 @@ export class Simulation {
       !f.status.score.every((n) => n === 0 || n === 1)
     )
       return
-    this.status = { ...initialStatus(), rounds: f.status.rounds, score: f.status.score }
+    this.status = { ...initialStatus(), rounds: f.status.rounds, score: f.status.score, matchId:f.status.matchId }
     this.start()
     this.remaining = f.remaining
     this.contactTime = f.contact
@@ -729,6 +732,7 @@ export class Simulation {
     }
     const practice = this.setup.bot === "Practice"
     if (!practice) this.remaining -= stepTime
+    else if(this.practiceTime>0||commands[0].some(Boolean))this.practiceTime+=stepTime
     const time = Math.max(0, Math.ceil(this.remaining))
     const out = this.bots.map((bot) => {
       let groundedOutside = false

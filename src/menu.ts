@@ -183,6 +183,10 @@ export function useMenu() {
       const pads = getPads()
       for (const index of previous.keys()) if (!pads.some((p) => p.index === index)) previous.delete(index)
       for (const pad of pads) {
+        if(document.querySelector('[data-calibrating="true"]')){
+          previous.delete(pad.index)
+          continue
+        }
         const key = direction(pad)
         const last = previous.get(pad.index)
         const changed = last?.key !== key

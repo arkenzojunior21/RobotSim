@@ -132,3 +132,45 @@ assert.deepEqual(careerBackup([]), [])
 for (const key of ["brake", "sag", "stallAmps", "compound"] as const) {
   assert.ok(!validMotor({ ...base, [key]: -7 }))
 }
+
+import { learnAxis, analogAxis } from "./src/input"
+import { KickBuffer, validScore, validBoard } from "./src/quality"
+assert.equal(analogAxis(NaN, 0.1), 0)
+assert.equal(learnAxis(Array(20).fill(0.1), 15), undefined)
+const trim = learnAxis([...Array(15).fill(0.1), -0.73, 0.88], 15)!
+assert.ok(Math.abs(trim.center - 0.1) < 0.001 && Math.abs(trim.range - 0.78) < 0.001)
+assert.ok(validBoard("Sumo", [2, 1], 48, "finished"))
+assert.ok(!validBoard("Sumo", [2, 1], 12, "running"))
+assert.ok(!validScore("Sumo", [2, 2], true))
+assert.ok(!validScore("Sumo", [1, 0], true))
+assert.ok(!validBoard("Soccer", [12, 2], 10, "finished"))
+assert.ok(validBoard("Soccer", [12, 2], 0, "finished"))
+for (const bad of [[3, -1], [1.1, 1], [1, Infinity], [4, 5, 0], null]) assert.ok(!validScore("Soccer", bad))
+const pulse = new KickBuffer()
+assert.ok(pulse.read(0, true, true))
+assert.ok(pulse.read(65, false, true))
+pulse.sent()
+assert.ok(!pulse.read(80, false, true))
+assert.ok(pulse.read(90, true, true))
+assert.ok(!pulse.read(230, true, true))
+assert.ok(!pulse.read(240, false, false))
+assert.ok(!pulse.read(250, false, true))
+
+import { shotOnTarget } from "./src/soccer"
+assert.ok(shotOnTarget(0, 0, 0, 1, 0))
+assert.ok(shotOnTarget(1, 0, 0, -1, 0))
+assert.ok(!shotOnTarget(0, 0, 0, -1, 0))
+assert.ok(!shotOnTarget(0, 0, 0.15, 1, 0))
+assert.equal(shareCard("cup", linkOf({ ...bracket, results: [[4, 2]] })), undefined)
+tape.mark("Gol")
+tape.mark("Gol")
+assert.equal(tape.markers.length, 1)
+tape.reset()
+assert.equal(tape.markers.length, 0)
+
+import { isMatchId } from "./src/quality"
+assert.equal(isMatchId("ABCDEF123"), false)
+assert.ok(isMatchId("ab8a663a-ad95-46d8-938f-e4363c475956"))
+assert.equal(link.reply(4000, NaN), undefined)
+assert.equal(link.reply(4000, 6300), 2300)
+assert.equal(link.reply(4000, 6400), undefined)

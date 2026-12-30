@@ -218,6 +218,7 @@ export function Soccer({
             hits = g.impacts
             kicks = g.kicks
           }
+          if (record.active && g.phase === "goal") record.mark("Gol " + g.score.join("–"))
           if (g.phase === "live" && !g.paused && !net?.recovering)
             record.sample(
               delta,
@@ -236,6 +237,7 @@ export function Soccer({
           if (g.phase === "finished" && record.active)
             record.finish({
               game: "Soccer",
+              matchId: net && g.count === 2 ? g.matchId : undefined,
               link: linkSummary(net?.stats),
               mode: (net ? "Online" : g.humans === 1 ? "Solo" : "Lokal") + (g.count === 4 ? " 2v2" : " 1v1"),
               side: g.localSlot % 2,
@@ -243,6 +245,7 @@ export function Soccer({
               possession: [...g.possession],
               saves: [...g.saves],
               shots: [...g.shots],
+              onTarget: [...g.onTarget],
               hits: g.impacts - hits,
               kicks: g.kicks - kicks,
               winner: g.winner,
@@ -251,7 +254,14 @@ export function Soccer({
             g.phase,
             Math.ceil(g.timer),
             g.paused,
-            g.robots.slice(0, g.count).map((r) => r.translation()),
+            g.robots.slice(0, g.count).map((r, i) => {
+              const v = r.linvel()
+              return {
+                ...r.translation(),
+                omega:
+                  (Math.hypot(v.x, v.z) + 0.07 * Math.abs(r.angvel().y)) / (g.chassis[i] ? 0.029 : 0.035),
+              }
+            }),
             g.impacts,
             g.kicks,
             g.ball.translation().x * 0.3,
@@ -263,7 +273,7 @@ export function Soccer({
             last = state
           }
           drawTime += playing ? delta : 0
-          if (!playing || now - rendered >= 1000 / fps - 1) {
+          if (!document.hidden && now - rendered >= 1000 / fps - 1) {
             view.draw(drawTime, false, remote && g.phase === "live" && !g.paused ? net.lead(now) : 0)
             rendered = now
             drawTime = 0
@@ -594,8 +604,8 @@ export function Soccer({
             </h2>
             <p>Biru {g.score.join(" – ")} Ungu</p>
             <small>
-              Tendangan {g.shots.join(" / ")} · Penyelamatan {g.saves.join(" / ")} · Kontrol bola{" "}
-              {g.possession.map((t) => t.toFixed(1)).join(" / ")} dtk
+              Tendangan {g.shots.join(" / ")} · Mengarah ke gawang {g.onTarget.join(" / ")} · Penyelamatan{" "}
+              {g.saves.join(" / ")} · Kontrol bola {g.possession.map((t) => t.toFixed(1)).join(" / ")} dtk
             </small>
             {guest ? (
               <p>Menunggu host…</p>

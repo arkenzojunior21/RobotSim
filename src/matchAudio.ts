@@ -18,7 +18,7 @@ export function setMuted(value: boolean) {
   window.dispatchEvent(new CustomEvent(change, { detail: value }))
 }
 
-type Position = { x: number; z: number }
+type Position = { x: number; z: number; wheels?: number[]; omega?: number; load?: number }
 export class MatchAudio {
   private context?: AudioContext
   private output?: GainNode
@@ -153,7 +153,14 @@ export class MatchAudio {
       let speed = 0
       positions.forEach(({ x, z }, i) => {
         const p = this.previous[i]
-        speed = Math.max(speed, (Math.hypot(x - p.x, z - p.z) * 1000) / (now - this.lastMotion))
+        const dt = (now - this.lastMotion) / 1000
+        const a = positions[i]
+        // Use wheel angular speed so a pivot is audible even when the centre is stationary.
+        const omega =
+          a.wheels && p.wheels
+            ? Math.max(Math.abs(a.wheels[0] - p.wheels[0]), Math.abs(a.wheels[1] - p.wheels[1])) / dt
+            : a.omega
+        speed = Math.max(speed, omega === undefined ? Math.hypot(x - p.x, z - p.z) / dt : omega / 52.36)
       })
       this.speed = Math.max(Math.min(1, speed), this.speed * Math.exp((this.lastMotion - now) / 105))
     }
@@ -172,9 +179,10 @@ export class MatchAudio {
       power.connect(this.output)
       source.start()
     }
-    this.engine.playbackRate.setTargetAtTime(0.48 + 0.51 * this.speed, ctx.currentTime, 0.065)
+    const load = positions.reduce((max, p) => Math.max(max, Math.min(1, p.load ?? 0)), 0)
+    this.engine.playbackRate.setTargetAtTime(0.48 + 0.51 * this.speed - 0.06 * load, ctx.currentTime, 0.065)
     this.power?.gain.setTargetAtTime(
-      ((0.065 + 0.25 * this.speed) * this.settings.motor) / 100,
+      ((0.04 + 0.25 * this.speed + 0.075 * load) * this.settings.motor) / 100,
       ctx.currentTime,
       0.07,
     )

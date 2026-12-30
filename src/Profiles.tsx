@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import {Community} from "./Community"
 import { careerBackup, mergeCareer } from "./career"
 import { useState, useEffect, useRef } from "react"
 import { type MotorProfile, profileFields, withBladeAngle } from "./config"
@@ -267,6 +268,7 @@ export function Profiles({
           ))}
         </details>
       )}
+      <Community key={owner} checked={checked} owner={owner}/>
       <h3>Cadangan akun</h3>
       {user ? (
         <>
@@ -304,7 +306,7 @@ export function Profiles({
                       player: read("player", { name: "Pilot", team: "", country: "Indonesia" }),
                       controls: [steering(0), steering(1)],
                     }
-                    const { error } = await (await cloud()).auth.updateUser({ data: { robotsim: data } })
+                    const { error } = await (await checked()).auth.updateUser({ data: { robotsim: data } })
                     if (error) throw error
                     notify("Identitas dan kontrol dicadangkan.")
                   })
@@ -316,12 +318,13 @@ export function Profiles({
                 disabled={busy}
                 onClick={() =>
                   run(async () => {
-                    const { data } = await (await cloud()).auth.getUser()
+                    const { data } = await (await checked()).auth.getUser()
                     const info = data.user?.user_metadata.robotsim
                     if (!info) return notify("Belum ada cadangan kontrol.")
                     if (
                       !Array.isArray(info.controls) ||
                       info.controls.length !== 2 ||
+                      !info.controls.every((c:unknown)=>!!c&&typeof c==="object"&&!Array.isArray(c)) ||
                       !["name", "team", "country"].every(
                         (k) => typeof info.player?.[k] === "string" && info.player[k].length <= 28,
                       )
@@ -437,7 +440,7 @@ export function Profiles({
                   if (!confirmMerge()) return
                   const db = await checked()
                   const { error } = await db.from("motor_profiles").upsert(
-                    profiles.map((p) => ({ profile_id: p.id, settings: clean(p) })),
+                    profiles.map((p) => ({owner_id:owner, profile_id: p.id, settings: clean(p) })),
                     { onConflict: "owner_id,profile_id" },
                   )
                   if (error) throw error
@@ -473,6 +476,7 @@ export function Profiles({
                   save("syncOwner", "")
                   auto("")
                   window.dispatchEvent(new Event("sync-settings"))
+                  identify("")
                   login("")
                   enable(true)
                   notify("Keluar dari akun. Profil lokal tetap tersimpan.")

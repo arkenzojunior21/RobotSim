@@ -10,7 +10,7 @@ export class LinkStats {
   }
   reply(at: number, now: number) {
     const p = this.probes.find((v) => v.at === at)
-    if (!p || p.ms !== undefined || now < at) return
+    if (!p || p.ms !== undefined || !Number.isFinite(now) || now < at) return
     this.total += now - at
     this.responses++
     return (p.ms = Math.round(now - at))
@@ -82,4 +82,53 @@ export function takeSeat(game: string) {
 export function linkSummary(q: ReturnType<LinkStats["read"]> | undefined) {
   if (!q || q.rtt === undefined) return
   return q.detail + " · " + q.average + " ms rata-rata"
+}
+
+// Validate the same clock and scoring rules for players, spectators and the cup.
+export function validScore(game: "Sumo" | "Soccer", score: unknown, final = false): score is number[] {
+  if (
+    !Array.isArray(score) ||
+    score.length !== 2 ||
+    !score.every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 999)
+  )
+    return false
+  if (game === "Soccer") return true
+  const high = Math.max(...score)
+  return high <= 2 && Math.min(...score) < 2 && (!final || high === 2)
+}
+export function validBoard(game: "Sumo" | "Soccer", score: unknown, time: number, phase: string) {
+  const sumo = game === "Sumo"
+  const phases = sumo
+    ? ["ready", "countdown", "running", "round", "finished"]
+    : ["ready", "countdown", "live", "goal", "restart", "finished"]
+  return (
+    phases.includes(phase) &&
+    Number.isFinite(time) &&
+    time >= 0 &&
+    time <= (sumo ? 60 : 180) &&
+    validScore(game, score, phase === "finished") &&
+    (sumo
+      ? !score.includes(2) || phase === "round" || phase === "finished"
+      : phase !== "finished" || time === 0)
+  )
+}
+export class KickBuffer {
+  private until = -Infinity
+  private down = false
+  read(now: number, pressed: boolean, live: boolean) {
+    if (!live) this.until = -Infinity
+    else if (pressed && !this.down) this.until = now + 120
+    this.down = pressed
+    return now < this.until
+  }
+  sent() {
+    this.until = -Infinity
+  }
+}
+
+export function isMatchId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value)
+  )
 }

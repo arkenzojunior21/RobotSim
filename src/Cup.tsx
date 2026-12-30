@@ -1,3 +1,4 @@
+import { validScore } from "./quality"
 import { Watch, Invite } from "./watch"
 import { useState } from "react"
 import { read, save } from "./preferences"
@@ -24,7 +25,7 @@ export function Cup({ onOpen }: { onOpen: () => void }) {
   const [message, note] = useState("")
   const [sport, select] = useState<Sport>("Sumo")
   const update = (v: CupState | null) => {
-    save("cup", v)
+    if (!save("cup", v)) return note("Bagan gagal disimpan. Periksa ruang penyimpanan.")
     set(v)
     enter("")
     collect(undefined)
@@ -82,7 +83,12 @@ export function Cup({ onOpen }: { onOpen: () => void }) {
   const n = cup.winners.length
   const [a, b] = pair(cup)
   const last = historyList().find(
-    (r) => r.at > cup.since && r.game === cup.sport && r.mode.startsWith("Lokal"),
+    (r) =>
+      r.at > cup.since &&
+      r.game === cup.sport &&
+      r.mode.startsWith("Lokal") &&
+      !r.mode.includes("arsip") &&
+      validScore(r.game, r.score, true),
   )
   const ranking = [...cup.players.keys()].sort(
     (x, y) => cup.winners.lastIndexOf(y) - cup.winners.lastIndexOf(x),
@@ -111,12 +117,7 @@ export function Cup({ onOpen }: { onOpen: () => void }) {
     }
   }
   const approve = (score: number[]) => {
-    if (
-      score.length !== 2 ||
-      score[0] === score[1] ||
-      !score.every((v) => Number.isSafeInteger(v) && v >= 0 && v <= 999)
-    )
-      return
+    if (score.length !== 2 || score[0] === score[1] || !validScore(cup.sport, score, true)) return
     update({
       ...cup,
       since: Date.now(),
