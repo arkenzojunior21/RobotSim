@@ -288,7 +288,7 @@ function App() {
   const setInspect = (w: typeof inspect) =>
     setPreview(setup.profiles.find((p) => p.weight === w) ?? defaultProfile(w))
   const [modal, show] = useState<
-    "cup" | "player" | "profiles" | "online" | "pause" | "garage" | "tune" | "help" | "pad" | number | null
+    "cup" | "player" | "profiles" | "online" | "pause" | "garage" | "tune" | "help" | "pad" | null
   >(returning ? "profiles" : null)
   const link = useRef<Room | null>(null)
   const [session, connect] = useState<{ room: Room; setup: Setup }>()
@@ -381,6 +381,24 @@ function App() {
   const [backupPage, setBackupPage] = useState<"player" | "garage">("garage")
   const [padEditor, setPadEditor] = useState(0)
   const [draft, edit] = useState<MotorProfile>()
+  // A native colour picker emits bursts of input events while dragging.
+  const paintFrame = useRef(0)
+  const pendingPaint = useRef<Partial<MotorProfile>>({})
+  useEffect(()=>()=> {
+    cancelAnimationFrame(paintFrame.current)
+    paintFrame.current=0
+    pendingPaint.current={}
+  },[modal])
+  function recolor(key:"paint"|"tireColor"|"rimColor", value:string){
+    pendingPaint.current[key]=value
+    if(paintFrame.current)return
+    paintFrame.current=requestAnimationFrame(()=>{
+      paintFrame.current=0
+      const patch=pendingPaint.current
+      pendingPaint.current={}
+      edit(previous=>previous&&{...previous,...patch})
+    })
+  }
   const [storageError, warn] = useState(false)
   const [pads, setPads] = useState(getPads)
   const [controls, setControls] = useState<Controller[]>(() =>
@@ -591,7 +609,7 @@ function App() {
   }, [sim, playing, room, soccer, home])
   const busy = playing || result || !!room
   function deviceName(i: number) {
-    if (i === 1 && setup.bot && !soccer) return "Atur motor"
+    if (i === 1 && setup.bot && !soccer) return "Garasi"
     const pad = controls[i].pad
     if (pad !== null) return "Stik " + (pad + 1)
     if (soccer) return "Keyboard · " + ["WASD", "↑↓", "IJKL", "TFGH"][i]
@@ -643,12 +661,12 @@ function App() {
             Piala
           </button>
           {!soccer && (
-            <button data-hint="Putar dan periksa robot dari dekat" disabled={playing} onClick={garage}>
+            <button data-hint="Atur model, blade, motor dan warna robot" disabled={playing} onClick={garage}>
               <Box />
               Garasi
             </button>
           )}
-          <button data-hint="Atur stik, tombol, dan profil motor" disabled={busy} onClick={settings}>
+          <button data-hint="Atur stik, tombol dan posisi awal" disabled={busy} onClick={settings}>
             <Gamepad2 />
             <span>Kendali</span>{" "}
             {pads.length > 0 && (
@@ -1090,7 +1108,7 @@ function App() {
                 <fieldset disabled={busy}>
                   <legend>Kelas robot</legend>
                   <button className="model" onClick={garage}>
-                    Lihat 3D <Box />
+                    Garasi 3D <Box />
                   </button>
                   <div className="match-picks">
                     {setup.profiles.map((p, i) => (
@@ -1314,7 +1332,7 @@ function App() {
         </Modal>
       )}
       {modal === "pad" && (
-        <Modal title={soccer ? "Kendali Soccer" : "Kendali & motor"} close={close}>
+        <Modal title={soccer ? "Kendali Soccer" : "Kendali Sumo"} close={close}>
           <p role="status">
             {controls.slice(0, names.length)
               .map(
@@ -1350,48 +1368,9 @@ function App() {
             </label>
           ) : (
             <>
-              <h3>Motor & blade · {weight}</h3>
-              <div className="motor">
-                <select
-                  aria-label={"Profil motor " + names[padEditor]}
-                  value={motor.id}
-                  onChange={(e) =>
-                    changeProfile(
-                      padEditor,
-                      e.target.value === "reference"
-                        ? { ...referenceProfile(weight), shell: motor.shell }
-                        : (profiles.find((m) => m.id === e.target.value) ?? preset(weight, padEditor)),
-                    )
-                  }
-                >
-                  <option value="default">Torsi tinggi · {defaultProfile(weight).torque} kgf·cm</option>
-                  <option value="reference">Acuan · {robots[weight].torque} kgf·cm</option>
-                  {profiles
-                    .filter((m) => m.weight === weight)
-                    .map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                </select>
-                <button
-                  aria-label={"Atur motor " + names[padEditor]}
-                  title="Atur motor"
-                  onClick={() => {
-                    show(padEditor)
-                    edit(motor)
-                  }}
-                >
-                  <Settings2 />
-                </button>
-              </div>
-
-              <BladeControl
-                profile={motor}
-                player={padEditor}
-                name={names[padEditor]}
-                change={(p) => changeProfile(padEditor, p)}
-              />
+              <button className="primary" onClick={() => { setPreview(motor); show("garage") }}>
+                <Settings2 /> Garasi · {names[padEditor]}
+              </button>
               <details className="blade-settings">
                 <summary>Posisi awal lokal · {names[padEditor]}</summary>
                 {[padEditor,padEditor+2].map(i=><label key={i}>
@@ -1404,7 +1383,7 @@ function App() {
                 </label>)}
                 <button type="button" onClick={()=>setSetup({...setup,startPose:undefined})}>Reset kedua posisi</button>
               </details>
-              <p>Berlaku untuk {names[padEditor]}. Pilih Atur motor untuk menyimpan setelan robot ke profil.</p>
+
             </>
           )}
           {!soccer && setup.bot && padEditor === 1 ? (
@@ -1552,7 +1531,7 @@ function App() {
         </Modal>
       )}
       {modal === "garage" && (
-        <Modal title={modelName(preview) + " · " + inspect} close={close}>
+        <Modal title={"Garasi · " + modelName(preview) + " · " + inspect} close={close}>
           <div className="tabs">
             {classes.map((c) => (
               <button key={c} aria-pressed={inspect === c} onClick={() => setInspect(c)}>
@@ -1563,8 +1542,7 @@ function App() {
           <ShellPicker profile={preview} change={setPreview} />
           <Garage profile={preview} />
           <section className="garage-motor">
-            <Engineering key={JSON.stringify(preview)} p={preview} />
-            <Bench key={preview.id + preview.weight} p={preview} options={garageOptions} />
+            <BladeControl profile={preview} change={setPreview} />
             <h3>Profil motor · Blade {preview.bladeAngle}°</h3>
             <div className="motor">
               <select
@@ -1584,18 +1562,15 @@ function App() {
                   show("tune")
                 }}
               >
-                <Settings2 /> Atur motor
+                <Settings2 /> Motor & warna
               </button>
             </div>
-            <p>Profil tersimpan di browser ini. Pilih pemain untuk memakai robot dan profilnya.</p>
+            <p>Pilih pemain untuk menerapkan setelan. Buka Motor & warna untuk menyimpan profil.</p>
             <div className="row">
               {names.map((name, i) => {
                 const p = setup.profiles[i]
                 const selected =
-                  p.weight === inspect &&
-                  p.id === preview.id &&
-                  p.bladeAngle === preview.bladeAngle &&
-                  modelName(p) === modelName(preview)
+                  (Object.keys({ ...p, ...preview }) as (keyof MotorProfile)[]).every(k => p[k] === preview[k])
                 return (
                   <button key={name} onClick={() => changeProfile(i, preview)} aria-pressed={selected}>
                     {selected ? "Aktif · " : "Pakai · "}
@@ -1613,6 +1588,8 @@ function App() {
             >
               Cadangan profil <ArrowRight />
             </button>
+            <Engineering key={JSON.stringify(preview)} p={preview} />
+            <Bench key={preview.id + preview.weight} p={preview} options={garageOptions} />
           </section>
         </Modal>
       )}
@@ -1709,22 +1686,21 @@ function App() {
           </p>
         </Modal>
       )}
-      {(typeof modal === "number" || modal === "tune") && draft && (
+      {modal === "tune" && draft && (
         <Modal
-          title={"Motor & blade · " + (modal === "tune" ? weight : names[modal])}
+          title={"Garasi · Motor & warna · " + weight}
           close={() => {
             close()
-            if (modal === "tune") show("garage")
+            show("garage")
           }}
         >
-          <ShellPicker profile={draft} change={edit} />
           <Preview profile={draft} />
-          <form
+          <form className="motor-editor"
             onSubmit={(e) => {
               e.preventDefault()
               const data = new FormData(e.currentTarget)
-              const p = { ...draft, name: String(data.get("name")).trim() }
-              for (const { key } of profileFields) p[key] = Number(data.get(key))
+              const p = { ...draft, ...pendingPaint.current, name: String(data.get("name")).trim() }
+              for (const { key } of profileFields) if(data.has(key))p[key] = Number(data.get(key))
               if (
                 p.id === "default" ||
                 p.id === "reference" ||
@@ -1740,12 +1716,10 @@ function App() {
               }
               setProfiles(saved)
               close()
-              if (modal === "tune") {
-                setPreview(p)
-                show("garage")
-                const player = setup.profiles.findIndex((m) => m.id === p.id)
-                if (player >= 0) changeProfile(player, p, true)
-              } else changeProfile(modal, p, true)
+              setPreview(p)
+              show("garage")
+              const player = setup.profiles.findIndex((m) => m.id === p.id)
+              if (player >= 0) changeProfile(player, p, true)
             }}
           >
             <p>
@@ -1770,12 +1744,12 @@ function App() {
                   {k === "paint" ? "Cat bodi / cover" : k==="rimColor"?"Warna velg":"Warna ban"}
                   <input
                     type="color"
-                    value={draft[k] ?? (k === "paint" ? "#222435" : "#14151a")}
-                    onChange={(e) => edit({ ...draft, [k]: e.target.value })}
+                    defaultValue={draft[k] ?? (k === "paint" ? "#222435" : "#14151a")}
+                    onChange={(e) => recolor(k,e.target.value)}
                   />
                 </label>
               ))}
-              {profileFields.map((f) => (
+              {profileFields.filter(f=>!["offset","thickness","bladeAngle"].includes(f.key)).map((f) => (
                 <label key={f.key}>
                   {f.label} ({f.unit})
                   <input
@@ -1795,7 +1769,7 @@ function App() {
             </div>
             <p>
               Motor braking 0% memakai coast. Stall current dan voltage sag adalah parameter estimasi.
-              Sesuaikan dengan pengukuran motor. Sudut blade diukur dari lantai arena ke pelat depan. RPM dan
+              Sesuaikan dengan pengukuran motor. RPM dan
               torsi mengacu pada keluaran gearbox. Perubahan berlaku untuk semua pemain yang memakai profil
               ini.
             </p>

@@ -1,3 +1,4 @@
+import { tint } from "./livery"
 import { customModel } from "./custom"
 import {finish} from "./finish"
 import { wedge as heavyWedge } from "./shells"
@@ -20,12 +21,12 @@ export function robotModel(profile: MotorProfile, index: number) {
   const mini = profile.weight === "500 g"
   const material = (color: string, metalness = 0.2, roughness = 0.48) =>
     new T.MeshStandardMaterial({ color, metalness, roughness })
-  const shell = material(profile.paint??"#252529", 0.54, 0.32)
+  const shell = tint(material(profile.paint??"#252529", 0.54, 0.32), "paint")
   const black = material("#101115", 0.24, 0.62)
   const silver = material("#c6ccd3", 0.76, 0.28)
   const steel = material("#9299a4", 0.8, 0.25)
   const team = material(players[index].color)
-  const rubber = material(profile.tireColor??(mini ? "#a30824" : "#16171a"), 0.05, 0.76)
+  const rubber = tint(material(profile.tireColor??(mini ? "#a30824" : "#16171a"), 0.05, 0.76), "tireColor")
   finish(rubber,true);finish(silver);finish(steel)
   const add = (
     geo: T.BufferGeometry,
@@ -66,7 +67,7 @@ export function robotModel(profile: MotorProfile, index: number) {
           Math.PI / 2)
       cylinder(r, tire, 0, rubber)
       cylinder(r * (mini ? 0.74 : 0.79), 0.001, tire / 2, black)
-      cylinder(r * (mini ? 0.55 : 0.62), 0.001, tire / 2 + 0.0006, profile.rimColor ? material(profile.rimColor,.6,.32) : mini ? steel : shell)
+      cylinder(r * (mini ? 0.55 : 0.62), 0.001, tire / 2 + 0.0006, profile.rimColor ? tint(material(profile.rimColor,.6,.32), "rimColor") : mini ? steel : shell)
       if (mini) cylinder(r * 0.305, 0.001, tire / 2 + 0.0012, black)
       cylinder(r * 0.16, 0.002, tire / 2 + 0.001, mini ? silver : steel)
       for (let j = 0; j < 6; j++) {

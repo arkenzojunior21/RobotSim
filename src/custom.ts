@@ -1,3 +1,4 @@
+import { tint } from "./livery"
 import * as T from "three"
 import { players, type MotorProfile } from "./config"
 import { layout } from "./simulation"
@@ -201,7 +202,7 @@ export function customModel(p: MotorProfile, index: number) {
     wheels: [T.Group[], T.Group[]] = [[], []]
   const metal = (color: string) =>
     new T.MeshStandardMaterial({ color, side: T.DoubleSide, metalness: 0.35, roughness: 0.46 })
-  group.add(new T.Mesh(g, metal(p.paint ?? players[index].color)))
+  group.add(new T.Mesh(g, tint(metal(p.paint ?? players[index].color), "paint")))
   const shape = new T.Shape(blade.map(([z, y]) => new T.Vector2(z, y)))
   group.add(
     new T.Mesh(
@@ -216,13 +217,13 @@ export function customModel(p: MotorProfile, index: number) {
       wheel.add(
         new T.Mesh(
           new T.CylinderGeometry(radius, radius, tire, 32).rotateZ(turn),
-          metal(p.tireColor ?? "#15161b"),
+          tint(metal(p.tireColor ?? "#15161b"), "tireColor"),
         ),
       )
       wheel.add(
         new T.Mesh(
           new T.CylinderGeometry(radius * 0.68, radius * 0.68, tire + 0.001, 24).rotateZ(turn),
-          metal(p.rimColor ?? "#bbc0cc"),
+          tint(metal(p.rimColor ?? "#bbc0cc"), "rimColor"),
         ),
       )
       const pin = new T.Mesh(new T.BoxGeometry(0.002, 0.003, radius * 0.4), metal(players[index].color))

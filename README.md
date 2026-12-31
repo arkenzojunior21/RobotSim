@@ -69,7 +69,7 @@ Saat gas dilepas, efek pengereman mereda seiring turunnya daya motor. Saat berbe
 
 ## Memilih robot dan mencoba setelan
 
-Pilih **Sumo → Kendali → Pemain 1 atau Pemain 2**. Untuk kelas 3 kg, pilih RS Baja, Saga, Arang atau Nila. Geser sudut blade dari 2° hingga 14° sambil memutar model untuk memeriksa ujung pelat. Gunakan **Atur motor** untuk menyimpan sudut bersama profil. Di Garasi, buka bagian teknik untuk membandingkan akselerasi dan pengereman. Di Soccer, pilih RS Arus atau RS Laju lewat **Model robot**.
+Pilih **Sumo → Garasi**. Gunakan **Pakai** untuk menerapkan setelan ke pemain yang dituju. Untuk kelas 3 kg, pilih RS Baja, Saga, Arang atau Nila. Geser sudut blade dari 2° hingga 14° sambil memutar model untuk memeriksa ujung pelat. Gunakan **Motor & warna** untuk menyimpan sudut bersama profil. Di Garasi, buka bagian teknik untuk membandingkan akselerasi dan pengereman. Di Soccer, pilih RS Arus atau RS Laju lewat **Model robot**.
 
 Gunakan **Simpan offline** saat terhubung untuk menyiapkan permainan lokal. Setelah pembaruan, buka ulang aplikasi saat online untuk memuat versi terbaru. Pencarian lawan, ruang online, sinkronisasi akun dan Piala Online membutuhkan internet. Jaga koneksi host selama pertandingan. Saat koneksi terputus, pemulihan bergantung pada peserta yang tersisa dan waktu sambung ulang.
 
@@ -98,7 +98,7 @@ Gunakan Profil untuk mengelola teman, mencadangkan skor dan menyalin diagnostik 
 
 ## Bengkel Sumo
 
-Buka **Sumo → Kendali & motor**, lalu pilih sisi. Geser sudut dudukan (2–14°), buka **Penampang & dudukan** untuk tebal pelat (0,2–0,8 mm) dan offset (−4 hingga +8 mm). Tampilan samping menghadap kiri. Perubahan berlaku untuk sisi itu. Gunakan **Atur motor** untuk memilih warna bodi, ban, dan velg lalu simpan sebagai profil. Profil lama memakai 0,3 mm dan offset 0.
+Buka **Sumo → Garasi**, lalu pilih kelas dan profil. Geser sudut dudukan (2–14°), buka **Penampang & dudukan** untuk tebal pelat (0,2–0,8 mm) dan offset (−4 hingga +8 mm). Tampilan samping menghadap kiri. Pilih **Pakai** pada sisi yang diinginkan. Gunakan **Motor & warna** untuk memilih warna bodi, ban, dan velg lalu simpan sebagai profil. Profil lama memakai 0,3 mm dan offset 0.
 
 **Nama & bodi lokal** menerima GLB 2.0 statis berisi mesh segitiga dengan posisi float32. Maksimal 60.000 segitiga, 128 node, 1 MiB per berkas dan tiga bodi per browser. Gunakan hanya bodi tanpa roda dan blade. Untuk Fusion, buka F3D di Fusion, ekspor bodi sebagai mesh STL, impor ke Blender, sederhanakan mesh lalu ekspor sebagai glTF Binary (.glb) tanpa material, tekstur, skin, animasi atau kompresi. F3D tidak dibaca langsung.
 

@@ -1,3 +1,4 @@
+import { tint } from "./livery"
 import {finish} from "./finish"
 import { badge } from "./badge"
 import * as T from "three"
@@ -32,6 +33,7 @@ export function wedge(profile: MotorProfile, index: number) {
     emissiveIntensity: 1.1,
   })
   const rubber = mat(profile.tireColor ?? (bronze ? "#154fa9" : "#141822"), 0.02, 0.8)
+  tint(shell,"paint"); tint(rubber,"tireColor")
   finish(rubber,true);finish(steel)
   const mesh = (
     geo: T.BufferGeometry,
@@ -196,7 +198,7 @@ export function wedge(profile: MotorProfile, index: number) {
         Math.PI / 2
       mesh(
         new T.CylinderGeometry(R * 0.42, R * 0.42, 2, 10),
-        profile.rimColor ? mat(profile.rimColor,.6,.32) : blue ? steel : accent,
+        profile.rimColor ? tint(mat(profile.rimColor,.6,.32), "rimColor") : blue ? steel : accent,
         s * (end + 3),
         0,
         0,

@@ -644,7 +644,7 @@ dialog > .primary {
 .touch-controls {
   display: none;
 }
-dialog:has(.studio) {
+dialog:has(.garage-motor) {
   width: min(850px, 96vw);
   padding: 0;
   color: white;
@@ -659,7 +659,7 @@ dialog:has(.studio) {
 }
 .garage-motor h3 { margin: 0 0 10px }
 .garage-motor button, .garage-motor select,
-dialog:has(.studio) header button:not(.primary) {
+dialog:has(.garage-motor) header button:not(.primary) {
   color: #161f39;
 }
 dialog .garage-motor .row button[aria-pressed="true"] {
@@ -668,10 +668,10 @@ dialog .garage-motor .row button[aria-pressed="true"] {
   color: #1c37a7;
 }
 dialog .garage-motor .backup-link { color: var(--blue); background: white }
-dialog:has(.studio) header {
+dialog:has(.garage-motor) header {
   padding: 16px 20px;
 }
-dialog:has(.studio) .tabs {
+dialog:has(.garage-motor) .tabs {
   margin: 0 20px 15px;
 }
 dialog .tabs button:not([aria-pressed="true"]) {
@@ -1610,3 +1610,13 @@ dialog .studio button:not(.primary) {
   .nav h1{font-size:14px}
   .nav #site-nav button {font-size:10px;padding-inline:2px}
 }
+
+dialog:has(.motor-editor) {
+  width: min(780px, 95vw);
+  color-scheme: light;
+  color: #142042;
+  padding: clamp(14px, 3vw, 24px);
+}
+dialog .motor-editor input { color:#142042; background:#fff; border:1px solid #b7c4dd }
+dialog .motor-editor input:focus-visible {outline:2px solid #3156dd;outline-offset:2px}
+dialog .garage-motor .blade-settings input, dialog .garage-motor .blade-settings select {color:#142042}

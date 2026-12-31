@@ -1,3 +1,4 @@
+import { tint } from "./livery"
 import {finish} from "./finish"
 import { badge } from "./badge"
 import { bladeOutline } from "./blade"
@@ -13,7 +14,7 @@ export function baja(profile: MotorProfile, index: number) {
   group.scale.setScalar(0.001)
   const mat = (color: string, metalness = 0.25, roughness = 0.46) =>
     new T.MeshStandardMaterial({ color, metalness, roughness })
-  const shell = mat(profile.paint??"#141418", 0.56, 0.39),
+  const shell = tint(mat(profile.paint??"#141418", 0.56, 0.39), "paint"),
     inside = mat("#08090b"),
     aluminium = mat("#e5e8ec", 0.68, 0.3)
   const rim = mat("#95999d", 0.78, 0.29),
@@ -23,7 +24,7 @@ export function baja(profile: MotorProfile, index: number) {
     wire = mat("#374fa2", 0.12, 0.32),
     pack = mat("#4b73bf", 0.32, 0.27)
   const grey = mat("#b5b9bf", 0.15),
-    tread = mat(profile.tireColor??"#9a9a99", 0.03, 0.74),
+    tread = tint(mat(profile.tireColor??"#9a9a99", 0.03, 0.74), "tireColor"),
     board = mat("#17372c"),
     team = mat(players[index].color)
   finish(tread,true);finish(rim)
@@ -185,7 +186,7 @@ export function baja(profile: MotorProfile, index: number) {
         )
       }
       wheel.add(ribs)
-      if(profile.rimColor) mesh(new T.CylinderGeometry(radius*660,radius*660,1,24),mat(profile.rimColor,.6,.32),(lane?1:-1)*tire*500,0,0,wheel).rotation.z=Math.PI/2
+      if(profile.rimColor) mesh(new T.CylinderGeometry(radius*660,radius*660,1,24),tint(mat(profile.rimColor,.6,.32), "rimColor"),(lane?1:-1)*tire*500,0,0,wheel).rotation.z=Math.PI/2
     }
   box(0, 11, 24, 123, 8, 120, inside)
   box(0, 48, 15, 157, 3, 46, board)

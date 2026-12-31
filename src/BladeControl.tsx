@@ -1,7 +1,6 @@
 import { useState, useMemo } from "react"
 import { bladeOutline } from "./blade"
 import { library, importHull, removeHull } from "./custom"
-import { Garage } from "./Garage"
 import { shells, profileFields, type MotorProfile, type Shell } from "./config"
 import "./bladeControl.css"
 
@@ -24,7 +23,7 @@ export function ShellPicker({ profile, change }: Props) {
   )
 }
 const { min, max, step } = profileFields.find((f) => f.key === "bladeAngle")!
-export function BladeControl({ profile, change, player, name }: Props & { player: number; name: string }) {
+export function BladeControl({ profile, change }: Props) {
   const [error, warn] = useState("")
   const [busy, setBusy] = useState(false)
   const outline = bladeOutline(profile.weight, profile.bladeAngle, profile)
@@ -35,8 +34,6 @@ export function BladeControl({ profile, change, player, name }: Props & { player
   return (
     <>
       <section className="blade-live">
-        <ShellPicker profile={profile} change={change} />
-        <Garage profile={profile} player={player} />
         <label>
           Sudut blade terhadap arena <output>{profile.bladeAngle}°</output>
           <input
@@ -44,7 +41,7 @@ export function BladeControl({ profile, change, player, name }: Props & { player
             min={min}
             max={max}
             step={step}
-            aria-label={"Sudut blade " + name}
+            aria-label="Sudut blade"
             aria-valuetext={profile.bladeAngle + " derajat"}
             value={profile.bladeAngle}
             onChange={(e) => change({ ...profile, bladeAngle: e.target.valueAsNumber })}

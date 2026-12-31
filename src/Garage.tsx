@@ -1,3 +1,4 @@
+import {channels} from "./livery"
 import {graphics,read} from "./preferences"
 import { podium } from "./podium"
 import { useEffect, useRef, useState } from "react"
@@ -77,13 +78,36 @@ export function Garage({ profile, exhibit = false, football=false, player }: {pl
       ball.castShadow=true
       scene.add(root,ball)
     }else {
+      let current=profile
+      const paints = new Map<string,Set<T.MeshStandardMaterial>>()
       const replace=(p:MotorProfile)=>{
+        paints.clear()
         if(body){scene.remove(body);release(body)}
         body=robotModel(p,player??(kilo?variant:0)).group
+        body.traverse(obj=>{
+          if (!(obj instanceof T.Mesh)) return
+          for(const m of [obj.material].flat()){
+            const channel=m.userData.channel
+            if(!channel)continue
+            if(!paints.has(channel))paints.set(channel,new Set())
+            paints.get(channel)!.add(m)
+          }
+        })
         scene.add(body)
       }
       replace(profile)
-      update.current=p=>{replace(p);draw()}
+      // Skip physics-only edits and update paint in place. Some stock rims
+      // share the chassis material, so adding a custom rim needs one rebuild.
+      const geometry = ["weight","shell","wheel","offset","thickness","bladeAngle","visual","orientation","clearance"] as const
+      update.current=p=>{
+        const colors=channels.filter(k=>p[k]!==current[k])
+        if(geometry.some(k=>p[k]!==current[k]) || colors.some(k=>!p[k]||!paints.has(k))) replace(p)
+        else if(colors.length) {
+          for(const k of colors) paints.get(k)!.forEach(m=>m.color.set(p[k]!))
+        } else return
+        current=p
+        draw()
+      }
     }
     const key = new T.DirectionalLight(0xfffaf3, 3.1)
     key.position.set(-size * 1.7, size * 3, -size * 2)

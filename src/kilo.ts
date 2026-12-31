@@ -1,3 +1,4 @@
+import { tint } from "./livery"
 import {finish} from "./finish"
 import { badge } from "./badge"
 import { bladeOutline } from "./blade"
@@ -12,7 +13,7 @@ export function kiloBody(parent: T.Group, black: boolean, radius: number, axle: 
   root.scale.setScalar(0.001)
   const mat = (color: string, metalness = 0.18, roughness = 0.55) =>
     new T.MeshStandardMaterial({ color, metalness, roughness })
-  const skin = mat(color??(black ? "#17181c" : "#d5d2c9"), black ? 0.42 : 0.06)
+  const skin = tint(mat(color??(black ? "#17181c" : "#d5d2c9"), black ? 0.42 : 0.06), "paint")
   const dark = mat("#0b0e12"),
     inner = mat("#23272b"),
     silver = mat("#bfc5c6", 0.75, 0.3),
