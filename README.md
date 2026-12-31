@@ -95,3 +95,13 @@ Gunakan Profil untuk mengelola teman, mencadangkan skor dan menyalin diagnostik 
 - Gunakan tab yang sama saat kembali. Ketika tab mengirim pemberitahuan sebelum dibekukan, pertandingan menunggu hingga 60 detik. Di lobi, tekan Siap lagi. Browser yang menutup proses, koneksi yang diblokir, atau host yang hilang sebelum pertandingan bisa mengharuskan pembuatan room baru.
 - Migrasi `20261230000300_robotsim_teams.sql` menyediakan peringkat Soccer 2v2 terpisah. Empat akun harus melaporkan skor yang sama untuk empat slot berbeda. Tarik satu laporan untuk membatalkan hasil. Ini konfirmasi komunitas.
 - Setelah build, jalankan `node soccer-online.mjs` dengan Playwright Chromium untuk uji empat sesi WebRTC, pemulihan tab, reload tamu dan pergantian host. Uji ini membutuhkan koneksi internet.
+
+## Bengkel Sumo
+
+Buka **Sumo → Kendali & motor**, lalu pilih sisi. Geser sudut dudukan (2–14°), buka **Penampang & dudukan** untuk tebal pelat (0,2–0,8 mm) dan offset (−4 hingga +8 mm). Tampilan samping menghadap kiri. Perubahan berlaku untuk sisi itu. Gunakan **Atur motor** untuk memilih warna bodi, ban, dan velg lalu simpan sebagai profil. Profil lama memakai 0,3 mm dan offset 0.
+
+**Nama & bodi lokal** menerima GLB 2.0 statis berisi mesh segitiga dengan posisi float32. Maksimal 60.000 segitiga, 128 node, 1 MiB per berkas dan tiga bodi per browser. Gunakan hanya bodi tanpa roda dan blade. Untuk Fusion, buka F3D di Fusion, ekspor bodi sebagai mesh STL, impor ke Blender, sederhanakan mesh lalu ekspor sebagai glTF Binary (.glb) tanpa material, tekstur, skin, animasi atau kompresi. F3D tidak dibaca langsung.
+
+Setel arah depan ke blade, pitch, roll, cermin dan jarak dasar. Bodi dipaskan per sumbu ke ruang kelas robot sehingga proporsi dapat berubah. Mesh hanya untuk tampilan. Roda, blade, massa dan collider mengikuti konfigurasi simulator. Profil membawa ID bodi dan orientasi. File GLB tidak diunggah. Browser tanpa file itu menampilkan bodi bawaan, termasuk lawan online. Menghapus file lokal juga mengembalikan tampilan profil terkait ke bawaan.
+
+**Latihan** menyediakan target diam dan mode tanpa lawan. Atur pergeseran melintang dan rotasi tiap sisi lewat **Posisi awal lokal**. Saat jeda atau selesai, buka **Analisis kontak** untuk membandingkan kedua blade. Angka adalah puncak jarak masuk ujung tengah dan tinggi angkat lawan selama kontak, dalam mm simulasi. Kontak samping bisa tidak terukur. Label membantu membaca replay dan tidak menentukan pemenang.

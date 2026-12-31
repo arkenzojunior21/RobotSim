@@ -191,7 +191,8 @@ export function createScene(element: HTMLDivElement, setup: Setup) {
   const labels = models.map((model, i) => {
     const tag = document.createElement("span")
     tag.className = "marker p" + i
-    tag.textContent = i === 1 && setup.bot ? "BOT" : "P" + (i + 1)
+    tag.textContent = setup.profiles[i].robotName || (i === 1 && setup.bot ? "BOT" : "P" + (i + 1))
+    if(i===1 && setup.bot==="Practice" && setup.free){model.group.visible=false;tag.style.display="none"}
     element.appendChild(tag)
     const robot = robots[setup.profiles[i].weight]
     const handle = setup.profiles[i].weight === "1 kg" && i === 1

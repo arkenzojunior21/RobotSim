@@ -1,3 +1,4 @@
+import {fixture} from "./hullFixture.mjs"
 import assert from "node:assert/strict"
 import { chromium } from "playwright"
 import { preview } from "vite"
@@ -84,8 +85,25 @@ try {
     await button("Buka Sumo").waitFor()
     await button("Buka Sumo").click()
     await button("Latihan bot diam").click()
+    const training=page.locator(".bot-strategy select").filter({has:page.locator('option[value="free"]')})
+    await training.selectOption("free")
+    await page.locator(".marker.p1").waitFor({state:"hidden"})
+    await training.selectOption("target")
+    await page.locator(".marker.p1").waitFor({state:"visible"})
     if (width === 1366) {
       await button("Kendali").click()
+      await page.getByText(/Nama & bodi lokal/).click()
+      const upload=page.locator('input[accept=".glb"]')
+      await upload.setInputFiles({name:"bad.glb",mimeType:"model/gltf-binary",buffer:Buffer.alloc(12)})
+      await page.getByText(/Gunakan GLB/).waitFor()
+      await upload.setInputFiles({name:"sample.glb",mimeType:"model/gltf-binary",buffer:fixture()})
+      await button("Pitch 0°").click()
+      await button("Pitch 90°").waitFor()
+      await button("Ratakan ke lantai").click()
+      await page.getByText(/Penampang & dudukan/).click()
+      await page.getByLabel(/Posisi blade ·/).press("End")
+      await page.getByText(/offset 8 mm/).waitFor()
+      await button("Reset dudukan").click()
       await button("RS Saga").click()
       const slider = page.locator(".blade-live input")
       const canvas = await page.locator(".blade-view canvas").elementHandle()

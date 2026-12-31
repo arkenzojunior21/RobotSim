@@ -82,3 +82,49 @@ dialog .blade-live > div:last-child button[type="button"] {
   font-size: 12px;
   min-height: 28px;
 }
+
+dialog .blade-settings {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #92a5ca66;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.blade-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+dialog .blade-settings label {
+  display: block;
+  margin: 12px 0;
+}
+dialog .blade-settings input,
+dialog .blade-settings select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  accent-color: #4162eb;
+}
+dialog .blade-settings input[type="range"] {
+  padding: 0;
+  height: 26px;
+}
+.blade-settings svg {
+  display: block;
+  width: 100%;
+  height: 132px;
+  background: #102041;
+  margin-top: 10px;
+}
+dialog .blade-settings button[type="button"] {
+  margin: 3px;
+  padding: 8px;
+  background: #dfebff;
+  color: #163268;
+}
+.contact-log {
+  font-size: 13px;
+  max-height: 22vh;
+  overflow: auto;
+  line-height: 1.55;
+}

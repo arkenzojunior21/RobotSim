@@ -27,6 +27,8 @@ export const initPhysics = () =>
     }))
 
 export interface Setup {
+  free?: boolean
+  startPose?: [number,number,number,number]
   strategy?: "Adaptif" | "Agresif" | "Bertahan" | "Serang sisi" | "Balas serang"
   bot?: Level | "Practice"
   diameter: Diameter
@@ -61,7 +63,7 @@ export function layout(profile: MotorProfile) {
   const tire = robot.mass === 3 ? 0.023 : robot.width * 0.18
   return {
     ...robot,
-    blade: bladeOutline(profile.weight, profile.bladeAngle),
+    blade: bladeOutline(profile.weight, profile.bladeAngle, profile),
     radius,
     tire,
     axleX: (robot.width - tire) / 2 - (robot.axles === 2 ? 0.005 : 0),
@@ -101,6 +103,7 @@ export class Simulation {
   readonly bots: [Bot, Bot]
   readonly platform: Physics.Collider
   readonly ground: Physics.Collider
+  contacts: {depth:number[]; lift:number[]; travel:number; x:number; z:number}[]=[]
   impacts = 0
   practiceTime=0
   contactTime = 0
@@ -176,19 +179,19 @@ export class Simulation {
         if (part) colliders.push(this.world.createCollider(part.setDensity(0).setFriction(0.4), body))
       }
     } else {
-      const [[, sole], , , [, hinge], [, edge]] = shape.blade
+      const [[toe, sole], , [joint, shoulder], [fold, hinge], [, edge]] = shape.blade
       const blade = RAPIER.ColliderDesc.convexHull(
         new Float32Array(
           [-1, 1].flatMap((s) => [
             s * 0.088,
             hinge - 0.000575,
-            -0.056,
+            fold,
             s * 0.088,
-            0.065,
-            -0.01,
+            shoulder,
+            joint,
             s * 0.088,
             hinge - 0.000575,
-            -0.01,
+            joint,
           ]),
         ),
       )
@@ -207,16 +210,16 @@ export class Simulation {
           [-0.0895, 0.0895].flatMap((x) => [
             x,
             sole,
-            -0.0902,
+            toe - 0.0002,
             x,
             edge,
-            -0.0902,
+            toe - 0.0002,
             x,
             sole,
-            -0.055,
+            fold + 0.001,
             x,
             hinge - 0.000575,
-            -0.055,
+            fold + 0.001,
           ]),
         ),
       )
@@ -265,10 +268,14 @@ export class Simulation {
   }
 
   private place() {
-    const gap = this.safeRadius * 0.34
+    const gap = Math.max(this.setup.startPose ? .14 : 0,this.safeRadius * 0.34)
+    const pose = this.setup.startPose
+    const custom = Array.isArray(pose) && pose.length === 4 && pose.every(v=>Number.isFinite(v)&&Math.abs(v)<=30)
+    this.contacts = []
     this.bots.forEach((bot, i) => {
-      const yaw = i === 0 ? -Math.PI / 2 : Math.PI / 2
-      bot.body.setTranslation({ x: i === 0 ? -gap : gap, y: 0.002, z: 0 }, true)
+      if(i===1) bot.body.setEnabled(!(this.setup.bot==="Practice" && this.setup.free))
+      const yaw = (i === 0 ? -Math.PI / 2 : Math.PI / 2) + (custom ? pose[i+2]*Math.PI/180 : 0)
+      bot.body.setTranslation({ x: i === 0 ? -gap : gap, y: 0.002, z: custom ? pose[i]*this.safeRadius/100 : 0 }, true)
       bot.body.setRotation(new Quaternion().setFromAxisAngle(up, yaw), true)
       bot.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
       bot.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
@@ -354,9 +361,9 @@ export class Simulation {
     const forward = new Vector3(0, 0, -1).applyQuaternion(qa)
     const back = new Vector3(0, 0, 1).applyQuaternion(qb)
     if (forward.dot(back) < 0.65) return false
-    const point = new Vector3(0, 0.001, -upper.shape.length / 2).applyQuaternion(qa).add(a.translation())
+    const point = new Vector3(0, 0.001, upper.shape.blade[0][0]).applyQuaternion(qa).add(a.translation())
     const local = point.clone().sub(b.translation()).applyQuaternion(qb.clone().invert())
-    const depth = local.z + lower.shape.length / 2
+    const depth = local.z - lower.shape.blade[0][0]
     if (depth < 0 || depth > lower.shape.length * 0.2 || Math.abs(local.x) > lower.shape.width * 0.49)
       return false
     const [, , , [fold, hinge], [tip, edge]] = lower.shape.blade
@@ -371,7 +378,7 @@ export class Simulation {
     if (gap > 0.001 + stepTime * (speed * lipSlope - rise)) return false
     const normal = new Vector3(0, 1, -0.65).normalize().applyQuaternion(qb)
     const reduced = 1 / (1 / upper.shape.mass + 1 / lower.shape.mass)
-    const impulse = normal.multiplyScalar(Math.max(0, -velocity.dot(normal)) * reduced * 0.55)
+    const impulse = normal.multiplyScalar(Math.max(0, -velocity.dot(normal)) * reduced * 0.55 * Math.min(1.3, Math.pow(lower.profile.thickness/0.3, 3)))
     a.applyImpulseAtPoint(impulse, point, true)
     b.applyImpulseAtPoint(impulse.negate(), point, true)
     return true
@@ -568,7 +575,7 @@ export class Simulation {
       (2 * relativeVoltage(bot) * profile.torque * kgfCmToNm * profile.gearing) / shape.radius,
     )
     const thrust = (bot.input[0] + bot.input[1]) * 0.5 * force
-    return { forward, nose, height: nose.y + 0.006 * (slope - forward.y), thrust }
+    return { forward, nose, height: nose.y + (profile.thickness-0.3)/1000 + 0.006 * (slope - forward.y), thrust }
   }
 
   // Rapier solves contacts sequentially. When a pair is related by a half-turn,
@@ -638,7 +645,7 @@ export class Simulation {
       return
     }
     // Solid, closed wedges already have full-depth collider support.
-    if ((a.shape.axles === 1 || b.shape.axles === 1) && a.profile.bladeAngle === b.profile.bladeAngle) return
+    if ((a.shape.axles === 1 || b.shape.axles === 1) && a.profile.offset === b.profile.offset && a.profile.thickness === b.profile.thickness && a.profile.bladeAngle === b.profile.bladeAngle) return
     const liftA = this.penetration(a, b),
       liftB = this.penetration(b, a)
     const gap = difference - clamp(balance) * 0.003
@@ -669,15 +676,15 @@ export class Simulation {
     const [a, b] = this.bots
     const second = this.think?.(this) ?? commands[1]
     this.drive(a, commands[0])
-    this.drive(b, second)
+    if (b.body.isEnabled()) this.drive(b, second)
     const close = new Vector3().copy(a.body.translation()).distanceToSquared(b.body.translation()) < 0.33 ** 2
-    if (close) {
+    if (close && b.body.isEnabled()) {
       const left = this.approach(a),
         right = this.approach(b)
       const mirrored =
         Math.abs(left.thrust - right.thrust) < 0.0001 &&
         a.shape.mass === b.shape.mass &&
-        a.profile.bladeAngle === b.profile.bladeAngle &&
+        a.profile.offset === b.profile.offset && a.profile.thickness === b.profile.thickness && a.profile.bladeAngle === b.profile.bladeAngle &&
         a.profile.balance === b.profile.balance &&
         a.profile.compound === b.profile.compound &&
         a.profile.sag === b.profile.sag &&
@@ -715,7 +722,7 @@ export class Simulation {
       this.resolveBlades(a, b, left, right)
       if (mirrored) this.mirrorContact(a, b)
       // A matched blade pair can stop at a small clearance before Rapier makes a manifold.
-      let contact = gap >= -0.005 && gap < 0.003 && left.nose.distanceTo(right.nose) < a.shape.width * 0.65
+      let contact = gap >= -0.005 && gap < 0.003 && left.nose.distanceTo(right.nose) < Math.min(a.shape.width,b.shape.width) * 0.65
       if (!contact)
         for (const c of a.colliders) {
           this.world.contactPairsWith(c, (other) => {
@@ -723,7 +730,25 @@ export class Simulation {
           })
           if (contact) break
         }
-      if (contact && !this.touching) this.impacts++
+      if (contact && !this.touching) {
+        this.impacts++
+        this.contacts.push({depth:[0,0],lift:[0,0],travel:0,x:b.body.translation().x,z:b.body.translation().z})
+        if(this.contacts.length>24)this.contacts.shift()
+      }
+      const sample=this.contacts.at(-1)
+      if(contact && sample){
+        const p=b.body.translation()
+        sample.travel=Math.max(sample.travel,Math.hypot(p.x-sample.x,p.z-sample.z)*1000)
+        const tips=[this.approach(a).nose,this.approach(b).nose]
+        for(const [i,upper] of [[0,b],[1,a]] as const){
+          const nose=tips[i]
+          const local=nose.clone().sub(upper.body.translation()).applyQuaternion(new Quaternion().copy(upper.body.rotation()).invert())
+          const [[tip],,[joint]] = upper.shape.blade
+          if(Math.abs(local.x)>upper.shape.width/2 || local.z<tip || local.z>joint || local.y>0.003) continue
+          sample.depth[i]=Math.max(sample.depth[i],(local.z-tip)*1000)
+          sample.lift[i]=Math.max(sample.lift[i],(tips[1-i].y-upper.shape.blade[0][1])*1000)
+        }
+      }
       if (contact) this.contactTime += stepTime
       this.touching = contact
     } else {

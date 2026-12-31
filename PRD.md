@@ -190,3 +190,11 @@ Vercel menjadi tujuan produksi. Pages hanya dijalankan manual. GitHub Actions me
 - Kendali P1–P4 independen, pemetaan tendang bebas konflik, L1 dan R1, serta pilihan slot saat bergabung. Semua tamu aktif harus siap. Lobi menampilkan ping ke host per pemain.
 - Saat menerima pemberitahuan tab tersembunyi, Sumo dan Soccer menjeda hingga 60 detik. Tamu Soccer dapat memulihkan slot setelah reload singkat. Jika host terputus saat laga, tamu terpilih mengambil alih. Prediksi input lokal dan interpolasi hanya diterapkan pada tampilan.
 - Peringkat 2v2 terpisah memerlukan empat laporan yang cocok dari akun berbeda. Laporan mentah privat dengan RLS.
+
+## Bengkel dan latihan Sumo
+
+- Per sisi, simpan nama robot, warna bodi, ban dan velg, referensi GLB lokal, orientasi, ketinggian visual, sudut blade, ketebalan dan offset. Parameter fisika wajib tervalidasi saat transfer dan profil lama memakai nilai bawaan.
+- Gunakan garis penampang yang sama pada pratinjau 3D, gambar samping dan geometri kontak. Ketebalan mengubah tepi serta pendekatan respons lentur terbatas pada impuls ramp. Hasil merupakan simulasi, tanpa klaim pengukuran material atau beban.
+- Mode lokal mencakup bot, dua pemain, latihan target diam dan latihan tanpa lawan. Izinkan posisi melintang ±30% radius dan arah ±30° per sisi. Duel online tetap memakai posisi standar.
+- Catat hingga 24 kontak terakhir per ronde di simulasi lokal/host. Indikator per sisi memakai nilai terendah dari puncak masuk dan angkat. Ambang 0,5 mm dan selisih di bawah 0,4 mm membedakan keunggulan dari seimbang. Jika P2 berpindah lebih dari 5 mm tanpa angkat terukur, tandai dorongan tanpa angkat. Sisanya belum jelas. Pertahankan replay dan skor yang ada.
+- GLB adalah aset visual lokal. Batasi ukuran dan geometri, tolak sumber eksternal, gunakan bodi bawaan saat berkas tidak tersedia. Prosedur konversi Fusion dan batasan tercantum di README.

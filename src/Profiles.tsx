@@ -36,7 +36,7 @@ function clean(source: MotorProfile): MotorProfile {
     grip,
     response,
     power,
-    bladeAngle,
+    bladeAngle, thickness, offset, rimColor, robotName, visual, orientation, clearance,
     balance,
     battery,
     brake,
@@ -58,7 +58,7 @@ function clean(source: MotorProfile): MotorProfile {
     grip,
     response,
     power,
-    bladeAngle,
+    bladeAngle, thickness, offset, rimColor, robotName, visual, orientation, clearance,
     balance,
     battery,
     brake,
@@ -163,7 +163,7 @@ export function Profiles({
           existing.weight === p.weight &&
           existing.paint === p.paint &&
           existing.tireColor === p.tireColor &&
-          existing.shell === p.shell &&
+          existing.shell === p.shell && existing.rimColor === p.rimColor && existing.robotName === p.robotName && existing.visual === p.visual && existing.orientation===p.orientation && existing.clearance===p.clearance &&
           profileFields.every((f) => existing[f.key] === p[f.key])
         )
           continue

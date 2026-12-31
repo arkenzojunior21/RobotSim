@@ -196,7 +196,7 @@ export function wedge(profile: MotorProfile, index: number) {
         Math.PI / 2
       mesh(
         new T.CylinderGeometry(R * 0.42, R * 0.42, 2, 10),
-        blue ? steel : accent,
+        profile.rimColor ? mat(profile.rimColor,.6,.32) : blue ? steel : accent,
         s * (end + 3),
         0,
         0,

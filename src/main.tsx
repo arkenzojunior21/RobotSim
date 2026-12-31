@@ -274,7 +274,7 @@ function App() {
         id: crypto.randomUUID(),
         name: p.name,
         paint: p.paint,
-        tireColor: p.tireColor,
+        tireColor: p.tireColor, rimColor:p.rimColor, robotName:p.robotName,
         shell: p.shell,
       })
       show("tune")
@@ -317,6 +317,7 @@ function App() {
   const lastMounted = useRef(match)
   const sceneSetup = modal === "pad" && !room ? lastMounted.current : match
   const practice = match.bot === "Practice"
+  const soloPractice=practice&&match.free
   const touchscreen = matchMedia("(pointer: coarse)").matches
   function fromHome(w: typeof inspect, train: boolean) {
     const [player, opponent] = setup.profiles
@@ -451,14 +452,14 @@ function App() {
       ? room.side===0
         ? ["Kamu · P1", "P2"]
         : ["P1", "Kamu · P2"]
-      : ["Pemain 1", practice ? "Bot diam" : setup.bot ? "Bot" : "Pemain 2"]
+      : ["Pemain 1", practice ? soloPractice?"Tanpa lawan":"Bot diam" : setup.bot ? "Bot" : "Pemain 2"]
   const weight = draft?.weight ?? setup.profiles[soccer ? 0 : padEditor].weight
   const { phase, score, time, winner, reason, rounds } = status
   const playing = phase === "countdown" || phase === "running"
   const result = phase === "round" || phase === "finished"
   const final = score.includes(2)
-  const trialKey = "trial:" + [...match.profiles.map(p=>p.weight), match.diameter, match.surface].join(":")
-  const bestTime = practice && !playing ? read<number>(trialKey, 0) : 0
+  const trialKey = "trial:" + [...match.profiles.map(p=>p.weight), match.diameter, match.surface,...(match.startPose??[])].join(":")
+  const bestTime = practice && !soloPractice && !playing ? read<number>(trialKey, 0) : 0
   useEffect(() => {
     if (!practice || !result || winner !== 0 || !sim || sim.practiceTime <= 0) return
     if (!Number.isFinite(bestTime) || bestTime <= 0 || sim.practiceTime < bestTime)
@@ -469,7 +470,7 @@ function App() {
       const current = setup.profiles[slot]
       if (slot === i) return p
       if (!shared || current.id !== p.id) return current
-      return { ...p, shell: current.shell, bladeAngle: current.bladeAngle }
+      return { ...p, shell: current.shell, bladeAngle: current.bladeAngle, thickness:current.thickness, offset:current.offset, visual:current.visual, orientation:current.orientation, clearance:current.clearance, robotName:current.robotName }
     }
     setSetup({
       ...setup,
@@ -550,9 +551,12 @@ function App() {
     engine.current?.pause(modal === "pause")
   }, [modal])
   const hideCamera = useCompactHud(playing)
-  const [backup, backupSet] = useState(() =>
-    checkpoint<{ setup: Setup; state: ReturnType<Simulation["checkpoint"]> }>("sumo"),
-  )
+  const [backup, backupSet] = useState(() => {
+    const saved=checkpoint<{ setup: Setup; state: ReturnType<Simulation["checkpoint"]> }>("sumo")
+    if(Array.isArray(saved?.setup?.profiles)&&saved.setup.profiles.length===2)
+      saved.setup.profiles=[withBladeAngle(saved.setup.profiles[0]),withBladeAngle(saved.setup.profiles[1])]
+    return saved
+  })
   const restore = useRef<typeof backup>(undefined)
   useMatchGuard(playing || !!room, !!room?.host, () => {
     if (playing && !room) show("pause")
@@ -784,7 +788,7 @@ function App() {
               </h2>
               {practice ? (
                 <div className="practice-goal">
-                  <Target /> Bot diam · Target 5 dtk
+                  <Target /> {soloPractice?"Tanpa lawan":"Bot diam · Target 5 dtk"}
                   {Number.isFinite(bestTime) && bestTime > 0 && <span>Terbaik {bestTime.toFixed(2)} dtk</span>}
                   {playing && <span className="practice-drive" />}
                 </div>
@@ -904,7 +908,7 @@ function App() {
                 <div>
                   <small>
                     {practice
-                      ? "Latihan bot diam"
+                      ? soloPractice?"Latihan bebas":"Latihan bot diam"
                       : room
                         ? "Duel online"
                         : match.bot
@@ -964,10 +968,11 @@ function App() {
                     "Seri"
                   )}
                 </h2>
-                {practice && sim && <p>
+                {practice && sim && !soloPractice && <p>
                   {winner===0?(sim.practiceTime<=5?"Target tercapai":"Coba lagi di bawah 5 detik"):"Jaga jarak dari tepi dan luruskan blade sebelum boost."}
                   {sim.practiceTime>0&&<> · {sim.practiceTime.toFixed(2)} dtk dari input pertama · kontak {sim.contactTime.toFixed(2)} dtk</>}
                 </p>}
+                {sim&&!soloPractice&&<Comparison sim={sim}/>}
                 {!practice && (
                   <p>
                     {reason} · {score.join(" – ")}
@@ -1061,6 +1066,11 @@ function App() {
                       Online
                     </button>
                   </div>
+                  {practice&&<label className="bot-strategy">Latihan
+                    <select value={soloPractice?"free":"target"} onChange={e=>setSetup({...setup,free:e.target.value==="free"})}>
+                      <option value="target">Dorong bot diam</option><option value="free">Tanpa lawan</option>
+                    </select>
+                  </label>}
                   {setup.bot && !practice && (
                     <label className="bot-strategy">
                       Gaya bot
@@ -1180,7 +1190,7 @@ function App() {
                 <button
                   className="primary"
                   data-hint={
-                    practice ? "Dorong bot keluar ring" : "60 detik per ronde · Raih 2 poin untuk menang"
+                    practice ? soloPractice?"Latihan tanpa lawan":"Dorong bot keluar ring" : "60 detik per ronde · Raih 2 poin untuk menang"
                   }
                   disabled={!sim || error}
                   onClick={() => {
@@ -1195,7 +1205,7 @@ function App() {
                 </button>
                 <p aria-live="polite">
                   {practice
-                    ? "Dorong bot dalam 5 detik dari input pertama. Tanpa batas waktu."
+                    ? soloPractice?"Uji kendali tanpa lawan dan tanpa batas waktu.":"Dorong bot dalam 5 detik dari input pertama. Tanpa batas waktu."
                     : setup.bot
                       ? "Lawan bot " + setup.bot + ". Raih 2 poin untuk menang."
                       : "Main berdua di satu perangkat. Raih 2 poin."}
@@ -1280,6 +1290,7 @@ function App() {
       )}
       {modal === "pause" && (
         <Modal title={practice ? "Latihan dijeda" : "Pertandingan dijeda"} close={close}>
+          {sim&&!soloPractice&&<Comparison sim={sim}/>}
           <div className="row">
             <button className="primary resume" onClick={close}>
               <Play />
@@ -1381,7 +1392,19 @@ function App() {
                 name={names[padEditor]}
                 change={(p) => changeProfile(padEditor, p)}
               />
-              <p>Berlaku untuk {names[padEditor]}. Buka pengaturan motor untuk menyimpan sudut ke profil.</p>
+              <details className="blade-settings">
+                <summary>Posisi awal lokal · {names[padEditor]}</summary>
+                {[padEditor,padEditor+2].map(i=><label key={i}>
+                  {i<2?"Geser melintang":"Rotasi"} · {setup.startPose?.[i]??0}{i<2?"% radius":"°"}
+                  <input type="range" min="-30" max="30" value={setup.startPose?.[i]??0} onChange={e=>{
+                    const startPose:NonNullable<Setup["startPose"]>=[...(setup.startPose??[0,0,0,0])]
+                    startPose[i]=e.target.valueAsNumber
+                    setSetup({...setup,startPose:startPose.some(Boolean)?startPose:undefined})
+                  }}/>
+                </label>)}
+                <button type="button" onClick={()=>setSetup({...setup,startPose:undefined})}>Reset kedua posisi</button>
+              </details>
+              <p>Berlaku untuk {names[padEditor]}. Pilih Atur motor untuk menyimpan setelan robot ke profil.</p>
             </>
           )}
           {!soccer && setup.bot && padEditor === 1 ? (
@@ -1742,9 +1765,9 @@ function App() {
               />
             </label>
             <div className="fields">
-              {(["paint", "tireColor"] as const).map((k) => (
+              {(["paint", "tireColor","rimColor"] as const).map((k) => (
                 <label key={k}>
-                  {k === "paint" ? "Cat bodi" : "Warna ban"}
+                  {k === "paint" ? "Cat bodi / cover" : k==="rimColor"?"Warna velg":"Warna ban"}
                   <input
                     type="color"
                     value={draft[k] ?? (k === "paint" ? "#222435" : "#14151a")}
@@ -1791,3 +1814,18 @@ function App() {
 }
 initDiagnostics()
 createRoot(document.getElementById("root")!).render(<Invitations><App /></Invitations>)
+
+function Comparison({sim}:{sim:import("./simulation").Simulation}){
+  if(!sim.contacts.length)return null
+  return <details className="contact-log" open={sim.setup.bot==="Practice"}>
+    <summary>Analisis kontak · {sim.contacts.length} terakhir</summary>
+    {sim.setup.profiles.map((p,i)=><div key={i}>P{i+1} · {p.bladeAngle}° · {p.thickness} mm · offset {p.offset} mm</div>)}
+    <div>Puncak masuk / angkat lawan (mm), terbaru di atas</div>
+    {[...sim.contacts].reverse().map(({depth,lift,travel},i)=>{
+      const [a,b]=depth.map((d,k)=>Math.min(d,lift[k]))
+      const label=Math.max(a,b)>=.5?Math.abs(a-b)<.4?"Seimbang":a>b?"Blade P1":"Blade P2":
+        travel>5&&Math.max(...lift)<.5?"Dorongan tanpa angkat":"Belum jelas"
+      return <div key={i}><strong>{label}</strong> · {depth.map((d,j)=>'P'+(j+1)+' '+d.toFixed(1)+' / '+lift[j].toFixed(1)).join(' · ')}</div>
+    })}
+  </details>
+}

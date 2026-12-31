@@ -33,7 +33,8 @@ export function mount(
   room?: Room,
 ) {
   const record = new Recorder()
-  record.profiles = setup.profiles.slice()
+  const participants=setup.bot==="Practice"&&setup.free?1:2
+  record.profiles = setup.profiles.slice(0,participants)
   let startContact=0
   let startHits = 0,
     meters = 0,
@@ -171,12 +172,12 @@ export function mount(
       if (phase === "running" && !paused && !room?.recovering) {
         record.sample(
           delta,
-          sim.bots.map((b) => b.body.translation()),
+          sim.bots.slice(0,participants).map((b) => b.body.translation()),
           side,
           setup.diameter / 100,
           setup.diameter / 100,
           () =>
-            sim!.bots.map((b) => {
+            sim!.bots.slice(0,participants).map((b) => {
               const p = b.body.translation(),
                 q = b.body.rotation()
               return [p.x, p.y, p.z, q.x, q.y, q.z, q.w, ...b.wheelAngles]

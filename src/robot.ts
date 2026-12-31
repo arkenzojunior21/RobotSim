@@ -1,3 +1,4 @@
+import { customModel } from "./custom"
 import {finish} from "./finish"
 import { wedge as heavyWedge } from "./shells"
 import { badge } from "./badge"
@@ -11,6 +12,7 @@ import { layout } from "./simulation"
 import { paint } from "./venue"
 
 export function robotModel(profile: MotorProfile, index: number) {
+  if(profile.visual){const model=customModel(profile,index);if(model)return model}
   if (profile.weight === "3 kg") return profile.shell && profile.shell !== "baja" ? heavyWedge(profile,index) : baja(profile, index)
   const group = new T.Group()
   const { width: w, length: l, height: h, radius: r, tire, axleX, wheelZ } = layout(profile)
@@ -64,7 +66,7 @@ export function robotModel(profile: MotorProfile, index: number) {
           Math.PI / 2)
       cylinder(r, tire, 0, rubber)
       cylinder(r * (mini ? 0.74 : 0.79), 0.001, tire / 2, black)
-      cylinder(r * (mini ? 0.55 : 0.62), 0.001, tire / 2 + 0.0006, mini ? steel : shell)
+      cylinder(r * (mini ? 0.55 : 0.62), 0.001, tire / 2 + 0.0006, profile.rimColor ? material(profile.rimColor,.6,.32) : mini ? steel : shell)
       if (mini) cylinder(r * 0.305, 0.001, tire / 2 + 0.0012, black)
       cylinder(r * 0.16, 0.002, tire / 2 + 0.001, mini ? silver : steel)
       for (let j = 0; j < 6; j++) {
@@ -83,11 +85,11 @@ export function robotModel(profile: MotorProfile, index: number) {
     }
   }
   if (!mini) {
-    kiloBody(group, index === 1, r * 1000, wheelZ[0] * 1000, profile.bladeAngle,profile.paint)
+    kiloBody(group, index === 1, r * 1000, wheelZ[0] * 1000, profile.bladeAngle,profile.paint,profile)
     return { group, wheels }
   }
 
-  const outline = bladeOutline("500 g", profile.bladeAngle)
+  const outline = bladeOutline("500 g", profile.bladeAngle, profile)
   const [[, sole], [joint], [, top], [fold, foldY], [tip, tipY]] = outline
   const blade = new T.Shape(outline.map(([z, y]) => new T.Vector2(z, y)))
   const wedge = add(new T.ExtrudeGeometry(blade, { depth: w, bevelEnabled: false }), black, w / 2, 0, 0)

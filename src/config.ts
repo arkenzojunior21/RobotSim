@@ -21,6 +21,7 @@ export type Surface = keyof typeof surfaces
 export const shells = { baja:"RS Baja", saga:"RS Saga", arang:"RS Arang", nila:"RS Nila" } as const
 export type Shell = keyof typeof shells
 export function modelName(p: MotorProfile) {
+  if(p.robotName?.trim())return p.robotName.trim()
   return p.weight==="3 kg" ? shells[p.shell??"baja"] : robots[p.weight].name
 }
 export interface MotorProfile {
@@ -40,6 +41,13 @@ export interface MotorProfile {
   response: number
   power: number
   bladeAngle: number
+  thickness: number
+  offset: number
+  rimColor?: string
+  robotName?: string
+  visual?: string
+  orientation?: number
+  clearance?: number
   balance: number
   battery: number
   paint?:string
@@ -61,7 +69,7 @@ export function defaultProfile(weight: WeightClass): MotorProfile {
 
 export function referenceProfile(weight:WeightClass):MotorProfile {
   const robot = robots[weight]
-  return {brake:100,sag:4,stallAmps:5,compound:0,id: "reference", name: "Acuan", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70, bladeAngle: 7, balance:0,battery:100 }
+  return {brake:100,sag:4,stallAmps:5,compound:0,id: "reference", name: "Acuan", weight, rpm: 500, torque: robot.torque, wheel: robot.radius, gearing: 1, grip: 1, response: .12, power: 70, thickness:0.3,offset:0,bladeAngle: 7, balance:0,battery:100 }
 }
 
 export const profileFields = [
@@ -71,6 +79,8 @@ export const profileFields = [
   {key:"compound",label:"Kompon ban",unit:"−1 keras, 0 standar, 1 lunak",min:-1,max:1,step:1},
   { key:"balance",label:"Bias massa belakang",unit:"%",min:-20,max:20,step:1 },
   { key:"battery",label:"Tegangan relatif",unit:"%",min:60,max:100,step:1 },
+  {key:"offset",label:"Posisi blade",unit:"mm",min:-4,max:8,step:1},
+  {key:"thickness",label:"Baja spring",unit:"mm",min:0.2,max:0.8,step:0.1},
   { key: "bladeAngle", label: "Sudut blade", unit: "°", min: 2, max: 14, step: 1 },
   { key: "rpm", label: "RPM tanpa beban", unit: "rpm", min: 50, max: 3000, step: 1 },
   { key: "torque", label: "Torsi stall per motor", unit: "kgf·cm", min: .1, max: 100, step: .1 },
@@ -99,9 +109,12 @@ export const players = [
 
 // Profiles saved before the adjustable shoe used the factory angle.
 export function withBladeAngle(p: MotorProfile): MotorProfile {
-  return p && {...p,brake:p.brake??100,sag:p.sag??4,stallAmps:p.stallAmps??5,compound:p.compound??0, bladeAngle:p.bladeAngle??7,balance:p.balance??0,battery:p.battery??100}
+  return p && {...p,thickness:p.thickness??0.3,offset:p.offset??0,brake:p.brake??100,sag:p.sag??4,stallAmps:p.stallAmps??5,compound:p.compound??0, bladeAngle:p.bladeAngle??7,balance:p.balance??0,battery:p.battery??100}
 }
 
 export function validColors(p:MotorProfile){
- return (p.shell===undefined || (p.weight==="3 kg" && typeof p.shell==="string" && Object.hasOwn(shells,p.shell))) && [p.paint,p.tireColor].every(v=>v===undefined||(typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)))
+ return (p.shell===undefined || (p.weight==="3 kg" && typeof p.shell==="string" && Object.hasOwn(shells,p.shell))) && (p.robotName===undefined || (typeof p.robotName==="string"&&p.robotName.length<=24)) &&
+ [p.orientation??0,p.clearance??0].every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i?8:127)) &&
+ (p.visual===undefined || (typeof p.visual==="string"&&/^[a-f0-9-]{36}$/.test(p.visual))) &&
+ [p.paint,p.tireColor,p.rimColor].every(v=>v===undefined||(typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)))
 }

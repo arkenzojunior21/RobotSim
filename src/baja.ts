@@ -83,7 +83,7 @@ export function baja(profile: MotorProfile, index: number) {
   }
   // A continuous rocker profile with a radiused rear heel and paired banks of through vents.
   const side = new T.Shape()
-  const [, , , [, fold], [, edge]] = bladeOutline("3 kg", profile.bladeAngle)
+  const [, , , [, fold], [, edge]] = bladeOutline("3 kg", profile.bladeAngle, profile)
   const hinge = fold * 1000
   side.moveTo(-56, hinge)
   side.lineTo(-10, 65)
@@ -153,7 +153,7 @@ export function baja(profile: MotorProfile, index: number) {
   }
   mesh(sheet(face, 1.25), aluminium, 0, hinge, -56).rotation.x = Math.PI / 2 - incline
   const rise = hinge - edge * 1000
-  box(0, hinge - rise / 2 - 0.55, -73, 179, 1.1, Math.hypot(34, rise), aluminium).rotation.x = -Math.atan2(rise, 34)
+  box(0, hinge - rise / 2 - 0.55, -73-(profile.offset??0)/2, 179, 1.1, Math.hypot(34+(profile.offset??0), rise), aluminium).rotation.x = -Math.atan2(rise, 34+(profile.offset??0))
   badge(group, 78, 0, 75, -11.2)
   box(0, 75, -10.4, 176, 21, 1.2, rim)
   for (const [y, z] of [
@@ -185,6 +185,7 @@ export function baja(profile: MotorProfile, index: number) {
         )
       }
       wheel.add(ribs)
+      if(profile.rimColor) mesh(new T.CylinderGeometry(radius*660,radius*660,1,24),mat(profile.rimColor,.6,.32),(lane?1:-1)*tire*500,0,0,wheel).rotation.z=Math.PI/2
     }
   box(0, 11, 24, 123, 8, 120, inside)
   box(0, 48, 15, 157, 3, 46, board)
