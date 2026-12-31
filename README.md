@@ -105,3 +105,9 @@ Buka **Sumo → Garasi**, lalu pilih kelas dan profil. Geser sudut dudukan (2–
 Setel arah depan ke blade, pitch, roll, cermin dan jarak dasar. Bodi dipaskan per sumbu ke ruang kelas robot sehingga proporsi dapat berubah. Mesh hanya untuk tampilan. Roda, blade, massa dan collider mengikuti konfigurasi simulator. Profil membawa ID bodi dan orientasi. File GLB tidak diunggah. Browser tanpa file itu menampilkan bodi bawaan, termasuk lawan online. Menghapus file lokal juga mengembalikan tampilan profil terkait ke bawaan.
 
 **Latihan** menyediakan target diam dan mode tanpa lawan. Atur pergeseran melintang dan rotasi tiap sisi lewat **Posisi awal lokal**. Saat jeda atau selesai, buka **Analisis kontak** untuk membandingkan kedua blade. Angka adalah puncak jarak masuk ujung tengah dan tinggi angkat lawan selama kontak, dalam mm simulasi. Kontak samping bisa tidak terukur. Label membantu membaca replay dan tidak menentukan pemenang.
+
+### Main tanpa internet di Windows
+
+Klik dua kali **Main RobotSim Offline.cmd** di folder proyek. Biarkan jendela terminal terbuka selama bermain. Browser membuka server lokal yang hanya menerima koneksi dari laptop ini. Pilih Sumo atau Soccer lokal. Profil di alamat lokal terpisah dari profil di situs publik.
+
+Untuk laptop baru, siapkan Node.js LTS dan jalankan `npm ci` sekali saat online. Jika build belum ada, peluncur membuatnya dari berkas lokal. Setelah menarik perubahan kode, jalankan `npm run build` untuk memperbarui versi offline.
