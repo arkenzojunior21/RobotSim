@@ -155,7 +155,7 @@ export function soccerModel(i: number, compact = false) {
   root.traverse((m) => {
     if (m instanceof T.Mesh) m.castShadow = true
   })
-  badge(root, 0.083, 0.0669, 0.073, 0, 0, true)
+  badge(root, 0.105, 0.06605, 0.073, 0, 0, true, team)
   return { root, wheels, marker }
 }
 
@@ -266,6 +266,6 @@ function compactModel(i: number) {
   root.traverse((m) => {
     if (m instanceof T.Mesh) m.castShadow = true
   })
-  badge(root, 0.083, 0.0669, 0.073, 0, 0, true)
+  badge(root, 0.105, 0.06595, 0.073, 0, 0, true, alloy)
   return { root, wheels, marker }
 }

@@ -111,7 +111,8 @@ export function robotModel(profile: MotorProfile, index: number) {
   panel.lineTo(half, ramp)
   panel.lineTo(-half, ramp)
   panel.closePath()
-  badge(group, 0.036, 0, (foldY+top)*.5+.001, (fold+joint)*.5-.0015, Math.atan2(joint-fold,top-foldY))
+  const tilt = Math.atan2(joint-fold,top-foldY)
+  badge(group, .052, 0, (foldY+top)/2+.00062*Math.sin(tilt), (fold+joint)/2-.00062*Math.cos(tilt), tilt)
   plate(panel, fold, foldY, Math.atan2(joint - fold, top - foldY), alloy)
   const rampReturn = h * 0.83 - top
   const flange = new T.Shape()

@@ -104,6 +104,7 @@ export function Garage({ profile, exhibit = false, football=false, player }: {pl
         if(geometry.some(k=>p[k]!==current[k]) || colors.some(k=>!p[k]||!paints.has(k))) replace(p)
         else if(colors.length) {
           for(const k of colors) paints.get(k)!.forEach(m=>m.color.set(p[k]!))
+          if(colors.includes("paint"))body.getObjectByName("ROBOT SIM")?.userData.updateContrast?.()
         } else return
         current=p
         draw()

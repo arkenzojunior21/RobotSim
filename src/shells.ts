@@ -134,14 +134,15 @@ export function wedge(profile: MotorProfile, index: number) {
     box(0, shoulder - 9, joint - 2, 146, 2, 16, accent).rotation.x = -rake
   }
   mesh(plate(face, 1.4), bronze ? shell : steel, 0, foldY, fold).rotation.x = Math.PI / 2 - rake
-  const d = depth * (bronze ? 0.62 : 0.49)
+  const d = bronze ? 9 : depth * 0.49
   badge(
     group,
-    bronze ? 70 : 82,
+    bronze ? 76 : 82,
     0,
-    foldY + d * Math.sin(rake) + 1.4,
-    fold + d * Math.cos(rake) - 1.3,
+    foldY + d * Math.sin(rake) + .76 * Math.cos(rake),
+    fold + d * Math.cos(rake) - .76 * Math.sin(rake),
     Math.PI / 2 - rake,
+    false, bronze ? shell : steel,
   )
   const side = outline([
     [fold, foldY],

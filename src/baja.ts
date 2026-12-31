@@ -155,7 +155,7 @@ export function baja(profile: MotorProfile, index: number) {
   mesh(sheet(face, 1.25), aluminium, 0, hinge, -56).rotation.x = Math.PI / 2 - incline
   const rise = hinge - edge * 1000
   box(0, hinge - rise / 2 - 0.55, -73-(profile.offset??0)/2, 179, 1.1, Math.hypot(34+(profile.offset??0), rise), aluminium).rotation.x = -Math.atan2(rise, 34+(profile.offset??0))
-  badge(group, 78, 0, 75, -11.2)
+  badge(group, 86, 0, 75, -11.05, 0, false, rim)
   box(0, 75, -10.4, 176, 21, 1.2, rim)
   for (const [y, z] of [
     [hinge, -56],
